@@ -127,6 +127,9 @@ class SectionSerializer(serializers.ModelSerializer[Section]):
 
 class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
     active_session_code = serializers.SerializerMethodField()
+    ready_orders_count = serializers.SerializerMethodField()
+    guest_count = serializers.SerializerMethodField()
+    occupied_since = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(default=True)
 
     class Meta:
@@ -150,6 +153,9 @@ class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
             "shape",
             "group",
             "active_session_code",
+            "ready_orders_count",
+            "guest_count",
+            "occupied_since",
             "created_at",
             "updated_at",
         ]
@@ -176,9 +182,35 @@ class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
             assert_table_label_free(branch, label, exclude_id=inst.pk if inst else None)
         return attrs
 
+    def _get_open_session(self, obj: DiningTable) -> Any:
+        cache = getattr(self, "_open_session_cache", None)
+        if cache is None:
+            cache = {}
+            self._open_session_cache = cache
+        key = str(obj.id)
+        if key not in cache:
+            cache[key] = obj.sessions.filter(status=SessionStatus.OPEN).first()
+        return cache[key]
+
     def get_active_session_code(self, obj: DiningTable) -> str | None:
-        session = obj.sessions.filter(status=SessionStatus.OPEN).first()
+        session = self._get_open_session(obj)
         return session.session_code if session else None
+
+    def get_guest_count(self, obj: DiningTable) -> int | None:
+        session = self._get_open_session(obj)
+        return int(session.guest_count) if session else None
+
+    def get_occupied_since(self, obj: DiningTable) -> str | None:
+        session = self._get_open_session(obj)
+        return session.opened_at.isoformat() if session and session.opened_at else None
+
+    def get_ready_orders_count(self, obj: DiningTable) -> int:
+        from apps.orders.models import Order, OrderStatus
+
+        session = self._get_open_session(obj)
+        if not session:
+            return 0
+        return Order.objects.filter(table_session=session, status=OrderStatus.READY).count()
 
 
 class TableStatusTransitionSerializer(serializers.Serializer):

@@ -83,10 +83,10 @@ export const FloorPOSPage: React.FC = () => {
   const usesTables = useMemo(() => {
     const tenant = activeTenant as
       | (typeof activeTenant & {
-        uses_tables?: boolean;
-        business_type?: string;
-        venue_profile?: string;
-      })
+          uses_tables?: boolean;
+          business_type?: string;
+          venue_profile?: string;
+        })
       | null;
     if (!tenant) return true;
     return !(
@@ -105,10 +105,10 @@ export const FloorPOSPage: React.FC = () => {
   const [lastBillModalOpen, setLastBillModalOpen] = useState<boolean>(false);
   const [lastBillData, setLastBillData] = useState<
     | (BillInvoice & {
-      found?: boolean;
-      current_bill?: BillCalculation | null;
-      last_bill?: BillInvoice | null;
-    })
+        found?: boolean;
+        current_bill?: BillCalculation | null;
+        last_bill?: BillInvoice | null;
+      })
     | null
   >(null);
   const [categories, setCategories] = useState<any[]>([]);
@@ -144,16 +144,85 @@ export const FloorPOSPage: React.FC = () => {
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const nativeApp = isNativeApp();
-  const [nativeStep, setNativeStep] = useState<"TABLES" | "TAKE_ORDER">("TABLES");
+  const [nativeStep, setNativeStep] = useState<"TABLES" | "TABLE_DETAIL" | "TAKE_ORDER">("TABLES");
   const [nativeTableFilter, setNativeTableFilter] = useState<"ALL" | "FREE" | "BUSY" | "READY">(
     "ALL"
   );
   const [readyTableLabels, setReadyTableLabels] = useState<Set<string>>(new Set());
   const [counterOrdersToday, setCounterOrdersToday] = useState<any[]>([]);
+  const [allOrdersList, setAllOrdersList] = useState<any[]>([]);
+  const [topItemIds, setTopItemIds] = useState<string[]>([]);
   const [seatSheetTable, setSeatSheetTable] = useState<DiningTableItem | null>(null);
   const [cleaningConfirmTable, setCleaningConfirmTable] = useState<DiningTableItem | null>(null);
   const [reservedInfoTable, setReservedInfoTable] = useState<DiningTableItem | null>(null);
+  const [requestBillConfirmOpen, setRequestBillConfirmOpen] = useState<boolean>(false);
+  const [billRequestedAtMap, setBillRequestedAtMap] = useState<Record<string, string>>({});
+  const [lastSentUndo, setLastSentUndo] = useState<{
+    orderId: string;
+    orderNumber: string;
+  } | null>(null);
   const [reviewOpen, setReviewOpen] = useState<boolean>(false);
+
+  // Per-table local cart persistence (item ids, quantities, notes only — no tokens)
+  useEffect(() => {
+    if (!nativeApp || !activeTenant?.tenant_id) return;
+    const key = `smf:cart:${activeTenant.tenant_id}:${usesTables ? selectedTable?.id || "none" : "counter"}`;
+    try {
+      const raw = window.localStorage.getItem(key);
+      if (raw && menuItems.length > 0) {
+        const parsed = JSON.parse(raw) as Array<{
+          menu_item_id: string;
+          quantity: number;
+          notes?: string;
+        }>;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          const restored: CartItem[] = [];
+          parsed.forEach((p) => {
+            const mi = menuItems.find((m) => m.id === p.menu_item_id);
+            if (mi && p.quantity > 0) {
+              restored.push({
+                menu_item_id: mi.id,
+                name: mi.name,
+                unit_price_paise: mi.base_price_paise,
+                quantity: p.quantity,
+                course: "MAIN",
+                notes: p.notes || "",
+              });
+            }
+          });
+          setCart(restored);
+        } else {
+          setCart([]);
+        }
+      }
+    } catch {
+      // Ignore corrupt local cart
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedTable?.id, nativeApp, activeTenant?.tenant_id]);
+
+  useEffect(() => {
+    if (!nativeApp || !activeTenant?.tenant_id) return;
+    const key = `smf:cart:${activeTenant.tenant_id}:${usesTables ? selectedTable?.id || "none" : "counter"}`;
+    try {
+      if (cart.length === 0) {
+        window.localStorage.removeItem(key);
+      } else {
+        window.localStorage.setItem(
+          key,
+          JSON.stringify(
+            cart.map((c) => ({
+              menu_item_id: c.menu_item_id,
+              quantity: c.quantity,
+              notes: c.notes || "",
+            }))
+          )
+        );
+      }
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [cart, nativeApp, activeTenant?.tenant_id, selectedTable?.id, usesTables]);
 
   const handleSelectTable = (tbl: DiningTableItem, sessionList?: any[]) => {
     setSelectedTable(tbl);
@@ -166,7 +235,8 @@ export const FloorPOSPage: React.FC = () => {
     if (openSess) {
       setSelectedSessionId(openSess.id);
       if (nativeApp) {
-        setNativeStep("TAKE_ORDER");
+        setGuestCount(Number(openSess.guest_count) || tbl.capacity || 2);
+        setNativeStep("TABLE_DETAIL");
       }
       return;
     }
@@ -198,10 +268,10 @@ export const FloorPOSPage: React.FC = () => {
     try {
       const tblPromise = usesTables
         ? apiClient.get<any>("/tables/").then((res) => {
-          const data = res.data?.results || res.data || [];
-          setTables(data);
-          return data;
-        })
+            const data = res.data?.results || res.data || [];
+            setTables(data);
+            return data;
+          })
         : Promise.resolve([]);
 
       const canCheckAvailability = ["OWNER", "MANAGER", "KITCHEN"].includes(
@@ -255,9 +325,16 @@ export const FloorPOSPage: React.FC = () => {
       const itemList = itemRes.data?.results || itemRes.data || [];
       setQrTableLabels(qrLabels);
       setReadyTableLabels(readyLabels);
+      setAllOrdersList(ordData);
       setCounterOrdersToday(
         ordData.filter((o: any) => o.order_workflow === "COUNTER_TOKEN").slice(0, 30)
       );
+      void ordersApi
+        .getTopMenuItems(activeTenant.branch_ids?.[0])
+        .then((topRes) => {
+          setTopItemIds((topRes.data?.items || []).map((t) => t.menu_item_id));
+        })
+        .catch(() => {});
       setTables(tblData);
       setCategories(catList);
       setMenuItems(itemList);
@@ -308,7 +385,7 @@ export const FloorPOSPage: React.FC = () => {
         .then((res) => {
           setServiceRequests(unwrapList<ServiceRequest>(res.data));
         })
-        .catch(() => { });
+        .catch(() => {});
     }, 10000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -509,9 +586,19 @@ export const FloorPOSPage: React.FC = () => {
 
       setSuccessToast(
         usesTables
-          ? `Order fired to kitchen for Table ${selectedTable?.label}!`
+          ? `Sent to kitchen. Order #${createdRes.data?.order_number || ""}`
           : `Counter Order fired for Token #${assignedToken ?? counterToken}!`
       );
+      if (createdRes.data?.id) {
+        const sentId = createdRes.data.id;
+        setLastSentUndo({
+          orderId: sentId,
+          orderNumber: createdRes.data.order_number || "",
+        });
+        window.setTimeout(() => {
+          setLastSentUndo((curr) => (curr?.orderId === sentId ? null : curr));
+        }, 30000);
+      }
       if (!usesTables && createdRes.data) {
         setLastTokenSlipOrder({
           order_number: createdRes.data.order_number,
@@ -553,8 +640,8 @@ export const FloorPOSPage: React.FC = () => {
       } else {
         setErrorToast(
           err?.response?.data?.error?.message ||
-          err?.response?.data?.items ||
-          "Failed to dispatch order."
+            err?.response?.data?.items ||
+            "Failed to dispatch order."
         );
       }
     } finally {
@@ -587,6 +674,25 @@ export const FloorPOSPage: React.FC = () => {
         >
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <span className="text-sm font-semibold">{successToast}</span>
+          {lastSentUndo && (
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  await ordersApi.cancelOrder(lastSentUndo.orderId, "Waiter undo");
+                  setLastSentUndo(null);
+                  setSuccessToast("Order cancelled.");
+                  await fetchData();
+                  triggerLiveSync({ type: "order.status_changed" });
+                } catch {
+                  setErrorToast("Order already cooking and cannot be cancelled.");
+                }
+              }}
+              className="ml-1 px-2.5 py-1 rounded bg-white text-[#0B1F3B] text-xs font-extrabold"
+            >
+              Cancel
+            </button>
+          )}
           <button
             type="button"
             aria-label="Dismiss success notification"
@@ -686,8 +792,8 @@ export const FloorPOSPage: React.FC = () => {
                 const visibleTables =
                   mySectionIds.length > 0 && tableScope === "MINE"
                     ? tables.filter(
-                      (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                    )
+                        (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                      )
                     : tables;
                 const getTblState = (tbl: DiningTableItem) => {
                   const openSess = activeSessions.find((s: any) => {
@@ -723,10 +829,11 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "FREE" ? "ALL" : "FREE"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "FREE"
-                          ? "bg-emerald-600 text-white border-emerald-600"
-                          : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                          }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "FREE"
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        }`}
                       >
                         Free {freeCount}
                       </button>
@@ -735,10 +842,11 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "BUSY" ? "ALL" : "BUSY"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "BUSY"
-                          ? "bg-blue-600 text-white border-blue-600"
-                          : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
-                          }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "BUSY"
+                            ? "bg-blue-600 text-white border-blue-600"
+                            : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                        }`}
                       >
                         Busy {busyCount}
                       </button>
@@ -747,10 +855,11 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "READY" ? "ALL" : "READY"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "READY"
-                          ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                          : "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                          }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "READY"
+                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                            : "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                        }`}
                       >
                         Ready {readyCount}
                       </button>
@@ -816,6 +925,283 @@ export const FloorPOSPage: React.FC = () => {
                 );
               })()}
             </div>
+          ) : nativeStep === "TABLE_DETAIL" && selectedTable ? (
+            /* Stage 2.2: Table Detail */
+            <div className="flex-1 flex flex-col min-h-0 pb-28" data-testid="native-table-detail">
+              <div className="bg-[#0B1F3B] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNativeStep("TABLES")}
+                  className="flex items-center gap-2 min-h-[44px] text-sm font-bold"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>
+                    {selectedTable.label} · {guestCount} guests
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransferModalOpen(true)}
+                  className="text-xs font-bold text-[#FF6A00] px-2.5 py-1.5 rounded bg-white/10"
+                >
+                  Transfer
+                </button>
+              </div>
+
+              <div className="p-4 space-y-4 overflow-y-auto">
+                {(() => {
+                  const tableOrders = allOrdersList.filter(
+                    (o: any) =>
+                      o.table_session === selectedSessionId ||
+                      (selectedTable.label &&
+                        o.table_number === selectedTable.label &&
+                        o.status !== "BILLED" &&
+                        o.status !== "CANCELLED")
+                  );
+                  const runningEstimate = tableOrders.reduce(
+                    (sum: number, o: any) => sum + Number(o.total_paise || 0),
+                    0
+                  );
+                  const billTime = selectedSessionId ? billRequestedAtMap[selectedSessionId] : null;
+                  return (
+                    <>
+                      <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground">
+                            Running total (estimate)
+                          </p>
+                          <p className="text-2xl font-extrabold text-foreground tabular-nums">
+                            {formatRupees(runningEstimate)}
+                          </p>
+                        </div>
+                        {billTime ? (
+                          <span className="px-3 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">
+                            Bill requested {billTime}
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setRequestBillConfirmOpen(true)}
+                            className="min-h-[56px] px-4 rounded-xl font-bold text-sm gap-2"
+                          >
+                            <Receipt className="h-4 w-4" />
+                            Request bill
+                          </Button>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        onClick={() => setNativeStep("TAKE_ORDER")}
+                        className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base gap-2"
+                      >
+                        <Plus className="h-5 w-5" />
+                        Add items
+                      </Button>
+
+                      <div className="space-y-2.5">
+                        <h3 className="text-sm font-extrabold text-foreground">
+                          Rounds ({tableOrders.length})
+                        </h3>
+                        {tableOrders.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                            No dishes ordered yet. Tap Add items above.
+                          </div>
+                        ) : (
+                          tableOrders.map((ord: any, idx: number) => (
+                            <div
+                              key={ord.id}
+                              className="rounded-2xl border border-border bg-card p-3.5 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-extrabold">
+                                  Round {idx + 1} · {ord.order_number}
+                                </span>
+                                <Badge variant="outline" className="text-xs font-bold">
+                                  {ord.status}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {(ord.items || [])
+                                  .map((it: any) => `${it.quantity}× ${it.item_name}`)
+                                  .join(", ")}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+
+              <ConfirmSheet
+                open={requestBillConfirmOpen}
+                onClose={() => setRequestBillConfirmOpen(false)}
+                title={`Request bill for ${selectedTable.label}?`}
+                description="This notifies the cashier to prepare and print the guest bill."
+                confirmLabel="Request bill"
+                busy={submitting}
+                onConfirm={async () => {
+                  setSubmitting(true);
+                  try {
+                    await ordersApi.requestServiceCall(selectedTable.id, "BILL");
+                    const nowStr = new Date().toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+                    if (selectedSessionId) {
+                      setBillRequestedAtMap((prev) => ({ ...prev, [selectedSessionId]: nowStr }));
+                    }
+                    setRequestBillConfirmOpen(false);
+                    setSuccessToast(`Bill requested for ${selectedTable.label}`);
+                    triggerLiveSync({ type: "table.updated" });
+                  } catch {
+                    setErrorToast("Could not send bill request.");
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+              />
+            </div>
+          ) : nativeStep === "TABLE_DETAIL" && selectedTable ? (
+            /* Stage 2.2: Table Detail */
+            <div className="flex-1 flex flex-col min-h-0 pb-28" data-testid="native-table-detail">
+              <div className="bg-[#0B1F3B] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNativeStep("TABLES")}
+                  className="flex items-center gap-2 min-h-[44px] text-sm font-bold"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                  <span>
+                    {selectedTable.label} · {guestCount} guests
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setTransferModalOpen(true)}
+                  className="text-xs font-bold text-[#FF6A00] px-2.5 py-1.5 rounded bg-white/10"
+                >
+                  Transfer
+                </button>
+              </div>
+
+              <div className="p-4 space-y-4 overflow-y-auto">
+                {(() => {
+                  const tableOrders = allOrdersList.filter(
+                    (o: any) =>
+                      o.table_session === selectedSessionId ||
+                      (selectedTable.label && o.table_number === selectedTable.label && o.status !== "BILLED" && o.status !== "CANCELLED")
+                  );
+                  const runningEstimate = tableOrders.reduce(
+                    (sum: number, o: any) => sum + Number(o.total_paise || 0),
+                    0
+                  );
+                  const billTime = selectedSessionId ? billRequestedAtMap[selectedSessionId] : null;
+                  return (
+                    <>
+                      <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-semibold text-muted-foreground">
+                            Running total (estimate)
+                          </p>
+                          <p className="text-2xl font-extrabold text-foreground tabular-nums">
+                            {formatRupees(runningEstimate)}
+                          </p>
+                        </div>
+                        {billTime ? (
+                          <span className="px-3 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">
+                            Bill requested {billTime}
+                          </span>
+                        ) : (
+                          <Button
+                            type="button"
+                            variant="outline"
+                            onClick={() => setRequestBillConfirmOpen(true)}
+                            className="min-h-[56px] px-4 rounded-xl font-bold text-sm gap-2"
+                          >
+                            <Receipt className="h-4 w-4" />
+                            Request bill
+                          </Button>
+                        )}
+                      </div>
+
+                      <Button
+                        type="button"
+                        onClick={() => setNativeStep("TAKE_ORDER")}
+                        className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base gap-2"
+                      >
+                        <Plus className="h-5 w-5" />
+                        Add items
+                      </Button>
+
+                      <div className="space-y-2.5">
+                        <h3 className="text-sm font-extrabold text-foreground">
+                          Rounds ({tableOrders.length})
+                        </h3>
+                        {tableOrders.length === 0 ? (
+                          <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
+                            No dishes ordered yet. Tap Add items above.
+                          </div>
+                        ) : (
+                          tableOrders.map((ord: any, idx: number) => (
+                            <div
+                              key={ord.id}
+                              className="rounded-2xl border border-border bg-card p-3.5 space-y-2"
+                            >
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-sm font-extrabold">
+                                  Round {idx + 1} · {ord.order_number}
+                                </span>
+                                <Badge variant="outline" className="text-xs font-bold">
+                                  {ord.status}
+                                </Badge>
+                              </div>
+                              <p className="text-xs text-muted-foreground">
+                                {(ord.items || [])
+                                  .map((it: any) => `${it.quantity}× ${it.item_name}`)
+                                  .join(", ")}
+                              </p>
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    </>
+                  );
+                })()}
+              </div>
+
+              <ConfirmSheet
+                open={requestBillConfirmOpen}
+                onClose={() => setRequestBillConfirmOpen(false)}
+                title={`Request bill for ${selectedTable.label}?`}
+                description="This notifies the cashier to prepare and print the guest bill."
+                confirmLabel="Request bill"
+                busy={submitting}
+                onConfirm={async () => {
+                  setSubmitting(true);
+                  try {
+                    await ordersApi.requestServiceCall(selectedTable.id, "BILL");
+                    const nowStr = new Date().toLocaleTimeString([], {
+                      hour: "2-digit",
+                      minute: "2-digit",
+                    });
+                    if (selectedSessionId) {
+                      setBillRequestedAtMap((prev) => ({ ...prev, [selectedSessionId]: nowStr }));
+                    }
+                    setRequestBillConfirmOpen(false);
+                    setSuccessToast(`Bill requested for ${selectedTable.label}`);
+                    triggerLiveSync({ type: "table.updated" });
+                  } catch {
+                    setErrorToast("Could not send bill request.");
+                  } finally {
+                    setSubmitting(false);
+                  }
+                }}
+              />
+            </div>
           ) : (
             /* Screen 4: Take Order */
             <div className="flex-1 flex flex-col min-h-0 pb-28">
@@ -859,10 +1245,11 @@ export const FloorPOSPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedCategory("ALL")}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
-                      ? "bg-[#0B1F3B] text-white"
-                      : "bg-muted text-muted-foreground"
-                      }`}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                      selectedCategory === "ALL"
+                        ? "bg-[#0B1F3B] text-white"
+                        : "bg-muted text-muted-foreground"
+                    }`}
                   >
                     All
                   </button>
@@ -871,15 +1258,38 @@ export const FloorPOSPage: React.FC = () => {
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${selectedCategory === cat.id
-                        ? "bg-[#0B1F3B] text-white"
-                        : "bg-muted text-muted-foreground"
-                        }`}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                        selectedCategory === cat.id
+                          ? "bg-[#0B1F3B] text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
                     >
                       {cat.name}
                     </button>
                   ))}
                 </div>
+                {topItemIds.length > 0 && searchQuery === "" && selectedCategory === "ALL" && (
+                  <div className="space-y-1.5 pt-1">
+                    <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                      Recent
+                    </p>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                      {topItemIds
+                        .map((id) => menuItems.find((m) => m.id === id))
+                        .filter((m): m is MenuItemData => Boolean(m))
+                        .map((item) => (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => addToCart(item)}
+                            className="min-h-[44px] px-3 rounded-xl border border-border bg-background text-xs font-bold whitespace-nowrap hover:border-[#FF6A00]"
+                          >
+                            + {item.name}
+                          </button>
+                        ))}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Single-Column Dish Rows */}
@@ -893,17 +1303,20 @@ export const FloorPOSPage: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className={`px-4 py-3.5 flex items-center justify-between gap-3 ${isOutOfStock ? "opacity-50" : ""
-                        }`}
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
+                        isOutOfStock ? "opacity-50" : ""
+                      }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span
-                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${isVeg ? "border-emerald-600" : "border-rose-600"
-                            }`}
+                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
+                            isVeg ? "border-emerald-600" : "border-rose-600"
+                          }`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${isVeg ? "bg-emerald-600" : "bg-rose-600"
-                              }`}
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isVeg ? "bg-emerald-600" : "bg-rose-600"
+                            }`}
                           />
                         </span>
                         <div className="min-w-0">
@@ -1015,19 +1428,20 @@ export const FloorPOSPage: React.FC = () => {
                                   const current = line.notes || "";
                                   const next = active
                                     ? current
-                                      .split(",")
-                                      .map((s) => s.trim())
-                                      .filter((s) => s && s !== chip)
-                                      .join(", ")
+                                        .split(",")
+                                        .map((s) => s.trim())
+                                        .filter((s) => s && s !== chip)
+                                        .join(", ")
                                     : current
                                       ? `${current}, ${chip}`
                                       : chip;
                                   updateItemNotes(line.menu_item_id, next);
                                 }}
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${active
-                                  ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                                  : "bg-muted/40 text-muted-foreground border-border"
-                                  }`}
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                                  active
+                                    ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                                    : "bg-muted/40 text-muted-foreground border-border"
+                                }`}
                               >
                                 {chip}
                               </button>
@@ -1133,8 +1547,8 @@ export const FloorPOSPage: React.FC = () => {
             title={reservedInfoTable ? `${reservedInfoTable.label} · Reserved` : "Reserved"}
           >
             <p className="text-sm text-muted-foreground">
-              Capacity: {reservedInfoTable?.capacity || 2} guests. Tap below when the reserved
-              party arrives.
+              Capacity: {reservedInfoTable?.capacity || 2} guests. Tap below when the reserved party
+              arrives.
             </p>
             <button
               type="button"
@@ -1191,20 +1605,22 @@ export const FloorPOSPage: React.FC = () => {
                     <button
                       type="button"
                       onClick={() => setTableScope("MINE")}
-                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "MINE"
-                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                        : "bg-card text-muted-foreground border-border"
-                        }`}
+                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${
+                        tableScope === "MINE"
+                          ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                          : "bg-card text-muted-foreground border-border"
+                      }`}
                     >
                       My Sections
                     </button>
                     <button
                       type="button"
                       onClick={() => setTableScope("ALL")}
-                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "ALL"
-                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                        : "bg-card text-muted-foreground border-border"
-                        }`}
+                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${
+                        tableScope === "ALL"
+                          ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                          : "bg-card text-muted-foreground border-border"
+                      }`}
                     >
                       All Tables
                     </button>
@@ -1213,8 +1629,8 @@ export const FloorPOSPage: React.FC = () => {
                 <div className="flex-1 overflow-y-auto pt-3 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
                   {(mySectionIds.length > 0 && tableScope === "MINE"
                     ? tables.filter(
-                      (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                    )
+                        (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                      )
                     : tables
                   ).map((tbl) => {
                     const isSelected = selectedTable?.id === tbl.id;
@@ -1230,14 +1646,15 @@ export const FloorPOSPage: React.FC = () => {
                       <button
                         key={tbl.id}
                         onClick={() => handleSelectTable(tbl)}
-                        className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${isSelected
-                          ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
-                          : isOccupied
-                            ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
-                            : isCleaning
-                              ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
-                              : "border-border bg-card hover:border-[#FF6A00]/40"
-                          }`}
+                        className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${
+                          isSelected
+                            ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
+                            : isOccupied
+                              ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
+                              : isCleaning
+                                ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
+                                : "border-border bg-card hover:border-[#FF6A00]/40"
+                        }`}
                       >
                         <div className="flex items-center justify-between w-full">
                           <span className="font-heading font-extrabold text-base text-foreground flex items-center gap-1.5">
@@ -1272,7 +1689,9 @@ export const FloorPOSPage: React.FC = () => {
                   <div className="text-3xl font-extrabold text-[#0B1F3B] dark:text-[#FF6A00] mt-1">
                     #{counterToken}
                   </div>
-                  <span className="text-xs text-muted-foreground">Chai Corner Takeaway Counter</span>
+                  <span className="text-xs text-muted-foreground">
+                    Chai Corner Takeaway Counter
+                  </span>
                 </div>
                 <Button
                   variant="outline"
@@ -1327,10 +1746,11 @@ export const FloorPOSPage: React.FC = () => {
             <div className="flex gap-1.5 overflow-x-auto pb-2 scrollbar-none">
               <button
                 onClick={() => setSelectedCategory("ALL")}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
-                  ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80"
-                  }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                  selectedCategory === "ALL"
+                    ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
               >
                 All Items
               </button>
@@ -1338,10 +1758,11 @@ export const FloorPOSPage: React.FC = () => {
                 <button
                   key={c.id}
                   onClick={() => setSelectedCategory(c.id)}
-                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === c.id
-                    ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                    }`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
+                    selectedCategory === c.id
+                      ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
+                      : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
                 >
                   {c.name}
                 </button>
@@ -1356,18 +1777,20 @@ export const FloorPOSPage: React.FC = () => {
                   <div
                     key={item.id}
                     onClick={() => isAvail && addToCart(item)}
-                    className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${!isAvail
-                      ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
-                      : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
-                      }`}
+                    className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${
+                      !isAvail
+                        ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
+                        : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
+                    }`}
                   >
                     <div>
                       <div className="flex items-center justify-between">
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${item.food_type === "VEG"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
-                            }`}
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                            item.food_type === "VEG"
+                              ? "bg-emerald-100 text-emerald-800"
+                              : "bg-red-100 text-red-800"
+                          }`}
                         >
                           {item.food_type}
                         </span>
@@ -1526,8 +1949,8 @@ export const FloorPOSPage: React.FC = () => {
                         } catch (err: any) {
                           setErrorToast(
                             err?.response?.data?.error?.message ||
-                            err?.response?.data?.detail ||
-                            "Cannot free table with active orders."
+                              err?.response?.data?.detail ||
+                              "Cannot free table with active orders."
                           );
                         } finally {
                           setSubmitting(false);
@@ -1661,19 +2084,20 @@ export const FloorPOSPage: React.FC = () => {
                               const current = line.notes || "";
                               const next = active
                                 ? current
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .filter((s) => s && s !== chip)
-                                  .join(", ")
+                                    .split(",")
+                                    .map((s) => s.trim())
+                                    .filter((s) => s && s !== chip)
+                                    .join(", ")
                                 : current
                                   ? `${current}, ${chip}`
                                   : chip;
                               updateItemNotes(line.menu_item_id, next);
                             }}
-                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${active
-                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                              : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                              }`}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
+                              active
+                                ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                                : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                            }`}
                           >
                             {chip}
                           </button>
@@ -1732,10 +2156,11 @@ export const FloorPOSPage: React.FC = () => {
                   key={count}
                   type="button"
                   onClick={() => setGuestCount(count)}
-                  className={`flex-1 min-h-[44px] py-2 rounded-lg border font-bold text-sm ${guestCount === count
-                    ? "border-[#FF6A00] bg-orange-50 dark:bg-orange-950/30 text-[#0B1F3B] dark:text-[#FF6A00]"
-                    : "border-border bg-card text-foreground"
-                    }`}
+                  className={`flex-1 min-h-[44px] py-2 rounded-lg border font-bold text-sm ${
+                    guestCount === count
+                      ? "border-[#FF6A00] bg-orange-50 dark:bg-orange-950/30 text-[#0B1F3B] dark:text-[#FF6A00]"
+                      : "border-border bg-card text-foreground"
+                  }`}
                 >
                   {count}
                 </button>

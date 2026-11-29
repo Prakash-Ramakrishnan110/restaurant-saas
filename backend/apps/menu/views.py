@@ -1,9 +1,10 @@
 import json
 import uuid
+from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q
+from django.db.models import Q, Sum
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from PIL import Image, ImageOps
@@ -1144,3 +1145,66 @@ class FoodCatalogAddToMenuView(APIView):
             after_state={"catalog_code": catalog_item.item_code, "name": item.name},
         )
         return Response(MenuItemSerializer(item).data, status=status.HTTP_201_CREATED)
+
+
+class TopMenuItemsResponseItemSerializer(serializers.Serializer[dict[str, Any]]):
+    menu_item_id = serializers.UUIDField()
+    count = serializers.IntegerField()
+
+
+class TopMenuItemsResponseSerializer(serializers.Serializer[dict[str, Any]]):
+    items = TopMenuItemsResponseItemSerializer(many=True)
+
+
+class TopMenuItemsView(APIView):
+    """Returns up to 8 most-ordered menu item IDs and counts in the last 14 days."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: TopMenuItemsResponseSerializer})
+    def get(self, request: Any) -> Response:
+        from apps.orders.models import OrderItem, OrderStatus
+        from apps.tenants.models import Branch
+
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            raise BusinessRuleError(
+                "TENANT_REQUIRED",
+                "Active restaurant context is required.",
+                status_code=403,
+            )
+
+        branch_param = request.query_params.get("branch")
+        qs = OrderItem.objects.filter(
+            order__tenant=tenant,
+            order__placed_at__gte=timezone.now() - timedelta(days=14),
+        ).exclude(order__status=OrderStatus.CANCELLED)
+
+        if branch_param:
+            try:
+                branch_uuid = uuid.UUID(str(branch_param))
+            except ValueError:
+                raise BusinessRuleError(
+                    "INVALID_REFERENCE",
+                    "Invalid branch reference.",
+                    status_code=400,
+                ) from None
+            if not Branch.objects.filter(id=branch_uuid, tenant=tenant).exists():
+                raise BusinessRuleError(
+                    "INVALID_REFERENCE",
+                    "Invalid branch reference.",
+                    status_code=400,
+                )
+            qs = qs.filter(order__branch_id=branch_uuid)
+
+        rows = (
+            qs.values("menu_item_id")
+            .annotate(total_qty=Sum("quantity"))
+            .order_by("-total_qty")[:8]
+        )
+        payload = [
+            {"menu_item_id": str(r["menu_item_id"]), "count": int(r["total_qty"] or 0)}
+            for r in rows
+            if r.get("menu_item_id")
+        ]
+        return Response({"items": payload})
