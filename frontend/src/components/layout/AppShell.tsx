@@ -827,44 +827,46 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               <span>Install App</span>
             </Button>
           )}
-          <button
-            type="button"
-            data-testid="connection-status-pill"
-            aria-label={isOnline ? "Network Online" : "Network Offline"}
-            onClick={() => setQueueDrawerOpen(true)}
-            className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-[40px] ${
-              offlineQueue.some((q) => q.status === "CONFLICT")
-                ? "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
-                : !isOnline || offlineQueue.length > 0 || isSyncingQueue
-                  ? "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
-                  : "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-            }`}
-          >
-            {isSyncingQueue ? (
-              <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
-            ) : isOnline ? (
-              <Wifi className="h-3.5 w-3.5 shrink-0" />
-            ) : (
-              <WifiOff className="h-3.5 w-3.5 shrink-0" />
-            )}
-            <span className="hidden sm:inline">
-              {offlineQueue.some((q) => q.status === "CONFLICT")
-                ? `Conflict (${offlineQueue.filter((q) => q.status === "CONFLICT").length})`
-                : isSyncingQueue
-                  ? "Syncing..."
-                  : !isOnline
-                    ? offlineQueue.length > 0
-                      ? `Offline — ${offlineQueue.length} queued`
-                      : "Offline"
-                    : offlineQueue.length > 0
-                      ? isTa
-                        ? `இணைப்பில் (${offlineQueue.length})`
-                        : `Online (${offlineQueue.length} queued)`
-                      : isTa
-                        ? "இணைப்பில்"
-                        : "Online"}
-            </span>
-          </button>
+          {(!nativeApp || !isOnline || offlineQueue.length > 0) && (
+            <button
+              type="button"
+              data-testid="connection-status-pill"
+              aria-label={isOnline ? "Network Online" : "Network Offline"}
+              onClick={() => setQueueDrawerOpen(true)}
+              className={`inline-flex items-center gap-1.5 px-2 sm:px-2.5 py-1 sm:py-1.5 rounded-full text-xs font-semibold border transition-colors whitespace-nowrap shrink-0 min-h-[32px] sm:min-h-[40px] ${
+                offlineQueue.some((q) => q.status === "CONFLICT")
+                  ? "bg-rose-50 text-rose-800 border-rose-300 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-800"
+                  : !isOnline || offlineQueue.length > 0 || isSyncingQueue
+                    ? "bg-amber-50 text-amber-800 border-amber-300 dark:bg-amber-950/40 dark:text-amber-300 dark:border-amber-800"
+                    : "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+              }`}
+            >
+              {isSyncingQueue ? (
+                <RefreshCw className="h-3.5 w-3.5 shrink-0 animate-spin" />
+              ) : isOnline ? (
+                <Wifi className="h-3.5 w-3.5 shrink-0" />
+              ) : (
+                <WifiOff className="h-3.5 w-3.5 shrink-0" />
+              )}
+              <span className="hidden sm:inline">
+                {offlineQueue.some((q) => q.status === "CONFLICT")
+                  ? `Conflict (${offlineQueue.filter((q) => q.status === "CONFLICT").length})`
+                  : isSyncingQueue
+                    ? "Syncing..."
+                    : !isOnline
+                      ? offlineQueue.length > 0
+                        ? `Offline — ${offlineQueue.length} queued`
+                        : "Offline"
+                      : offlineQueue.length > 0
+                        ? isTa
+                          ? `இணைப்பில் (${offlineQueue.length})`
+                          : `Online (${offlineQueue.length} queued)`
+                        : isTa
+                          ? "இணைப்பில்"
+                          : "Online"}
+              </span>
+            </button>
+          )}
 
           {/* Language Switcher */}
           <Button
@@ -884,10 +886,12 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           {liveFeedState !== "IDLE" && (
             <span
               data-testid="live-events-indicator"
-              className={`inline-flex items-center gap-1.5 px-2 py-1 rounded-full text-[11px] font-bold border whitespace-nowrap ${
-                liveFeedState === "LIVE"
-                  ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                  : "bg-red-50 text-red-800 border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-bold border whitespace-nowrap ${
+                nativeApp
+                  ? "bg-white/10 text-white border-white/15"
+                  : liveFeedState === "LIVE"
+                    ? "bg-emerald-50 text-emerald-800 border-emerald-300 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                    : "bg-red-50 text-red-800 border-red-300 dark:bg-red-950/40 dark:text-red-300 dark:border-red-800"
               }`}
               title={
                 liveFeedState === "LIVE"
@@ -897,10 +901,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             >
               <span
                 className={`h-2 w-2 rounded-full ${
-                  liveFeedState === "LIVE" ? "bg-emerald-500 animate-pulse" : "bg-red-500"
+                  liveFeedState === "LIVE" ? "bg-emerald-400 animate-pulse" : "bg-red-500"
                 }`}
               />
-              <span className="hidden sm:inline">
+              <span className={nativeApp ? "inline" : "hidden sm:inline"}>
                 {liveFeedState === "LIVE"
                   ? isTa
                     ? "நேரலை"
@@ -916,10 +920,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             variant="ghost"
             size="sm"
             onClick={handleToggleSound}
-            className={`min-h-[32px] min-w-[32px] sm:min-h-[40px] sm:min-w-[40px] p-1.5 sm:p-2 ${
-              soundOn
-                ? "text-[#C2410C] dark:text-[#FF6A00] bg-orange-50/70 dark:bg-orange-950/30"
-                : "text-muted-foreground"
+            className={`min-h-[44px] min-w-[44px] p-2 rounded-xl ${
+              nativeApp
+                ? soundOn
+                  ? "text-white hover:bg-white/10"
+                  : "text-white/50 hover:bg-white/10"
+                : soundOn
+                  ? "text-[#C2410C] dark:text-[#FF6A00] bg-orange-50/70 dark:bg-orange-950/30"
+                  : "text-muted-foreground"
             }`}
             aria-label={soundOn ? "Mute order sound alerts" : "Enable order sound alerts"}
             title={

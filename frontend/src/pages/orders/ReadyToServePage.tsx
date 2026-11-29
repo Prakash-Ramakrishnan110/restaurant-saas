@@ -417,8 +417,8 @@ export const ReadyToServePage: React.FC = () => {
 
     return (
       <div className="space-y-4 pb-24" data-testid="native-ready-page">
-        <div className="-mx-4 -mt-4 bg-[#0B1F3B] text-white px-4 py-3 flex items-center justify-between">
-          <h1 className="text-[20px] font-extrabold">
+        <div className="-mx-4 -mt-4 bg-card border-b border-border px-4 py-3 flex items-center justify-between">
+          <h1 className="text-[20px] font-extrabold text-foreground">
             {activeTab === "requests"
               ? `Requests · ${filteredRequests.length + pendingApprovals.length}`
               : `Ready to serve · ${sortedReady.length}`}
@@ -426,10 +426,10 @@ export const ReadyToServePage: React.FC = () => {
           <button
             type="button"
             onClick={fetchReadyOrders}
-            className="text-xs font-bold text-emerald-400 flex items-center gap-1 min-h-[44px]"
+            className="text-xs font-bold text-[#0B1F3B] dark:text-white flex items-center gap-1.5 min-h-[44px] px-2"
           >
-            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-            Live
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+            Refresh
           </button>
         </div>
 

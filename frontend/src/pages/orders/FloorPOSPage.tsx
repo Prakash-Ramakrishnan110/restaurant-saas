@@ -874,6 +874,14 @@ export const FloorPOSPage: React.FC = () => {
                         const busyMins = startedIso
                           ? Math.max(1, Math.floor((Date.now() - Date.parse(startedIso)) / 60000))
                           : null;
+                        const busyLabel =
+                          busyMins === null
+                            ? "Busy"
+                            : busyMins < 60
+                              ? `Busy · ${busyMins} min`
+                              : busyMins < 1440
+                                ? `Busy · ${Math.floor(busyMins / 60)}h ${busyMins % 60}m`
+                                : `Busy · ${Math.floor(busyMins / 1440)}d ${Math.floor((busyMins % 1440) / 60)}h`;
                         const cardStyle = isReady
                           ? "bg-card border-2 border-[#0B1F3B] dark:border-[#FF6A00]"
                           : isCleaning
@@ -911,7 +919,7 @@ export const FloorPOSPage: React.FC = () => {
                               </span>
                             ) : isBusy ? (
                               <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">
-                                {busyMins ? `Busy · ${busyMins} min` : "Busy"}
+                                {busyLabel}
                               </span>
                             ) : (
                               <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">

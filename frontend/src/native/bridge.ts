@@ -149,8 +149,7 @@ export async function initNativeShell(handlers: {
   }
 
   try {
-    await StatusBar.setBackgroundColor({ color: "#0B1F3B" });
-    await StatusBar.setStyle({ style: Style.Dark });
+    await StatusBar.setStyle({ style: Style.Light });
   } catch {
     // Ignore if unavailable
   }
