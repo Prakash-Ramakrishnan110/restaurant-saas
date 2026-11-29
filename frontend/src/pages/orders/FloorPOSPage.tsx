@@ -10,6 +10,7 @@ import {
   Bell,
   CheckCircle2,
   Layers,
+  ArrowLeft,
   ArrowRightLeft,
   Users,
   Zap,
@@ -43,6 +44,7 @@ import {
 } from "../../utils/offlineQueue";
 import { TokenSlipModal, TokenSlipOrderData } from "../../components/orders/TokenSlipModal";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
+import { isNativeApp } from "../../native/bridge";
 
 interface DiningTableItem {
   id: string;
@@ -80,10 +82,10 @@ export const FloorPOSPage: React.FC = () => {
   const usesTables = useMemo(() => {
     const tenant = activeTenant as
       | (typeof activeTenant & {
-          uses_tables?: boolean;
-          business_type?: string;
-          venue_profile?: string;
-        })
+        uses_tables?: boolean;
+        business_type?: string;
+        venue_profile?: string;
+      })
       | null;
     if (!tenant) return true;
     return !(
@@ -102,10 +104,10 @@ export const FloorPOSPage: React.FC = () => {
   const [lastBillModalOpen, setLastBillModalOpen] = useState<boolean>(false);
   const [lastBillData, setLastBillData] = useState<
     | (BillInvoice & {
-        found?: boolean;
-        current_bill?: BillCalculation | null;
-        last_bill?: BillInvoice | null;
-      })
+      found?: boolean;
+      current_bill?: BillCalculation | null;
+      last_bill?: BillInvoice | null;
+    })
     | null
   >(null);
   const [categories, setCategories] = useState<any[]>([]);
@@ -140,6 +142,15 @@ export const FloorPOSPage: React.FC = () => {
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
+  const nativeApp = isNativeApp();
+  const [nativeStep, setNativeStep] = useState<"TABLES" | "TAKE_ORDER">(
+    usesTables ? "TABLES" : "TAKE_ORDER"
+  );
+  const [nativeTableFilter, setNativeTableFilter] = useState<"ALL" | "FREE" | "BUSY" | "READY">(
+    "ALL"
+  );
+  const [readyTableLabels, setReadyTableLabels] = useState<Set<string>>(new Set());
+  const [reviewOpen, setReviewOpen] = useState<boolean>(false);
 
   const handleSelectTable = (tbl: DiningTableItem, sessionList?: any[]) => {
     setSelectedTable(tbl);
@@ -153,10 +164,15 @@ export const FloorPOSPage: React.FC = () => {
       setSelectedSessionId(openSess.id);
     } else {
       setSelectedSessionId(null);
-      if (tbl.status === "AVAILABLE" || (!tbl.status && !openSess)) {
+      if (!nativeApp && (tbl.status === "AVAILABLE" || (!tbl.status && !openSess))) {
         setGuestCount(tbl.capacity || 2);
         setSeatModalOpen(true);
+      } else {
+        setGuestCount(tbl.capacity || 2);
       }
+    }
+    if (nativeApp) {
+      setNativeStep("TAKE_ORDER");
     }
   };
 
@@ -166,10 +182,10 @@ export const FloorPOSPage: React.FC = () => {
     try {
       const tblPromise = usesTables
         ? apiClient.get<any>("/tables/").then((res) => {
-            const data = res.data?.results || res.data || [];
-            setTables(data);
-            return data;
-          })
+          const data = res.data?.results || res.data || [];
+          setTables(data);
+          return data;
+        })
         : Promise.resolve([]);
 
       const canCheckAvailability = ["OWNER", "MANAGER", "KITCHEN"].includes(
@@ -214,9 +230,15 @@ export const FloorPOSPage: React.FC = () => {
           )
           .map((o: any) => String(o.table_number))
       );
+      const readyLabels = new Set<string>(
+        ordData
+          .filter((o: any) => o.status === "READY" && o.table_number)
+          .map((o: any) => String(o.table_number))
+      );
       const catList = catRes.data?.results || catRes.data || [];
       const itemList = itemRes.data?.results || itemRes.data || [];
       setQrTableLabels(qrLabels);
+      setReadyTableLabels(readyLabels);
       setTables(tblData);
       setCategories(catList);
       setMenuItems(itemList);
@@ -267,7 +289,7 @@ export const FloorPOSPage: React.FC = () => {
         .then((res) => {
           setServiceRequests(unwrapList<ServiceRequest>(res.data));
         })
-        .catch(() => {});
+        .catch(() => { });
     }, 10000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -290,6 +312,12 @@ export const FloorPOSPage: React.FC = () => {
       setSuccessToast(`Table ${selectedTable.label} seated with ${guestCount} guests.`);
       await fetchData();
       triggerLiveSync({ type: "order.created" });
+      if (nativeApp) {
+        setReviewOpen(false);
+        if (usesTables) {
+          setNativeStep("TABLES");
+        }
+      }
     } catch (err: any) {
       const msg =
         err.response?.data?.error?.message ||
@@ -312,6 +340,12 @@ export const FloorPOSPage: React.FC = () => {
       setSuccessToast("Table session successfully transferred.");
       await fetchData();
       triggerLiveSync({ type: "order.created" });
+      if (nativeApp) {
+        setReviewOpen(false);
+        if (usesTables) {
+          setNativeStep("TABLES");
+        }
+      }
     } catch {
       setErrorToast("Could not transfer table session.");
     } finally {
@@ -479,6 +513,12 @@ export const FloorPOSPage: React.FC = () => {
       }
       await fetchData();
       triggerLiveSync({ type: "order.created" });
+      if (nativeApp) {
+        setReviewOpen(false);
+        if (usesTables) {
+          setNativeStep("TABLES");
+        }
+      }
     } catch (err: any) {
       if (!err?.response) {
         enqueueOfflineOrder({
@@ -494,8 +534,8 @@ export const FloorPOSPage: React.FC = () => {
       } else {
         setErrorToast(
           err?.response?.data?.error?.message ||
-            err?.response?.data?.items ||
-            "Failed to dispatch order."
+          err?.response?.data?.items ||
+          "Failed to dispatch order."
         );
       }
     } finally {
@@ -577,8 +617,400 @@ export const FloorPOSPage: React.FC = () => {
         </div>
       )}
 
-      {/* Main 3-Column Split Screen */}
-      <div className="flex-1 grid grid-cols-12 gap-0 md:overflow-hidden">
+      {/* Main 3-Column Split Screen (Web) OR 2-Step Native App Flow */}
+      {nativeApp ? (
+        <div className="flex-1 flex flex-col min-h-0" data-testid="native-waiter-pos">
+          {usesTables && nativeStep === "TABLES" ? (
+            <div className="p-3.5 space-y-3.5 pb-24">
+              {/* Summary Filter Pills: Free N, Busy N, Ready N */}
+              {(() => {
+                const visibleTables =
+                  mySectionIds.length > 0 && tableScope === "MINE"
+                    ? tables.filter(
+                        (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                      )
+                    : tables;
+                const getTblState = (tbl: DiningTableItem) => {
+                  const openSess = activeSessions.find((s: any) => {
+                    const sessTableId = typeof s.table === "object" ? s.table?.id : s.table;
+                    return sessTableId === tbl.id && s.status === "OPEN";
+                  });
+                  const isReady = readyTableLabels.has(tbl.label);
+                  const isCleaning = tbl.status === "CLEANING";
+                  const isBusy = tbl.status === "OCCUPIED" || Boolean(openSess);
+                  return { openSess, isReady, isCleaning, isBusy };
+                };
+                const freeCount = visibleTables.filter((t) => {
+                  const st = getTblState(t);
+                  return !st.isBusy && !st.isCleaning && !st.isReady;
+                }).length;
+                const busyCount = visibleTables.filter((t) => getTblState(t).isBusy).length;
+                const readyCount = visibleTables.filter((t) => getTblState(t).isReady).length;
+
+                const filtered = visibleTables.filter((t) => {
+                  const st = getTblState(t);
+                  if (nativeTableFilter === "FREE")
+                    return !st.isBusy && !st.isCleaning && !st.isReady;
+                  if (nativeTableFilter === "BUSY") return st.isBusy;
+                  if (nativeTableFilter === "READY") return st.isReady;
+                  return true;
+                });
+
+                return (
+                  <>
+                    <div className="flex items-center gap-2 overflow-x-auto pb-0.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNativeTableFilter((prev) => (prev === "FREE" ? "ALL" : "FREE"))
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "FREE"
+                            ? "bg-emerald-600 text-white border-emerald-600"
+                            : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                        }`}
+                      >
+                        Free {freeCount}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNativeTableFilter((prev) => (prev === "BUSY" ? "ALL" : "BUSY"))
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "BUSY"
+                            ? "bg-blue-600 text-white border-blue-600"
+                            : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                        }`}
+                      >
+                        Busy {busyCount}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setNativeTableFilter((prev) => (prev === "READY" ? "ALL" : "READY"))
+                        }
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
+                          nativeTableFilter === "READY"
+                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                            : "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                        }`}
+                      >
+                        Ready {readyCount}
+                      </button>
+                    </div>
+
+                    {/* 2-Column Color-Coded Table Grid */}
+                    <div className="grid grid-cols-2 gap-3">
+                      {filtered.map((tbl) => {
+                        const { openSess, isReady, isCleaning, isBusy } = getTblState(tbl);
+                        const startedIso = openSess?.opened_at || openSess?.created_at;
+                        const busyMins = startedIso
+                          ? Math.max(1, Math.floor((Date.now() - Date.parse(startedIso)) / 60000))
+                          : null;
+                        const cardStyle = isReady
+                          ? "bg-card border-2 border-[#0B1F3B] dark:border-[#FF6A00]"
+                          : isCleaning
+                            ? "bg-amber-50/80 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800"
+                            : isBusy
+                              ? "bg-blue-50/80 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800"
+                              : "bg-emerald-50/80 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800";
+
+                        return (
+                          <button
+                            key={tbl.id}
+                            type="button"
+                            onClick={() => handleSelectTable(tbl)}
+                            className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between min-h-[96px] shadow-xs active:scale-[0.98] transition-all ${cardStyle}`}
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <span className="text-lg font-extrabold text-[#0B1F3B] dark:text-white">
+                                {tbl.label}
+                              </span>
+                              {qrTableLabels.has(tbl.label) && (
+                                <span className="px-1.5 py-0.5 rounded bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-black">
+                                  QR
+                                </span>
+                              )}
+                            </div>
+
+                            {isReady ? (
+                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold w-fit">
+                                <Bell className="h-3 w-3 text-[#FF6A00]" />
+                                Food ready
+                              </span>
+                            ) : isCleaning ? (
+                              <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                                Cleaning
+                              </span>
+                            ) : isBusy ? (
+                              <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">
+                                {busyMins ? `Busy · ${busyMins} min` : "Busy"}
+                              </span>
+                            ) : (
+                              <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
+                                Free
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                );
+              })()}
+            </div>
+          ) : (
+            /* Screen 4: Take Order */
+            <div className="flex-1 flex flex-col min-h-0 pb-28">
+              {/* Deep Navy Sub-header */}
+              <div className="bg-[#0B1F3B] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => usesTables && setNativeStep("TABLES")}
+                  className="flex items-center gap-2 min-h-[36px] text-sm font-bold"
+                >
+                  {usesTables && <ArrowLeft className="h-4 w-4" />}
+                  <span>
+                    {usesTables
+                      ? `${selectedTable?.label || "Table"} · ${guestCount} guests`
+                      : `Counter · Token #${counterToken}`}
+                  </span>
+                </button>
+                {usesTables && selectedSessionId && (
+                  <button
+                    type="button"
+                    onClick={() => setTransferModalOpen(true)}
+                    className="text-xs font-semibold text-[#FF6A00] px-2 py-1 rounded bg-white/10"
+                  >
+                    Transfer
+                  </button>
+                )}
+              </div>
+
+              {/* Search + Category Pills */}
+              <div className="p-3.5 space-y-2.5 border-b border-border bg-card">
+                <div className="relative">
+                  <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search dish"
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-9 h-11 rounded-xl text-sm"
+                  />
+                </div>
+                <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedCategory("ALL")}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                      selectedCategory === "ALL"
+                        ? "bg-[#0B1F3B] text-white"
+                        : "bg-muted text-muted-foreground"
+                    }`}
+                  >
+                    All
+                  </button>
+                  {categories.map((cat) => (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setSelectedCategory(cat.id)}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
+                        selectedCategory === cat.id
+                          ? "bg-[#0B1F3B] text-white"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {cat.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              {/* Single-Column Dish Rows */}
+              <div className="flex-1 overflow-y-auto divide-y divide-border bg-card">
+                {filteredMenu.map((item) => {
+                  const isOutOfStock =
+                    item.is_available_today === false || availabilityMap[item.id] === false;
+                  const inCart = cart.find((c) => c.menu_item_id === item.id);
+                  const isVeg = item.food_type === "VEG" || item.food_type === "VEGAN";
+
+                  return (
+                    <div
+                      key={item.id}
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
+                        isOutOfStock ? "opacity-50" : ""
+                      }`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0">
+                        <span
+                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
+                            isVeg ? "border-emerald-600" : "border-rose-600"
+                          }`}
+                        >
+                          <span
+                            className={`h-1.5 w-1.5 rounded-full ${
+                              isVeg ? "bg-emerald-600" : "bg-rose-600"
+                            }`}
+                          />
+                        </span>
+                        <div className="min-w-0">
+                          <p className="text-sm font-bold text-foreground truncate">{item.name}</p>
+                          {isOutOfStock ? (
+                            <p className="text-xs font-semibold text-rose-600">Sold out</p>
+                          ) : (
+                            <p className="text-xs text-muted-foreground">
+                              {isVeg ? "Veg" : "Non-veg"} · {formatRupees(item.base_price_paise)}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+
+                      {!isOutOfStock && (
+                        <div className="shrink-0">
+                          {inCart ? (
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="button"
+                                aria-label={`Decrease ${item.name}`}
+                                onClick={() => updateQuantity(item.id, -1)}
+                                className="h-9 w-9 rounded-xl border border-border bg-background flex items-center justify-center font-bold"
+                              >
+                                <Minus className="h-4 w-4" />
+                              </button>
+                              <span className="w-5 text-center text-sm font-extrabold">
+                                {inCart.quantity}
+                              </span>
+                              <button
+                                type="button"
+                                aria-label={`Increase ${item.name}`}
+                                onClick={() => updateQuantity(item.id, 1)}
+                                className="h-9 w-9 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center font-bold"
+                              >
+                                <Plus className="h-4 w-4" />
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              aria-label={`Add ${item.name}`}
+                              onClick={() => addToCart(item)}
+                              className="h-10 w-10 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white flex items-center justify-center font-bold shadow-xs"
+                            >
+                              <Plus className="h-5 w-5" />
+                            </button>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Sticky Dark Navy Review Bar */}
+              {cart.length > 0 && (
+                <div
+                  className="fixed left-3 right-3 z-30 flex items-center justify-between gap-3 rounded-2xl bg-[#0B1F3B] text-white px-4 py-3 shadow-xl border border-white/10"
+                  style={{ bottom: "calc(72px + env(safe-area-inset-bottom))" }}
+                >
+                  <div className="min-w-0">
+                    <p className="text-sm font-extrabold truncate">
+                      {cart.reduce((s, i) => s + i.quantity, 0)} items ·{" "}
+                      {formatRupees(cartTotalPaise)}
+                    </p>
+                    <p className="text-[11px] text-white/75">estimate</p>
+                  </div>
+                  <Button
+                    type="button"
+                    onClick={() => setReviewOpen(true)}
+                    className="min-h-[44px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold text-sm shrink-0"
+                  >
+                    Review
+                  </Button>
+                </div>
+              )}
+
+              {/* Review & Send to Kitchen Dialog */}
+              <Dialog open={reviewOpen} onOpenChange={setReviewOpen}>
+                <DialogContent className="sm:max-w-md max-h-[85vh] overflow-y-auto">
+                  <DialogHeader>
+                    <DialogTitle>
+                      {usesTables
+                        ? `Review Order · ${selectedTable?.label || "Table"}`
+                        : `Review Counter Order`}
+                    </DialogTitle>
+                  </DialogHeader>
+                  <div className="space-y-3 py-2">
+                    {cart.map((line) => (
+                      <div
+                        key={line.menu_item_id}
+                        className="p-3 rounded-xl border border-border space-y-2"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="font-bold text-sm">{line.name}</span>
+                          <span className="text-sm font-extrabold">
+                            ×{line.quantity} · {formatRupees(line.unit_price_paise * line.quantity)}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap gap-1.5">
+                          {["Less Spicy", "No Onion/Garlic", "Parcel"].map((chip) => {
+                            const active = (line.notes || "").includes(chip);
+                            return (
+                              <button
+                                key={chip}
+                                type="button"
+                                onClick={() => {
+                                  const current = line.notes || "";
+                                  const next = active
+                                    ? current
+                                        .split(",")
+                                        .map((s) => s.trim())
+                                        .filter((s) => s && s !== chip)
+                                        .join(", ")
+                                    : current
+                                      ? `${current}, ${chip}`
+                                      : chip;
+                                  updateItemNotes(line.menu_item_id, next);
+                                }}
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
+                                  active
+                                    ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                                    : "bg-muted/40 text-muted-foreground border-border"
+                                }`}
+                              >
+                                {chip}
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <DialogFooter className="gap-2">
+                    <Button
+                      variant="outline"
+                      className="min-h-[48px]"
+                      onClick={() => setReviewOpen(false)}
+                    >
+                      Back
+                    </Button>
+                    <Button
+                      className="min-h-[48px] bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold flex-1"
+                      disabled={submitting}
+                      onClick={handleFireOrder}
+                    >
+                      <Send className="h-4 w-4 mr-1.5" />
+                      {submitting ? "Sending..." : "Send to kitchen"}
+                    </Button>
+                  </DialogFooter>
+                </DialogContent>
+              </Dialog>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex-1 grid grid-cols-12 gap-0 md:overflow-hidden">
         {/* COLUMN 1: Tables or Counter Selector (3 of 12 cols) */}
         <div className="col-span-12 md:col-span-3 md:border-r border-b md:border-b-0 border-border bg-card/60 p-4 flex flex-col md:h-full md:overflow-hidden">
           <div className="flex flex-col gap-2 pb-3 border-b border-border">
@@ -616,22 +1048,20 @@ export const FloorPOSPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setTableScope("MINE")}
-                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${
-                      tableScope === "MINE"
-                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                        : "bg-card text-muted-foreground border-border"
-                    }`}
+                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "MINE"
+                      ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                      : "bg-card text-muted-foreground border-border"
+                      }`}
                   >
                     My Sections
                   </button>
                   <button
                     type="button"
                     onClick={() => setTableScope("ALL")}
-                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${
-                      tableScope === "ALL"
-                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                        : "bg-card text-muted-foreground border-border"
-                    }`}
+                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "ALL"
+                      ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                      : "bg-card text-muted-foreground border-border"
+                      }`}
                   >
                     All Tables
                   </button>
@@ -640,8 +1070,8 @@ export const FloorPOSPage: React.FC = () => {
               <div className="flex-1 overflow-y-auto pt-3 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
                 {(mySectionIds.length > 0 && tableScope === "MINE"
                   ? tables.filter(
-                      (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                    )
+                    (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                  )
                   : tables
                 ).map((tbl) => {
                   const isSelected = selectedTable?.id === tbl.id;
@@ -657,15 +1087,14 @@ export const FloorPOSPage: React.FC = () => {
                     <button
                       key={tbl.id}
                       onClick={() => handleSelectTable(tbl)}
-                      className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${
-                        isSelected
-                          ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
-                          : isOccupied
-                            ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
-                            : isCleaning
-                              ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
-                              : "border-border bg-card hover:border-[#FF6A00]/40"
-                      }`}
+                      className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${isSelected
+                        ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
+                        : isOccupied
+                          ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
+                          : isCleaning
+                            ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
+                            : "border-border bg-card hover:border-[#FF6A00]/40"
+                        }`}
                     >
                       <div className="flex items-center justify-between w-full">
                         <span className="font-heading font-extrabold text-base text-foreground flex items-center gap-1.5">
@@ -755,11 +1184,10 @@ export const FloorPOSPage: React.FC = () => {
           <div className="flex gap-1.5 overflow-x-auto pb-2 scrollbar-none">
             <button
               onClick={() => setSelectedCategory("ALL")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                selectedCategory === "ALL"
-                  ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
-                  : "bg-muted text-muted-foreground hover:bg-muted/80"
-              }`}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
+                ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
+                : "bg-muted text-muted-foreground hover:bg-muted/80"
+                }`}
             >
               All Items
             </button>
@@ -767,11 +1195,10 @@ export const FloorPOSPage: React.FC = () => {
               <button
                 key={c.id}
                 onClick={() => setSelectedCategory(c.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${
-                  selectedCategory === c.id
-                    ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
-                    : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === c.id
+                  ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
+                  : "bg-muted text-muted-foreground hover:bg-muted/80"
+                  }`}
               >
                 {c.name}
               </button>
@@ -786,20 +1213,18 @@ export const FloorPOSPage: React.FC = () => {
                 <div
                   key={item.id}
                   onClick={() => isAvail && addToCart(item)}
-                  className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${
-                    !isAvail
-                      ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
-                      : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
-                  }`}
+                  className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${!isAvail
+                    ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
+                    : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
+                    }`}
                 >
                   <div>
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
-                          item.food_type === "VEG"
-                            ? "bg-emerald-100 text-emerald-800"
-                            : "bg-red-100 text-red-800"
-                        }`}
+                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${item.food_type === "VEG"
+                          ? "bg-emerald-100 text-emerald-800"
+                          : "bg-red-100 text-red-800"
+                          }`}
                       >
                         {item.food_type}
                       </span>
@@ -958,8 +1383,8 @@ export const FloorPOSPage: React.FC = () => {
                       } catch (err: any) {
                         setErrorToast(
                           err?.response?.data?.error?.message ||
-                            err?.response?.data?.detail ||
-                            "Cannot free table with active orders."
+                          err?.response?.data?.detail ||
+                          "Cannot free table with active orders."
                         );
                       } finally {
                         setSubmitting(false);
@@ -1093,20 +1518,19 @@ export const FloorPOSPage: React.FC = () => {
                             const current = line.notes || "";
                             const next = active
                               ? current
-                                  .split(",")
-                                  .map((s) => s.trim())
-                                  .filter((s) => s && s !== chip)
-                                  .join(", ")
+                                .split(",")
+                                .map((s) => s.trim())
+                                .filter((s) => s && s !== chip)
+                                .join(", ")
                               : current
                                 ? `${current}, ${chip}`
                                 : chip;
                             updateItemNotes(line.menu_item_id, next);
                           }}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${
-                            active
-                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                              : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                          }`}
+                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${active
+                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                            : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                            }`}
                         >
                           {chip}
                         </button>
@@ -1147,6 +1571,7 @@ export const FloorPOSPage: React.FC = () => {
           </div>
         </div>
       </div>
+      )}
 
       {/* Seating Guest Count Modal */}
       <Dialog open={seatModalOpen} onOpenChange={setSeatModalOpen}>
@@ -1164,11 +1589,10 @@ export const FloorPOSPage: React.FC = () => {
                   key={count}
                   type="button"
                   onClick={() => setGuestCount(count)}
-                  className={`flex-1 min-h-[44px] py-2 rounded-lg border font-bold text-sm ${
-                    guestCount === count
-                      ? "border-[#FF6A00] bg-orange-50 dark:bg-orange-950/30 text-[#0B1F3B] dark:text-[#FF6A00]"
-                      : "border-border bg-card text-foreground"
-                  }`}
+                  className={`flex-1 min-h-[44px] py-2 rounded-lg border font-bold text-sm ${guestCount === count
+                    ? "border-[#FF6A00] bg-orange-50 dark:bg-orange-950/30 text-[#0B1F3B] dark:text-[#FF6A00]"
+                    : "border-border bg-card text-foreground"
+                    }`}
                 >
                   {count}
                 </button>

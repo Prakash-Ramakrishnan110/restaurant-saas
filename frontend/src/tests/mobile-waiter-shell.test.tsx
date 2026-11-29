@@ -6,6 +6,7 @@ import { Utensils } from "lucide-react";
 import { MobileBottomNav } from "../components/layout/MobileBottomNav";
 import { MobileMoreSheet } from "../components/layout/MobileMoreSheet";
 import { triggerLiveSync, useLiveSync } from "../realtime/liveSync";
+import { formatStaffLockScreenAlert } from "../native/notifications";
 
 vi.mock("react-i18next", () => ({
   useTranslation: () => ({
@@ -24,28 +25,29 @@ describe("Waiter Mobile App Shell & Live Sync", () => {
     vi.restoreAllMocks();
   });
 
-  it("renders Waiter bottom navigation tabs with live badges and More button", () => {
+  it("renders Waiter bottom navigation tabs (Tables, Ready, Requests, More) with live badges", () => {
     const onOpenMore = vi.fn();
     render(
-      <MemoryRouter initialEntries={["/floor"]}>
+      <MemoryRouter initialEntries={["/pos"]}>
         <MobileBottomNav
           role="WAITER"
           allowsRoomService={false}
           readyCount={4}
           liveOrdersCount={7}
+          requestsCount={2}
           onOpenMore={onOpenMore}
           moreOpen={false}
         />
       </MemoryRouter>
     );
 
-    expect(screen.getByText("Floor POS")).toBeInTheDocument();
-    expect(screen.getByText("Orders")).toBeInTheDocument();
+    expect(screen.getByText("Tables")).toBeInTheDocument();
     expect(screen.getByText("Ready")).toBeInTheDocument();
+    expect(screen.getByText("Requests")).toBeInTheDocument();
     expect(screen.getByText("More")).toBeInTheDocument();
 
     expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("7")).toBeInTheDocument();
+    expect(screen.getByText("2")).toBeInTheDocument();
 
     fireEvent.click(screen.getByText("More"));
     expect(onOpenMore).toHaveBeenCalledTimes(1);
@@ -134,5 +136,23 @@ describe("Waiter Mobile App Shell & Live Sync", () => {
 
     window.dispatchEvent(new CustomEvent("smf:native-resume"));
     expect(onSync).toHaveBeenCalledTimes(2);
+  });
+
+  it("formats privacy-safe lock screen notifications without names, notes, or prices", () => {
+    const ready = formatStaffLockScreenAlert({ kind: "ready", targetLabel: "Table 4" });
+    expect(ready.title).toBe("Table 4 ready");
+    expect(ready.body).toBe("Tap to open Ready to serve");
+    expect(ready.route).toBe("/orders/ready");
+
+    const req = formatStaffLockScreenAlert({
+      kind: "request",
+      targetLabel: "Table 6",
+      requestType: "WATER",
+    });
+    expect(req.title).toBe("Table 6 needs water");
+    expect(req.body).toBe("Tap to open Requests");
+
+    const multi = formatStaffLockScreenAlert({ kind: "new-orders", count: 2 });
+    expect(multi.title).toBe("2 new orders");
   });
 });

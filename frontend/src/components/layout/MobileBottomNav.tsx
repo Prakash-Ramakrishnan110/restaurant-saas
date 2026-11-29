@@ -4,6 +4,7 @@ import {
   BellRing,
   ClipboardList,
   Grid,
+  HandHelping,
   LayoutDashboard,
   Menu,
   Receipt,
@@ -25,6 +26,7 @@ interface MobileBottomNavProps {
   allowsRoomService: boolean;
   readyCount: number;
   liveOrdersCount: number;
+  requestsCount?: number;
   onOpenMore: () => void;
   moreOpen: boolean;
 }
@@ -34,6 +36,7 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   allowsRoomService,
   readyCount,
   liveOrdersCount,
+  requestsCount = 0,
   onOpenMore,
   moreOpen,
 }) => {
@@ -88,22 +91,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         { label: "Billing", labelTa: "பில்", path: "/billing", icon: Receipt },
       ];
     }
-    // WAITER (primary APK role) & default
+    // WAITER (primary APK role) & default — matches 4-tab mobile spec
     const waiterTabs: MobileTabItem[] = [
-      { label: "Floor POS", labelTa: "மேசை POS", path: "/pos", icon: Grid },
-      {
-        label: "Orders",
-        labelTa: "ஆர்டர்கள்",
-        path: "/orders/live",
-        icon: ClipboardList,
-        badge: liveOrdersCount,
-      },
+      { label: "Tables", labelTa: "மேசைகள்", path: "/pos", icon: Grid },
       {
         label: "Ready",
         labelTa: "தயார்",
         path: "/orders/ready",
         icon: BellRing,
         badge: readyCount,
+      },
+      {
+        label: "Requests",
+        labelTa: "அழைப்புகள்",
+        path: "/orders/ready?tab=requests",
+        icon: HandHelping,
+        badge: requestsCount,
       },
     ];
     if (allowsRoomService) {
@@ -129,7 +132,15 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
       <div className="flex items-stretch justify-around h-[64px] px-1">
         {tabs.map((tab) => {
           const Icon = tab.icon;
-          const isActive = !moreOpen && location.pathname.startsWith(tab.path);
+          const isReqTab = tab.path.includes("tab=requests");
+          const onReqRoute = location.search.includes("tab=requests");
+          const isActive =
+            !moreOpen &&
+            (isReqTab
+              ? location.pathname.startsWith("/orders/ready") && onReqRoute
+              : tab.path === "/orders/ready"
+                ? location.pathname.startsWith("/orders/ready") && !onReqRoute
+                : location.pathname.startsWith(tab.path));
           return (
             <NavLink
               key={tab.path}

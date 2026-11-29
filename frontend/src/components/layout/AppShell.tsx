@@ -257,6 +257,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
   const [activeOrdersCount, setActiveOrdersCount] = useState<number>(0);
   const [readyOrdersCount, setReadyOrdersCount] = useState<number>(0);
+  const [pendingRequestsCount, setPendingRequestsCount] = useState<number>(0);
   const [pendingApprovalsCount, setPendingApprovalsCount] = useState<number>(0);
   const [offlineQueue, setOfflineQueue] = useState<OfflineOrderQueueEntry[]>(() =>
     getOfflineOrderQueue()
@@ -401,13 +402,18 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
     const pollCounts = async () => {
       try {
-        const res = await ordersApi.getOrders();
+        const [res, reqRes] = await Promise.all([
+          ordersApi.getOrders(),
+          ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
+        ]);
         const orders = unwrapList<Order>(res.data);
+        const reqs = unwrapList<any>(reqRes.data);
         const active = orders.filter((o) => o.status === "NEW" || o.status === "PREPARING").length;
         const ready = orders.filter((o) => o.status === "READY").length;
         const pendingApprovals = orders.filter((o) => o.status === "PENDING_APPROVAL").length;
         setActiveOrdersCount(active);
         setReadyOrdersCount(ready);
+        setPendingRequestsCount(reqs.length);
         setPendingApprovalsCount(pendingApprovals);
       } catch {
         // Silently skip if network or endpoint fails
@@ -445,12 +451,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     if (!user || user.is_platform_admin) return;
     void (async () => {
       try {
-        const res = await ordersApi.getOrders();
+        const [res, reqRes] = await Promise.all([
+          ordersApi.getOrders(),
+          ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
+        ]);
         const list = unwrapList<Order>(res.data);
+        const reqs = unwrapList<any>(reqRes.data);
         setActiveOrdersCount(
           list.filter((o) => ["PLACED", "PREPARING", "READY"].includes(o.status)).length
         );
         setReadyOrdersCount(list.filter((o) => o.status === "READY").length);
+        setPendingRequestsCount(reqs.length);
         setPendingApprovalsCount(list.filter((o) => o.status === "PENDING_APPROVAL").length);
       } catch {
         // Non-blocking
@@ -662,7 +673,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
       {/* Top Application Bar */}
       <header
-        className="sticky top-0 z-30 shrink-0 border-b border-border bg-card/95 backdrop-blur px-3 sm:px-6 min-h-[56px] flex items-center justify-between gap-2 min-w-0"
+        className={`sticky top-0 z-30 shrink-0 border-b px-3 sm:px-6 min-h-[56px] flex items-center justify-between gap-2 min-w-0 ${
+          nativeApp
+            ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+            : "bg-card/95 backdrop-blur border-border"
+        }`}
         style={{ paddingTop: "max(0.5rem, env(safe-area-inset-top))", paddingBottom: "0.5rem" }}
       >
         <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
@@ -711,7 +726,11 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           {activeTenant && (
             <div className="flex sm:hidden flex-col min-w-0 leading-tight">
-              <span className="text-sm font-bold text-foreground truncate">
+              <span
+                className={`text-sm font-bold truncate ${
+                  nativeApp ? "text-white" : "text-foreground"
+                }`}
+              >
                 {activeTenant.tenant_name}
               </span>
               <span className="text-[11px] font-semibold text-[#FF6A00] uppercase leading-none mt-0.5">
@@ -1184,6 +1203,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             allowsRoomService={Boolean(activeTenant?.allows_room_service)}
             readyCount={readyOrdersCount}
             liveOrdersCount={activeOrdersCount}
+            requestsCount={pendingRequestsCount}
             onOpenMore={() => setMoreOpen(true)}
             moreOpen={moreOpen}
           />
@@ -1192,7 +1212,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             onClose={() => setMoreOpen(false)}
             navGroups={navGroups.map((g) => ({
               ...g,
-              title: trNav(g.label),
+              label: trNav(g.label),
               items: g.items.map((it) => ({ ...it, label: trNav(it.label) })),
             }))}
             userName={user?.full_name || user?.email || ""}

@@ -17,7 +17,7 @@ import {
   Printer,
 } from "lucide-react";
 import { ordersApi, Order } from "../../api/orders";
-import { useLiveSync } from "../../realtime/liveSync";
+import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { useAuth } from "../../context/AuthContext";
 import { unwrapList } from "../../api/pagination";
 import { formatRupees } from "../../utils/currency";
@@ -89,6 +89,52 @@ export const LiveOrdersPage: React.FC = () => {
   const [soundStarted, setSoundStarted] = useState<boolean>(false);
   const prevApprovalIdsRef = useRef<Set<string>>(new Set());
   const soundStartedRef = useRef<boolean>(false);
+  const autoApproveStorageKey = `smf:autoApproveQr:${activeTenant?.tenant_id || "default"}`;
+  const [autoApprove, setAutoApprove] = useState<boolean>(() => {
+    try {
+      return (
+        typeof window !== "undefined" &&
+        window.localStorage.getItem(autoApproveStorageKey) === "true"
+      );
+    } catch {
+      return false;
+    }
+  });
+  const autoApproveRef = useRef<boolean>(autoApprove);
+  const autoApprovedIdsRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    autoApproveRef.current = autoApprove;
+  }, [autoApprove]);
+
+  const approvePendingBatch = async (pendingList: Order[]) => {
+    const toApprove = pendingList.filter((o) => !autoApprovedIdsRef.current.has(o.id));
+    if (toApprove.length === 0) return false;
+    toApprove.forEach((o) => autoApprovedIdsRef.current.add(o.id));
+    await Promise.allSettled(toApprove.map((o) => ordersApi.approveOrder(o.id)));
+    triggerLiveSync({ type: "order.status_changed" });
+    return true;
+  };
+
+  const toggleAutoApprove = async () => {
+    const next = !autoApprove;
+    setAutoApprove(next);
+    autoApproveRef.current = next;
+    try {
+      window.localStorage.setItem(autoApproveStorageKey, next ? "true" : "false");
+    } catch {
+      // Ignore storage errors
+    }
+    if (next) {
+      const pending = orders.filter((o) => o.status === "PENDING_APPROVAL");
+      if (pending.length > 0) {
+        const didApprove = await approvePendingBatch(pending);
+        if (didApprove) {
+          await fetchOrders();
+        }
+      }
+    }
+  };
 
   const fetchOrders = async () => {
     try {
@@ -110,6 +156,16 @@ export const LiveOrdersPage: React.FC = () => {
         }
       }
       prevApprovalIdsRef.current = currentIds;
+      if (autoApproveRef.current && activeRole !== "KITCHEN" && pendingApprovals.length > 0) {
+        const didApprove = await approvePendingBatch(pendingApprovals);
+        if (didApprove) {
+          const refreshed = await ordersApi.getOrders(
+            selectedDate ? { date: selectedDate } : undefined
+          );
+          setOrders(unwrapList<Order>(refreshed.data));
+          return;
+        }
+      }
       setOrders(fetched);
     } catch (err) {
       console.error("Failed to load orders", err);
@@ -176,6 +232,7 @@ export const LiveOrdersPage: React.FC = () => {
       setActionLoading(true);
       await ordersApi.approveOrder(orderId);
       await fetchOrders();
+      triggerLiveSync({ type: "order.status_changed" });
       if (selectedOrder?.id === orderId) {
         const res = await ordersApi.getOrder(orderId);
         setSelectedOrder(res.data);
@@ -241,7 +298,24 @@ export const LiveOrdersPage: React.FC = () => {
             Real-time kitchen, counter, and table service pipeline
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {activeRole !== "KITCHEN" && (
+            <Button
+              type="button"
+              variant={autoApprove ? "default" : "outline"}
+              size="sm"
+              onClick={toggleAutoApprove}
+              data-testid="auto-approve-toggle"
+              className={`min-h-[40px] text-xs font-bold gap-1.5 ${
+                autoApprove
+                  ? "bg-emerald-600 hover:bg-emerald-700 text-white border-emerald-600"
+                  : "text-foreground"
+              }`}
+            >
+              <Zap className="h-4 w-4" />
+              {autoApprove ? "Auto-Approve: ON" : "Auto-Approve: OFF"}
+            </Button>
+          )}
           <Button
             variant={soundStarted ? "secondary" : "outline"}
             size="sm"
