@@ -1,8 +1,8 @@
 ﻿Build Type: Debug
-Version Code: 163
-Version Name: v1.8.0-sound-9-gfd01e70
+Version Code: 164
+Version Name: v1.8.0-sound-10-g189cde0
 API Base URL: https://servemyfood.up.railway.app
 APK Path: C:\Users\praka\Desktop\Restaurant_saas\mobile\android\app\build\outputs\apk\debug\app-debug.apk
-Size (bytes): 5211542
+Size (bytes): 5211463
 Size (MB): 4.97
-SHA-256: B3E01488FE284D36EDC095E7140C066994B0DCD868CDE63C0705E9160DB1A2D6
+SHA-256: 8BA8A3DBCBEAD3CD3A2B67025FF5A4B44611F7205620DB15DA70DC356B00538F

@@ -1,5 +1,17 @@
 import React, { useState, useEffect, useRef } from "react";
-import { CheckCircle2, RefreshCw, Utensils, Zap, Clock, Bell, Check, Volume2 } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
+import {
+  CheckCircle2,
+  RefreshCw,
+  Utensils,
+  Zap,
+  Clock,
+  Bell,
+  Check,
+  Volume2,
+  Droplets,
+  Receipt,
+} from "lucide-react";
 import { ordersApi, Order, ServiceRequest } from "../../api/orders";
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
@@ -8,6 +20,7 @@ import { playOrderAlert, playWaiterCallAlert } from "../../utils/soundAlerts";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
+import { isNativeApp } from "../../native/bridge";
 
 export const ReadyToServePage: React.FC = () => {
   const { user } = useAuth();
@@ -123,6 +136,170 @@ export const ReadyToServePage: React.FC = () => {
           return !secId || mySectionIds.includes(secId);
         })
       : allReadyOrders;
+
+  const nativeApp = isNativeApp();
+  const [searchParams] = useSearchParams();
+  const activeTab = searchParams.get("tab") === "requests" ? "requests" : "ready";
+
+  const filteredRequests = serviceRequests.filter((r) => {
+    if (!hasAssignments || sectionScope !== "MINE" || !r.table_label) return true;
+    const secId = tableSectionMap[r.table_label];
+    return !secId || mySectionIds.includes(secId);
+  });
+
+  const formatWaitTimer = (iso?: string) => {
+    if (!iso) return { text: "00:00", isLate: false };
+    const secs = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+    const mins = Math.floor(secs / 60);
+    const rem = secs % 60;
+    return {
+      text: `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`,
+      isLate: mins >= 5,
+    };
+  };
+
+  if (nativeApp) {
+    const requestsBlock = (
+      <div className="space-y-2.5">
+        <div className="flex items-center justify-between px-1">
+          <h2 className="text-sm font-extrabold text-foreground">
+            Requests · {filteredRequests.length}
+          </h2>
+        </div>
+        {filteredRequests.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
+            No pending guest requests
+          </div>
+        ) : (
+          <div className="space-y-2">
+            {filteredRequests.map((req) => {
+              const reqType = req.request_type.toUpperCase();
+              const ReqIcon = reqType.includes("BILL")
+                ? Receipt
+                : reqType.includes("WATER")
+                  ? Droplets
+                  : Bell;
+              return (
+                <div
+                  key={req.id}
+                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <ReqIcon className="h-4 w-4 text-[#FF6A00] shrink-0" />
+                    <span className="text-sm font-bold text-foreground truncate">
+                      {req.table_label || "Table"} · {req.request_type.replace(/_/g, " ")}
+                    </span>
+                  </div>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={async () => {
+                      await ordersApi.resolveServiceRequest(req.id);
+                      await fetchReadyOrders();
+                      triggerLiveSync({ type: "table.updated" });
+                    }}
+                    className="min-h-[38px] px-4 rounded-xl font-bold text-xs shrink-0"
+                  >
+                    Done
+                  </Button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+
+    const readyBlock = (
+      <div className="space-y-3">
+        {orderList.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+            <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500/40 mb-2" />
+            <p className="font-bold text-foreground text-sm">All Orders Served</p>
+            <p className="mt-1">Ready dishes from the kitchen will appear here.</p>
+          </div>
+        ) : (
+          orderList.map((ord) => {
+            const timer = formatWaitTimer(ord.placed_at);
+            const summary = (ord.items || [])
+              .map((it) => `${it.quantity} ${it.item_name}`)
+              .join(", ");
+            return (
+              <div
+                key={ord.id}
+                className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xl font-extrabold text-[#0B1F3B] dark:text-white">
+                    {ord.table_number
+                      ? ord.table_number
+                      : ord.daily_token
+                        ? `Token #${ord.daily_token}`
+                        : "Takeaway"}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 text-xs font-bold ${
+                      timer.isLate ? "text-rose-600" : "text-emerald-600"
+                    }`}
+                  >
+                    {timer.isLate && <Clock className="h-3.5 w-3.5" />}
+                    {timer.isLate ? `Late ${timer.text}` : timer.text}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground line-clamp-2">{summary}</p>
+                <Button
+                  type="button"
+                  onClick={() => handleMarkServed(ord.id)}
+                  disabled={servingId === ord.id}
+                  className="w-full min-h-[48px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold text-sm"
+                >
+                  {servingId === ord.id ? "Updating..." : "Served"}
+                </Button>
+              </div>
+            );
+          })
+        )}
+      </div>
+    );
+
+    return (
+      <div className="space-y-4 pb-24" data-testid="native-ready-page">
+        <div className="-mx-4 -mt-4 bg-[#0B1F3B] text-white px-4 py-3 flex items-center justify-between">
+          <h1 className="text-base font-extrabold">
+            {activeTab === "requests"
+              ? `Requests · ${filteredRequests.length}`
+              : `Ready to serve · ${orderList.length}`}
+          </h1>
+          <button
+            type="button"
+            onClick={fetchReadyOrders}
+            className="text-xs font-bold text-emerald-400 flex items-center gap-1"
+          >
+            <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
+            Live
+          </button>
+        </div>
+
+        {activeTab === "requests" ? (
+          <>
+            {requestsBlock}
+            <div className="pt-2 space-y-2.5">
+              <h2 className="text-sm font-extrabold text-foreground">
+                Ready to serve · {orderList.length}
+              </h2>
+              {readyBlock}
+            </div>
+          </>
+        ) : (
+          <>
+            {readyBlock}
+            {requestsBlock}
+          </>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-6 max-w-5xl mx-auto">

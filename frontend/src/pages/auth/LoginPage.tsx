@@ -16,6 +16,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useTheme } from "../../context/ThemeContext";
 import { RateLimitCountdown } from "../../components/app/RateLimitCountdown";
 import { getRoleHome } from "../../app/navigation";
+import { getInstalledAppVersion, isNativeApp } from "../../native/bridge";
 
 export const LoginPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -30,6 +31,15 @@ export const LoginPage: React.FC = () => {
   const [rateLimitSeconds, setRateLimitSeconds] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForgotNotice, setShowForgotNotice] = useState(false);
+  const nativeApp = isNativeApp();
+  const [nativeVersion, setNativeVersion] = useState("1.10.0");
+
+  React.useEffect(() => {
+    if (!nativeApp) return;
+    void getInstalledAppVersion().then((v) => {
+      if (v?.name) setNativeVersion(v.name);
+    });
+  }, [nativeApp]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -85,6 +95,112 @@ export const LoginPage: React.FC = () => {
     const nextLang = (i18n.language || "en").startsWith("ta") ? "en" : "ta";
     i18n.changeLanguage(nextLang);
   };
+
+  if (nativeApp) {
+    return (
+      <div
+        data-testid="native-login-screen"
+        className="min-h-screen bg-background flex flex-col justify-between px-6 py-8 max-w-md mx-auto"
+        style={{
+          paddingTop: "max(2rem, env(safe-area-inset-top))",
+          paddingBottom: "max(1.5rem, env(safe-area-inset-bottom))",
+        }}
+      >
+        <div className="space-y-6">
+          {/* App Brand Header */}
+          <div className="space-y-1">
+            <div className="flex items-center gap-2.5">
+              <BrandLogo variant="icon" size={32} theme={theme === "dark" ? "dark" : "auto"} />
+              <span className="text-lg font-extrabold tracking-tight text-foreground font-display">
+                ServeMy<span className="text-[#FF6A00]">Food</span>
+              </span>
+            </div>
+            <p className="text-xs font-semibold text-muted-foreground">Staff app</p>
+          </div>
+
+          <h1 className="text-3xl font-extrabold tracking-tight text-[#0B1F3B] dark:text-white font-display">
+            {t("auth.signIn")}
+          </h1>
+
+          {rateLimitSeconds && (
+            <RateLimitCountdown
+              initialWaitSeconds={rateLimitSeconds}
+              onFinished={() => setRateLimitSeconds(null)}
+            />
+          )}
+
+          {errorMsg && !rateLimitSeconds && (
+            <div
+              role="alert"
+              className="p-3 rounded-xl bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-900 text-xs text-red-700 dark:text-red-400 font-medium"
+            >
+              {errorMsg}
+            </div>
+          )}
+
+          <form onSubmit={handleSubmit} className="space-y-4">
+            <div className="space-y-1.5">
+              <label htmlFor="email-input" className="text-xs font-semibold text-muted-foreground">
+                {t("auth.email")}
+              </label>
+              <Input
+                id="email-input"
+                type="email"
+                required
+                placeholder="name@restaurant.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                autoComplete="email"
+                disabled={isSubmitting}
+                className="h-12 rounded-xl text-sm"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="password-input"
+                className="text-xs font-semibold text-muted-foreground"
+              >
+                {t("auth.password")}
+              </label>
+              <Input
+                id="password-input"
+                type="password"
+                required
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                disabled={isSubmitting}
+                className="h-12 rounded-xl text-sm"
+              />
+            </div>
+
+            <Button
+              type="submit"
+              variant="primary"
+              className="w-full h-14 rounded-xl text-base font-bold bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm"
+              disabled={isSubmitting}
+            >
+              {isSubmitting ? t("auth.signingIn") : t("auth.signIn")}
+            </Button>
+          </form>
+
+          <p className="text-center text-xs text-muted-foreground pt-1">
+            Forgot your password? Ask your manager.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLanguageToggle}
+          className="text-center text-xs text-muted-foreground hover:text-foreground pt-6"
+        >
+          Version {nativeVersion} · Tamil and English
+        </button>
+      </div>
+    );
+  }
 
   return (
     <div className="min-h-screen flex flex-col lg:flex-row bg-background">
