@@ -358,18 +358,14 @@ export const BillingPage: React.FC = () => {
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
-              {(billData.orders || [])
-                .flatMap((o) => o.items || [])
-                .map((it, idx) => (
-                  <div key={idx} className="flex items-center justify-between text-sm">
-                    <span className="font-semibold text-foreground">
-                      {it.quantity}× {it.item_name}
-                    </span>
-                    <span className="font-bold tabular-nums">
-                      {formatRupees(it.line_total_paise)}
-                    </span>
-                  </div>
-                ))}
+              {(billData.items || []).map((it, idx) => (
+                <div key={idx} className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-foreground">
+                    {it.quantity}× {it.item_name}
+                  </span>
+                  <span className="font-bold tabular-nums">{formatRupees(it.subtotal_paise)}</span>
+                </div>
+              ))}
               <div className="border-t border-border pt-2.5 flex items-center justify-between">
                 <span className="text-base font-extrabold">Total</span>
                 <span className="text-xl font-extrabold tabular-nums">
@@ -459,7 +455,7 @@ export const BillingPage: React.FC = () => {
                         {sess.table_label || sess.session_code}
                       </p>
                       <p className="text-xs text-muted-foreground">
-                        {sess.guest_count} guests · Open
+                        {sess.party_size || 2} guests · Open
                       </p>
                     </div>
                     <ChevronRight className="h-5 w-5 text-muted-foreground" />
@@ -475,7 +471,7 @@ export const BillingPage: React.FC = () => {
                         Token #{ord.daily_token || ord.token_number || ord.order_number}
                       </span>
                       <span className="text-base font-extrabold tabular-nums">
-                        {formatRupees(ord.total_paise)}
+                        {formatRupees(ord.total_paise ?? 0)}
                       </span>
                     </div>
                     <div className="grid grid-cols-3 gap-2">

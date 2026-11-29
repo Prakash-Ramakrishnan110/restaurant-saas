@@ -181,6 +181,7 @@ export const FloorPOSPage: React.FC = () => {
             const mi = menuItems.find((m) => m.id === p.menu_item_id);
             if (mi && p.quantity > 0) {
               restored.push({
+                id: mi.id,
                 menu_item_id: mi.id,
                 name: mi.name,
                 unit_price_paise: mi.base_price_paise,
@@ -1093,7 +1094,10 @@ export const FloorPOSPage: React.FC = () => {
                   const tableOrders = allOrdersList.filter(
                     (o: any) =>
                       o.table_session === selectedSessionId ||
-                      (selectedTable.label && o.table_number === selectedTable.label && o.status !== "BILLED" && o.status !== "CANCELLED")
+                      (selectedTable.label &&
+                        o.table_number === selectedTable.label &&
+                        o.status !== "BILLED" &&
+                        o.status !== "CANCELLED")
                   );
                   const runningEstimate = tableOrders.reduce(
                     (sum: number, o: any) => sum + Number(o.total_paise || 0),
@@ -1294,9 +1298,8 @@ export const FloorPOSPage: React.FC = () => {
 
               {/* Single-Column Dish Rows */}
               <div className="flex-1 overflow-y-auto divide-y divide-border bg-card">
-                {filteredMenu.map((item) => {
-                  const isOutOfStock =
-                    item.is_available_today === false || availabilityMap[item.id] === false;
+                {filteredMenuItems.map((item) => {
+                  const isOutOfStock = availabilityMap[item.id] === false;
                   const inCart = cart.find((c) => c.menu_item_id === item.id);
                   const isVeg = item.food_type === "VEG" || item.food_type === "VEGAN";
 

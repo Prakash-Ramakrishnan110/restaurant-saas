@@ -365,14 +365,10 @@ export const DashboardPage: React.FC = () => {
   }
 
   if (isNativeApp()) {
-    const netSalesPaise =
-      todayReport?.total_sales_paise ??
-      todayReport?.net_sales_paise ??
-      todayReport?.gross_sales_paise ??
-      0;
-    const totalOrdersCount = todayReport?.orders_count ?? todayReport?.order_count ?? 0;
+    const netSalesPaise = todayReport?.sales_paise ?? 0;
+    const totalOrdersCount = todayReport?.orders_count ?? 0;
     const avgOrderPaise =
-      todayReport?.avg_order_value_paise ??
+      todayReport?.average_order_value_paise ??
       (totalOrdersCount > 0 ? Math.round(netSalesPaise / totalOrdersCount) : 0);
 
     return (
@@ -424,7 +420,7 @@ export const DashboardPage: React.FC = () => {
           <div>
             <p className="text-sm font-extrabold text-foreground">Today's Availability</p>
             <p className="text-xs text-muted-foreground">
-              {stockHealth?.out_of_stock_count ?? 0} out of stock
+              {stockHealth?.summary?.out_of_stock_count ?? 0} out of stock
             </p>
           </div>
           <Button
