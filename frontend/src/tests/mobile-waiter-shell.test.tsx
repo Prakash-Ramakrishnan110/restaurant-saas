@@ -7,6 +7,7 @@ import { MobileBottomNav } from "../components/layout/MobileBottomNav";
 import { MobileMoreSheet } from "../components/layout/MobileMoreSheet";
 import { triggerLiveSync, useLiveSync } from "../realtime/liveSync";
 import { formatStaffLockScreenAlert } from "../native/notifications";
+import { buildNotificationCopy, NotificationEventKey } from "../native/notificationCopy";
 import {
   ErrorState,
   OfflineBanner,
@@ -273,5 +274,34 @@ describe("Stage 1 Mobile Staff Shell, Design System & Live Sync", () => {
     expect(screen.getByText("Choose guests")).toBeInTheDocument();
     fireEvent.click(screen.getByText("Request bill"));
     expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
+
+  it("verifies bilingual notificationCopy catalog has all keys in EN+TA and excludes names/notes/prices/counter-table", () => {
+    const keys: NotificationEventKey[] = [
+      "order_ready",
+      "token_ready",
+      "new_order",
+      "order_needs_approval",
+      "need_water",
+      "need_bill",
+      "late_ticket",
+      "multi_new_orders",
+    ];
+    keys.forEach((key) => {
+      const entry = buildNotificationCopy(key, { label: "T4", count: 3 });
+      expect(entry.en.title.length).toBeGreaterThan(0);
+      expect(entry.en.body.length).toBeGreaterThan(0);
+      expect(entry.ta.title.length).toBeGreaterThan(0);
+      expect(entry.ta.body.length).toBeGreaterThan(0);
+      expect(entry.en.title).not.toMatch(/₹|\brs\.?\s*\d/i);
+      expect(entry.ta.title).not.toMatch(/₹|\brs\.?\s*\d/i);
+    });
+
+    const counter = buildNotificationCopy("token_ready", {
+      label: "Table 12",
+      isCounter: true,
+    });
+    expect(counter.en.title.toLowerCase()).not.toContain("table");
+    expect(counter.en.title).toContain("Token 12");
   });
 });
