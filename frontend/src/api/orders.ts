@@ -86,6 +86,16 @@ export interface Order {
   total_paise?: number;
 }
 
+/** Normalize table label across OrderSerializer (`table_label`), legacy `table_number`, and detail strings (`"Table T1"`). */
+export function getOrderTableLabel(
+  ord: { table_number?: string | null; table_label?: string | null } | null | undefined
+): string | undefined {
+  const raw = ord?.table_number || ord?.table_label;
+  if (!raw) return undefined;
+  const cleaned = String(raw).replace(/^Table\s+/i, "").trim();
+  return cleaned || undefined;
+}
+
 export interface KDSTicket extends Order {
   elapsed_minutes: number;
 }

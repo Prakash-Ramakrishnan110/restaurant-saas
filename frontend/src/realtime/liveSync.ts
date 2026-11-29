@@ -12,6 +12,12 @@ export interface LiveSyncEvent {
 
 export const LIVE_SYNC_EVENT = "smf:live-sync";
 
+let liveSyncConnected = false;
+
+export function isLiveSyncConnected(): boolean {
+  return liveSyncConnected;
+}
+
 export function triggerLiveSync(detail?: LiveSyncEvent): void {
   if (typeof window === "undefined") return;
   window.dispatchEvent(new CustomEvent(LIVE_SYNC_EVENT, { detail: detail || {} }));
@@ -46,8 +52,13 @@ export function connectBranchLiveSync(
 
   let closed = false;
   let ws: WebSocket | null = null;
-  let retryDelay = 1500;
+  let retryDelay = 800;
   let retryTimer: number | null = null;
+
+  const setConnected = (val: boolean) => {
+    liveSyncConnected = val;
+    onStatusChange?.(val);
+  };
 
   const connect = async () => {
     if (closed) return;
@@ -56,21 +67,22 @@ export function connectBranchLiveSync(
       token = await refreshAccessToken();
     }
     if (!token || closed) {
-      onStatusChange?.(false);
+      setConnected(false);
       return;
     }
 
     try {
       ws = new WebSocket(buildStreamUrl(branchId, token));
     } catch {
-      onStatusChange?.(false);
+      setConnected(false);
       scheduleReconnect();
       return;
     }
 
     ws.onopen = () => {
-      retryDelay = 1500;
-      onStatusChange?.(true);
+      retryDelay = 800;
+      setConnected(true);
+      triggerLiveSync({ type: "ws.reconnected" });
     };
 
     ws.onmessage = (msg) => {
@@ -83,14 +95,14 @@ export function connectBranchLiveSync(
     };
 
     ws.onclose = () => {
-      onStatusChange?.(false);
+      setConnected(false);
       if (!closed) {
         scheduleReconnect();
       }
     };
 
     ws.onerror = () => {
-      onStatusChange?.(false);
+      setConnected(false);
     };
   };
 
@@ -98,7 +110,7 @@ export function connectBranchLiveSync(
     if (closed || retryTimer !== null) return;
     retryTimer = window.setTimeout(() => {
       retryTimer = null;
-      retryDelay = Math.min(8000, Math.round(retryDelay * 1.5));
+      retryDelay = Math.min(5000, Math.round(retryDelay * 1.5));
       void connect();
     }, retryDelay);
   };
@@ -135,11 +147,20 @@ export function useLiveSync(callback: () => void): void {
     const handler = () => {
       cbRef.current();
     };
+    const handleVisibility = () => {
+      if (document.visibilityState === "visible") {
+        cbRef.current();
+      }
+    };
     window.addEventListener(LIVE_SYNC_EVENT, handler);
     window.addEventListener("smf:native-resume", handler);
+    window.addEventListener("online", handler);
+    document.addEventListener("visibilitychange", handleVisibility);
     return () => {
       window.removeEventListener(LIVE_SYNC_EVENT, handler);
       window.removeEventListener("smf:native-resume", handler);
+      window.removeEventListener("online", handler);
+      document.removeEventListener("visibilitychange", handleVisibility);
     };
   }, []);
 }

@@ -11,9 +11,18 @@ import {
   ShieldCheck,
   Split,
   ArrowRightLeft,
+  RefreshCw,
+  Share2,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
-import { ordersApi, BillCalculation, BillInvoice, Order, ServiceRequest } from "../../api/orders";
+import {
+  ordersApi,
+  BillCalculation,
+  BillInvoice,
+  Order,
+  ServiceRequest,
+  getOrderTableLabel,
+} from "../../api/orders";
 import { playWaiterCallAlert } from "../../utils/soundAlerts";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../../components/ui/button";
@@ -28,9 +37,11 @@ import {
 } from "../../components/ui/dialog";
 import { formatRupees, parseRupees } from "../../utils/currency";
 import { unwrapList, ListResponse } from "../../api/pagination";
-import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
+import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
 import { computeEqualSplitShares } from "../../utils/thermalPrint";
+import { BottomSheet } from "../../components/mobile/PhoneSheets";
+import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 
 interface TableSessionInfo {
@@ -96,6 +107,9 @@ export const BillingPage: React.FC = () => {
   const [splitModalOpen, setSplitModalOpen] = useState<boolean>(false);
   const [splitMode, setSplitMode] = useState<"EQUAL" | "ITEMS">("EQUAL");
   const [splitShares, setSplitShares] = useState<number>(2);
+  const [nativeUpiQrOpen, setNativeUpiQrOpen] = useState<boolean>(false);
+  const [nativeSplitOpen, setNativeSplitOpen] = useState<boolean>(false);
+  const [nativeRefreshing, setNativeRefreshing] = useState<boolean>(false);
   const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
   const [mergeTargetSessionId, setMergeTargetSessionId] = useState<string>("");
   const [opsNotice, setOpsNotice] = useState<string | null>(null);
@@ -214,6 +228,14 @@ export const BillingPage: React.FC = () => {
 
   useEffect(() => {
     fetchSessions();
+    let tick = 0;
+    const interval = setInterval(() => {
+      tick += 1;
+      if (!isLiveSyncConnected() || tick % 3 === 0) {
+        void fetchSessions();
+      }
+    }, 4000);
+    return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTenant?.tenant_id]);
 
@@ -320,20 +342,40 @@ export const BillingPage: React.FC = () => {
             <p className="text-xs font-mono text-muted-foreground">
               {settledInvoice.invoice_number} · {settledInvoice.payment_method}
             </p>
-            <div className="flex items-center gap-3 pt-2">
+            <div className="flex items-center gap-2 pt-2">
               <Button
                 type="button"
                 variant="outline"
                 onClick={() => window.print()}
-                className="flex-1 min-h-[56px] rounded-xl font-bold text-base gap-2"
+                className="flex-1 min-h-[52px] rounded-xl font-bold text-sm gap-1.5"
               >
-                <Printer className="h-5 w-5" />
+                <Printer className="h-4 w-4" />
                 Print
               </Button>
               <Button
                 type="button"
+                variant="outline"
+                onClick={async () => {
+                  const text = `${activeTenant?.tenant_name || "ServeMyFood"} Receipt\nInvoice: ${settledInvoice.invoice_number}\nPaid: ${formatRupees(settledInvoice.total_paise)} (${settledInvoice.payment_method})\nThank you for dining with us!`;
+                  try {
+                    if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+                      await navigator.share({ title: "Receipt", text });
+                    } else if (typeof navigator !== "undefined" && navigator.clipboard) {
+                      await navigator.clipboard.writeText(text);
+                    }
+                  } catch {
+                    // User dismissed share sheet
+                  }
+                }}
+                className="flex-1 min-h-[52px] rounded-xl font-bold text-sm gap-1.5"
+              >
+                <Share2 className="h-4 w-4" />
+                Share
+              </Button>
+              <Button
+                type="button"
                 onClick={() => setSettledInvoice(null)}
-                className="flex-1 min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                className="flex-1 min-h-[52px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm"
               >
                 Done
               </Button>
@@ -355,6 +397,19 @@ export const BillingPage: React.FC = () => {
               <span className="text-base font-extrabold text-foreground">
                 {billData.table_label || "Bill"}
               </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setSelectedItemIndices([]);
+                  setNativeSplitOpen(true);
+                }}
+                className="h-9 px-2.5 rounded-lg text-xs font-bold gap-1"
+              >
+                <Split className="h-3.5 w-3.5 text-[#FF6A00]" />
+                Split
+              </Button>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
@@ -366,13 +421,35 @@ export const BillingPage: React.FC = () => {
                   <span className="font-bold tabular-nums">{formatRupees(it.subtotal_paise)}</span>
                 </div>
               ))}
-              <div className="border-t border-border pt-2.5 flex items-center justify-between">
-                <span className="text-base font-extrabold">Total</span>
-                <span className="text-xl font-extrabold tabular-nums">
-                  {formatRupees(grandTotalPaise)}
-                </span>
+              <div className="border-t border-border pt-2.5 space-y-1 text-xs">
+                <div className="flex items-center justify-between text-muted-foreground">
+                  <span>Subtotal</span>
+                  <span className="tabular-nums">{formatRupees(billData.subtotal_paise)}</span>
+                </div>
+                {previewRate > 0 && (
+                  <div className="flex items-center justify-between text-muted-foreground">
+                    <span>GST ({previewRate}%)</span>
+                    <span className="tabular-nums">{formatRupees(previewTaxPaise)}</span>
+                  </div>
+                )}
+                <div className="pt-1 flex items-center justify-between">
+                  <span className="text-base font-extrabold text-foreground">Total</span>
+                  <span className="text-xl font-extrabold tabular-nums text-foreground">
+                    {formatRupees(grandTotalPaise)}
+                  </span>
+                </div>
               </div>
             </div>
+
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setNativeUpiQrOpen(true)}
+              className="w-full min-h-[48px] rounded-xl font-bold text-sm gap-2 border-dashed"
+            >
+              <QrCode className="h-4 w-4 text-[#FF6A00]" />
+              Show UPI QR ({formatRupees(grandTotalPaise)})
+            </Button>
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
               <label className="text-xs font-bold text-muted-foreground">
@@ -428,12 +505,180 @@ export const BillingPage: React.FC = () => {
                 </Button>
               ))}
             </div>
+
+            <UpiQrSheet
+              open={nativeUpiQrOpen}
+              onClose={() => setNativeUpiQrOpen(false)}
+              venueName={activeTenant?.tenant_name || "ServeMyFood"}
+              label={billData.table_label || "Bill"}
+              amountPaise={grandTotalPaise}
+              readOnlyNotice="Ask the guest to scan with any UPI app, then tap Mark UPI Paid once confirmed."
+              busy={settling}
+              onConfirmPaid={async () => {
+                setPaymentMethod("UPI");
+                setSettling(true);
+                setErrorMessage(null);
+                try {
+                  const res = await ordersApi.settleBill(selectedSessionId, {
+                    payment_method: "UPI",
+                    amount_tendered_paise: grandTotalPaise,
+                    discount_paise: 0,
+                    customer_id: null,
+                    redeem_loyalty_points: 0,
+                    notes: "",
+                  });
+                  setNativeUpiQrOpen(false);
+                  setSettledInvoice(res.data);
+                  setSelectedSessionId(null);
+                  setBillData(null);
+                  await fetchSessions();
+                  triggerLiveSync({ type: "table.updated" });
+                } catch {
+                  setErrorMessage("Could not settle UPI bill.");
+                } finally {
+                  setSettling(false);
+                }
+              }}
+            />
+
+            <BottomSheet
+              open={nativeSplitOpen}
+              onClose={() => setNativeSplitOpen(false)}
+              title={`Split Bill · ${billData.table_label || "Table"}`}
+            >
+              <div className="space-y-4">
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setSplitMode("EQUAL")}
+                    className={`min-h-[44px] rounded-xl text-xs font-extrabold border ${
+                      splitMode === "EQUAL"
+                        ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                        : "bg-card text-foreground border-border"
+                    }`}
+                  >
+                    Equal Split
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSplitMode("ITEMS")}
+                    className={`min-h-[44px] rounded-xl text-xs font-extrabold border ${
+                      splitMode === "ITEMS"
+                        ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                        : "bg-card text-foreground border-border"
+                    }`}
+                  >
+                    By Items / Customer
+                  </button>
+                </div>
+
+                {splitMode === "EQUAL" ? (
+                  <div className="space-y-3">
+                    <div className="flex items-center gap-2">
+                      {[2, 3, 4].map((n) => (
+                        <button
+                          key={n}
+                          type="button"
+                          onClick={() => setSplitShares(n)}
+                          className={`flex-1 min-h-[44px] rounded-xl text-sm font-extrabold border ${
+                            splitShares === n
+                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                              : "bg-muted/40 text-foreground border-border"
+                          }`}
+                        >
+                          {n} ways
+                        </button>
+                      ))}
+                    </div>
+                    <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
+                      {computeEqualSplitShares(grandTotalPaise, splitShares).map((sh) => (
+                        <div key={sh.share_index} className="flex justify-between text-sm font-bold">
+                          <span>Customer {sh.share_index}</span>
+                          <span className="tabular-nums">{formatRupees(sh.amount_paise)}</span>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    <p className="text-xs text-muted-foreground">
+                      Tap items for Customer 1 to see each customer&apos;s share:
+                    </p>
+                    <div className="max-h-48 overflow-y-auto space-y-1.5">
+                      {(billData.items || []).map((it, idx) => {
+                        const checked = selectedItemIndices.includes(idx);
+                        return (
+                          <button
+                            key={idx}
+                            type="button"
+                            onClick={() =>
+                              setSelectedItemIndices((prev) =>
+                                prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
+                              )
+                            }
+                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left text-xs font-bold ${
+                              checked
+                                ? "bg-orange-50 border-[#FF6A00] text-foreground dark:bg-orange-950/30"
+                                : "bg-card border-border text-foreground"
+                            }`}
+                          >
+                            <span>
+                              {checked ? "✓ " : ""}
+                              {it.quantity}× {it.item_name}
+                            </span>
+                            <span className="tabular-nums">{formatRupees(it.subtotal_paise)}</span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                    {(() => {
+                      const itemsArr = billData.items || [];
+                      const subA = selectedItemIndices.reduce(
+                        (s, i) => s + Number(itemsArr[i]?.subtotal_paise || 0),
+                        0
+                      );
+                      const subB = Math.max(0, (billData.subtotal_paise || 0) - subA);
+                      return (
+                        <div className="rounded-xl bg-muted/40 p-3 space-y-1 text-sm font-extrabold">
+                          <div className="flex justify-between">
+                            <span>Customer 1 (Selected)</span>
+                            <span className="tabular-nums">{formatRupees(subA)}</span>
+                          </div>
+                          <div className="flex justify-between text-muted-foreground">
+                            <span>Customer 2 (Remaining)</span>
+                            <span className="tabular-nums">{formatRupees(subB)}</span>
+                          </div>
+                        </div>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            </BottomSheet>
           </div>
         ) : (
           <div className="space-y-4">
-            <h1 className="text-[20px] font-extrabold text-foreground">
-              Billing · {sessions.length + awaitingPaymentOrders.length}
-            </h1>
+            <div className="flex items-center justify-between gap-2">
+              <h1 className="text-[20px] font-extrabold text-foreground">
+                Billing · {sessions.length + awaitingPaymentOrders.length}
+              </h1>
+              <button
+                type="button"
+                aria-label="Refresh bills"
+                onClick={async () => {
+                  setNativeRefreshing(true);
+                  try {
+                    await fetchSessions();
+                  } finally {
+                    setNativeRefreshing(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-full text-xs font-bold border border-border bg-card text-foreground"
+              >
+                <RefreshCw className={`h-3.5 w-3.5 ${nativeRefreshing ? "animate-spin" : ""}`} />
+                Refresh
+              </button>
+            </div>
             {sessions.length === 0 && awaitingPaymentOrders.length === 0 ? (
               <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
                 No unpaid bills right now.
@@ -570,8 +815,10 @@ export const BillingPage: React.FC = () => {
                         )}
                       </div>
                       <p className="text-xs text-muted-foreground mt-0.5">
-                        {usesTables && ord.table_number ? `Table ${ord.table_number}` : "Counter"} •{" "}
-                        {ord.order_number}
+                        {usesTables && getOrderTableLabel(ord)
+                          ? `Table ${getOrderTableLabel(ord)}`
+                          : "Counter"}{" "}
+                        • {ord.order_number}
                       </p>
                     </div>
                     <div className="font-bold text-sm text-foreground">

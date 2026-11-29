@@ -12,14 +12,14 @@ import {
   Droplets,
   Receipt,
 } from "lucide-react";
-import { ordersApi, Order, ServiceRequest } from "../../api/orders";
+import { ordersApi, Order, ServiceRequest, getOrderTableLabel } from "../../api/orders";
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { unwrapList } from "../../api/pagination";
 import { playOrderAlert, playWaiterCallAlert } from "../../utils/soundAlerts";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
-import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
+import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
 import { BottomSheet, ConfirmSheet } from "../../components/mobile/PhoneSheets";
 
@@ -62,7 +62,8 @@ export const ReadyToServePage: React.FC = () => {
       if (prevReadyIdsRef.current !== null) {
         const newlyReady = nextOrders.find((o) => !prevReadyIdsRef.current!.has(o.id));
         if (newlyReady) {
-          playOrderAlert(newlyReady.table_number ? `Table ${newlyReady.table_number}` : "Pickup");
+          const tblLabel = getOrderTableLabel(newlyReady);
+          playOrderAlert(tblLabel ? `Table ${tblLabel}` : "Pickup");
         }
       }
       prevReadyIdsRef.current = nextReadyIds;
@@ -102,7 +103,13 @@ export const ReadyToServePage: React.FC = () => {
 
   useEffect(() => {
     fetchReadyOrders();
-    const interval = setInterval(fetchReadyOrders, 10000);
+    let tick = 0;
+    const interval = setInterval(() => {
+      tick += 1;
+      if (!isLiveSyncConnected() || tick % 3 === 0) {
+        void fetchReadyOrders();
+      }
+    }, 4000);
     return () => clearInterval(interval);
   }, []);
 
@@ -142,8 +149,9 @@ export const ReadyToServePage: React.FC = () => {
   const orderList =
     hasAssignments && sectionScope === "MINE"
       ? allReadyOrders.filter((o) => {
-          if (!o.table_number) return true;
-          const secId = tableSectionMap[o.table_number];
+          const tblLabel = getOrderTableLabel(o);
+          if (!tblLabel) return true;
+          const secId = tableSectionMap[tblLabel];
           return !secId || mySectionIds.includes(secId);
         })
       : allReadyOrders;
@@ -175,8 +183,9 @@ export const ReadyToServePage: React.FC = () => {
       (a, b) => Date.parse(a.placed_at || "") - Date.parse(b.placed_at || "")
     );
     const readyByTable = sortedReady.reduce<Record<string, string[]>>((acc, o) => {
-      if (o.table_number) {
-        acc[o.table_number] = [...(acc[o.table_number] || []), o.id];
+      const tblLabel = getOrderTableLabel(o);
+      if (tblLabel) {
+        acc[tblLabel] = [...(acc[tblLabel] || []), o.id];
       }
       return acc;
     }, {});
@@ -290,8 +299,8 @@ export const ReadyToServePage: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[20px] font-extrabold text-foreground">
-                    {ord.table_number
-                      ? ord.table_number
+                    {getOrderTableLabel(ord)
+                      ? getOrderTableLabel(ord)
                       : ord.daily_token
                         ? `Token #${ord.daily_token}`
                         : ord.order_number}
@@ -354,8 +363,9 @@ export const ReadyToServePage: React.FC = () => {
             const summary = (ord.items || [])
               .map((it) => `${it.quantity} ${it.item_name}`)
               .join(", ");
-            const isCounter = ord.order_workflow === "COUNTER_TOKEN" && !ord.table_number;
-            const tableReadyIds = ord.table_number ? readyByTable[ord.table_number] || [] : [];
+            const ordTableLabel = getOrderTableLabel(ord);
+            const isCounter = ord.order_workflow === "COUNTER_TOKEN" && !ordTableLabel;
+            const tableReadyIds = ordTableLabel ? readyByTable[ordTableLabel] || [] : [];
             return (
               <div
                 key={ord.id}
@@ -363,8 +373,8 @@ export const ReadyToServePage: React.FC = () => {
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[22px] font-extrabold text-[#0B1F3B] dark:text-white">
-                    {ord.table_number
-                      ? ord.table_number
+                    {ordTableLabel
+                      ? ordTableLabel
                       : ord.daily_token
                         ? `Token #${ord.daily_token}`
                         : "Takeaway"}
@@ -392,13 +402,13 @@ export const ReadyToServePage: React.FC = () => {
                   >
                     {servingId === ord.id ? "Updating..." : isCounter ? "Collected" : "Served"}
                   </Button>
-                  {ord.table_number && tableReadyIds.length > 1 && (
+                  {ordTableLabel && tableReadyIds.length > 1 && (
                     <Button
                       type="button"
                       variant="outline"
                       onClick={() =>
                         setServeAllTarget({
-                          label: ord.table_number || "Table",
+                          label: ordTableLabel || "Table",
                           ids: tableReadyIds,
                         })
                       }
@@ -633,10 +643,10 @@ export const ReadyToServePage: React.FC = () => {
                   {/* Top Bar: Table / Token & Time */}
                   <div className="flex items-start justify-between">
                     <div>
-                      {ord.table_number ? (
+                      {getOrderTableLabel(ord) ? (
                         <div className="text-xl font-black text-foreground flex items-center gap-2">
                           <Utensils className="h-5 w-5 text-[#FF6A00]" />
-                          Table {ord.table_number}
+                          Table {getOrderTableLabel(ord)}
                         </div>
                       ) : ord.daily_token ? (
                         <div className="text-xl font-black text-foreground flex items-center gap-2">

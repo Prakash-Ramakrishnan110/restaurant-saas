@@ -16,7 +16,7 @@ import {
   Ban,
   Printer,
 } from "lucide-react";
-import { ordersApi, Order } from "../../api/orders";
+import { ordersApi, Order, getOrderTableLabel } from "../../api/orders";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { useAuth } from "../../context/AuthContext";
 import { unwrapList } from "../../api/pagination";
@@ -147,8 +147,9 @@ export const LiveOrdersPage: React.FC = () => {
         const newlyArrived = pendingApprovals.filter((o) => !prevApprovalIdsRef.current.has(o.id));
         if (newlyArrived.length > 0) {
           const first = newlyArrived[0];
-          const targetLabel = first.table_number
-            ? `Table ${first.table_number}`
+          const tblLabel = getOrderTableLabel(first);
+          const targetLabel = tblLabel
+            ? `Table ${tblLabel}`
             : first.daily_token
               ? `Token ${first.daily_token}`
               : "Counter";
@@ -278,7 +279,7 @@ export const LiveOrdersPage: React.FC = () => {
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
       const numMatch = ord.order_number?.toLowerCase().includes(q);
-      const tableMatch = ord.table_number?.toLowerCase().includes(q);
+      const tableMatch = getOrderTableLabel(ord)?.toLowerCase().includes(q);
       const tokenMatch = ord.daily_token?.toString().includes(q);
       if (!numMatch && !tableMatch && !tokenMatch) return false;
     }
@@ -456,9 +457,10 @@ export const LiveOrdersPage: React.FC = () => {
                         )}
                       </div>
                       <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
-                        {ord.table_number ? (
+                        {getOrderTableLabel(ord) ? (
                           <span className="font-semibold text-foreground flex items-center gap-1">
-                            <Utensils className="h-3 w-3 text-[#FF6A00]" /> Table {ord.table_number}
+                            <Utensils className="h-3 w-3 text-[#FF6A00]" /> Table{" "}
+                            {getOrderTableLabel(ord)}
                           </span>
                         ) : ord.daily_token ? (
                           <span className="font-semibold text-foreground flex items-center gap-1">
@@ -567,7 +569,8 @@ export const LiveOrdersPage: React.FC = () => {
                   {selectedOrder.order_number}
                 </h3>
                 <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
-                  {selectedOrder.table_number && `Table ${selectedOrder.table_number} • `}
+                  {getOrderTableLabel(selectedOrder) &&
+                    `Table ${getOrderTableLabel(selectedOrder)} • `}
                   {selectedOrder.daily_token && `Token #${selectedOrder.daily_token} • `}
                   {selectedOrder.order_type}
                 </div>
