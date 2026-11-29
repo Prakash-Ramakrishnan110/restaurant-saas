@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { Utensils, ShieldCheck, Zap, Globe } from "lucide-react";
+import { Utensils, ShieldCheck, Zap, Globe, Eye, EyeOff } from "lucide-react";
 import { BrandLogo } from "../../components/brand/BrandLogo";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -27,6 +27,7 @@ export const LoginPage: React.FC = () => {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [rateLimitSeconds, setRateLimitSeconds] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -163,23 +164,33 @@ export const LoginPage: React.FC = () => {
               >
                 {t("auth.password")}
               </label>
-              <Input
-                id="password-input"
-                type="password"
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                disabled={isSubmitting}
-                className="h-12 rounded-xl text-sm"
-              />
+              <div className="relative">
+                <Input
+                  id="password-input"
+                  type={showPassword ? "text" : "password"}
+                  required
+                  placeholder="••••••••"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  autoComplete="current-password"
+                  disabled={isSubmitting}
+                  className="h-14 rounded-xl text-base pr-14"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  className="absolute right-0 top-0 h-14 w-14 flex items-center justify-center text-muted-foreground hover:text-foreground"
+                >
+                  {showPassword ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
             </div>
 
             <Button
               type="submit"
               variant="primary"
-              className="w-full h-14 rounded-xl text-base font-bold bg-[#FF6A00] hover:bg-[#E55F00] text-white shadow-sm"
+              className="w-full h-14 rounded-xl text-base font-extrabold bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] shadow-sm"
               disabled={isSubmitting}
             >
               {isSubmitting ? t("auth.signingIn") : t("auth.signIn")}

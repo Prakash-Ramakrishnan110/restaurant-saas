@@ -41,6 +41,7 @@ export const NativeShellGuards: React.FC<{ children: React.ReactNode }> = ({ chi
   const [showExplainer, setShowExplainer] = useState<boolean>(false);
   const [notifAllowed, setNotifAllowed] = useState<boolean>(false);
   const [batteryOpened, setBatteryOpened] = useState<boolean>(false);
+  const [skipWarned, setSkipWarned] = useState<boolean>(false);
   const [backNotice, setBackNotice] = useState<boolean>(false);
   const lastBackPressRef = useRef<number>(0);
 
@@ -291,7 +292,7 @@ export const NativeShellGuards: React.FC<{ children: React.ReactNode }> = ({ chi
               </Button>
               <Button
                 type="button"
-                className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] text-white font-bold text-base hover:bg-[#E55F00]"
+                className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] text-[#0B1F3B] font-extrabold text-base hover:bg-[#E55F00]"
                 onClick={() => {
                   markNativeExplainerSeen();
                   setShowExplainer(false);
@@ -299,9 +300,37 @@ export const NativeShellGuards: React.FC<{ children: React.ReactNode }> = ({ chi
               >
                 {isTa ? "முடிந்தது" : "Done"}
               </Button>
-              <p className="text-center text-xs text-muted-foreground">
-                {isTa ? "போன் பிராண்டிற்கு ஏற்ப படிகள் மாறுபடும்." : "Steps differ by phone brand."}
-              </p>
+              {skipWarned && (
+                <p
+                  role="alert"
+                  className="text-center text-xs font-semibold text-amber-800 bg-amber-50 border border-amber-200 rounded-xl p-2.5"
+                >
+                  {isTa
+                    ? "அனுமதி இல்லாவிட்டால் திரை பூட்டப்பட்டிருக்கும் போது புதிய ஆர்டர்கள் தவறலாம். தொடர மீண்டும் தட்டவும்."
+                    : "Without alert permissions, you may miss orders when the phone is locked. Tap Skip again to continue."}
+                </p>
+              )}
+              <div className="flex items-center justify-between pt-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!skipWarned) {
+                      setSkipWarned(true);
+                      return;
+                    }
+                    markNativeExplainerSeen();
+                    setShowExplainer(false);
+                  }}
+                  className="min-h-[44px] px-2 text-xs font-semibold text-muted-foreground underline"
+                >
+                  {isTa ? "தவிர்க்கவும்" : "Skip"}
+                </button>
+                <p className="text-xs text-muted-foreground">
+                  {isTa
+                    ? "போன் பிராண்டிற்கு ஏற்ப படிகள் மாறுபடும்."
+                    : "Steps differ by phone brand."}
+                </p>
+              </div>
             </div>
           </div>
         </div>

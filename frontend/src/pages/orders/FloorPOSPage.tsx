@@ -45,6 +45,7 @@ import {
 import { TokenSlipModal, TokenSlipOrderData } from "../../components/orders/TokenSlipModal";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
+import { BottomSheet, ConfirmSheet, QtyStepper } from "../../components/mobile/PhoneSheets";
 
 interface DiningTableItem {
   id: string;
@@ -143,13 +144,15 @@ export const FloorPOSPage: React.FC = () => {
   const [successToast, setSuccessToast] = useState<string | null>(null);
   const [errorToast, setErrorToast] = useState<string | null>(null);
   const nativeApp = isNativeApp();
-  const [nativeStep, setNativeStep] = useState<"TABLES" | "TAKE_ORDER">(
-    usesTables ? "TABLES" : "TAKE_ORDER"
-  );
+  const [nativeStep, setNativeStep] = useState<"TABLES" | "TAKE_ORDER">("TABLES");
   const [nativeTableFilter, setNativeTableFilter] = useState<"ALL" | "FREE" | "BUSY" | "READY">(
     "ALL"
   );
   const [readyTableLabels, setReadyTableLabels] = useState<Set<string>>(new Set());
+  const [counterOrdersToday, setCounterOrdersToday] = useState<any[]>([]);
+  const [seatSheetTable, setSeatSheetTable] = useState<DiningTableItem | null>(null);
+  const [cleaningConfirmTable, setCleaningConfirmTable] = useState<DiningTableItem | null>(null);
+  const [reservedInfoTable, setReservedInfoTable] = useState<DiningTableItem | null>(null);
   const [reviewOpen, setReviewOpen] = useState<boolean>(false);
 
   const handleSelectTable = (tbl: DiningTableItem, sessionList?: any[]) => {
@@ -162,17 +165,30 @@ export const FloorPOSPage: React.FC = () => {
     });
     if (openSess) {
       setSelectedSessionId(openSess.id);
-    } else {
-      setSelectedSessionId(null);
-      if (!nativeApp && (tbl.status === "AVAILABLE" || (!tbl.status && !openSess))) {
-        setGuestCount(tbl.capacity || 2);
-        setSeatModalOpen(true);
-      } else {
-        setGuestCount(tbl.capacity || 2);
+      if (nativeApp) {
+        setNativeStep("TAKE_ORDER");
       }
+      return;
     }
+
+    setSelectedSessionId(null);
     if (nativeApp) {
-      setNativeStep("TAKE_ORDER");
+      if (tbl.status === "CLEANING") {
+        setCleaningConfirmTable(tbl);
+        return;
+      }
+      if (tbl.status === "RESERVED") {
+        setReservedInfoTable(tbl);
+        return;
+      }
+      setGuestCount(Math.min(20, Math.max(1, tbl.capacity ? 2 : 2)));
+      setSeatSheetTable(tbl);
+      return;
+    }
+
+    if (tbl.status === "AVAILABLE" || (!tbl.status && !openSess)) {
+      setGuestCount(tbl.capacity || 2);
+      setSeatModalOpen(true);
     }
   };
 
@@ -239,6 +255,9 @@ export const FloorPOSPage: React.FC = () => {
       const itemList = itemRes.data?.results || itemRes.data || [];
       setQrTableLabels(qrLabels);
       setReadyTableLabels(readyLabels);
+      setCounterOrdersToday(
+        ordData.filter((o: any) => o.order_workflow === "COUNTER_TOKEN").slice(0, 30)
+      );
       setTables(tblData);
       setCategories(catList);
       setMenuItems(itemList);
@@ -620,15 +639,55 @@ export const FloorPOSPage: React.FC = () => {
       {/* Main 3-Column Split Screen (Web) OR 2-Step Native App Flow */}
       {nativeApp ? (
         <div className="flex-1 flex flex-col min-h-0" data-testid="native-waiter-pos">
-          {usesTables && nativeStep === "TABLES" ? (
+          {!usesTables && nativeStep === "TABLES" ? (
+            <div className="p-4 space-y-4 pb-24" data-testid="native-counter-home">
+              <div className="flex items-center justify-between gap-3">
+                <h2 className="text-[20px] font-extrabold text-foreground">Counter orders</h2>
+                <Button
+                  type="button"
+                  onClick={() => setNativeStep("TAKE_ORDER")}
+                  className="min-h-[56px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base gap-2"
+                >
+                  <Plus className="h-5 w-5" />
+                  New order
+                </Button>
+              </div>
+              {counterOrdersToday.length === 0 ? (
+                <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                  No counter tokens yet today. Tap New order to begin.
+                </div>
+              ) : (
+                <div className="space-y-2.5">
+                  {counterOrdersToday.map((ord) => (
+                    <div
+                      key={ord.id}
+                      className="rounded-2xl border border-border bg-card px-4 py-3.5 flex items-center justify-between gap-3"
+                    >
+                      <div>
+                        <p className="text-base font-extrabold text-foreground">
+                          Token #{ord.daily_token || ord.token_number || ord.order_number}
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          {(ord.items || []).length} items · {ord.order_number}
+                        </p>
+                      </div>
+                      <Badge variant="outline" className="text-xs font-bold">
+                        {ord.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          ) : usesTables && nativeStep === "TABLES" ? (
             <div className="p-3.5 space-y-3.5 pb-24">
               {/* Summary Filter Pills: Free N, Busy N, Ready N */}
               {(() => {
                 const visibleTables =
                   mySectionIds.length > 0 && tableScope === "MINE"
                     ? tables.filter(
-                        (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                      )
+                      (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                    )
                     : tables;
                 const getTblState = (tbl: DiningTableItem) => {
                   const openSess = activeSessions.find((s: any) => {
@@ -664,11 +723,10 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "FREE" ? "ALL" : "FREE"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
-                          nativeTableFilter === "FREE"
-                            ? "bg-emerald-600 text-white border-emerald-600"
-                            : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
-                        }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "FREE"
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:border-emerald-800"
+                          }`}
                       >
                         Free {freeCount}
                       </button>
@@ -677,11 +735,10 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "BUSY" ? "ALL" : "BUSY"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
-                          nativeTableFilter === "BUSY"
-                            ? "bg-blue-600 text-white border-blue-600"
-                            : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
-                        }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "BUSY"
+                          ? "bg-blue-600 text-white border-blue-600"
+                          : "bg-blue-50 text-blue-800 border-blue-200 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-800"
+                          }`}
                       >
                         Busy {busyCount}
                       </button>
@@ -690,11 +747,10 @@ export const FloorPOSPage: React.FC = () => {
                         onClick={() =>
                           setNativeTableFilter((prev) => (prev === "READY" ? "ALL" : "READY"))
                         }
-                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${
-                          nativeTableFilter === "READY"
-                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                            : "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                        }`}
+                        className={`px-3 py-1.5 rounded-full text-xs font-bold border transition-all whitespace-nowrap ${nativeTableFilter === "READY"
+                          ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                          : "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                          }`}
                       >
                         Ready {readyCount}
                       </button>
@@ -803,11 +859,10 @@ export const FloorPOSPage: React.FC = () => {
                   <button
                     type="button"
                     onClick={() => setSelectedCategory("ALL")}
-                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
-                      selectedCategory === "ALL"
-                        ? "bg-[#0B1F3B] text-white"
-                        : "bg-muted text-muted-foreground"
-                    }`}
+                    className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
+                      ? "bg-[#0B1F3B] text-white"
+                      : "bg-muted text-muted-foreground"
+                      }`}
                   >
                     All
                   </button>
@@ -816,11 +871,10 @@ export const FloorPOSPage: React.FC = () => {
                       key={cat.id}
                       type="button"
                       onClick={() => setSelectedCategory(cat.id)}
-                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${
-                        selectedCategory === cat.id
-                          ? "bg-[#0B1F3B] text-white"
-                          : "bg-muted text-muted-foreground"
-                      }`}
+                      className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap transition-colors ${selectedCategory === cat.id
+                        ? "bg-[#0B1F3B] text-white"
+                        : "bg-muted text-muted-foreground"
+                        }`}
                     >
                       {cat.name}
                     </button>
@@ -839,20 +893,17 @@ export const FloorPOSPage: React.FC = () => {
                   return (
                     <div
                       key={item.id}
-                      className={`px-4 py-3.5 flex items-center justify-between gap-3 ${
-                        isOutOfStock ? "opacity-50" : ""
-                      }`}
+                      className={`px-4 py-3.5 flex items-center justify-between gap-3 ${isOutOfStock ? "opacity-50" : ""
+                        }`}
                     >
                       <div className="flex items-start gap-2.5 min-w-0">
                         <span
-                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
-                            isVeg ? "border-emerald-600" : "border-rose-600"
-                          }`}
+                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${isVeg ? "border-emerald-600" : "border-rose-600"
+                            }`}
                         >
                           <span
-                            className={`h-1.5 w-1.5 rounded-full ${
-                              isVeg ? "bg-emerald-600" : "bg-rose-600"
-                            }`}
+                            className={`h-1.5 w-1.5 rounded-full ${isVeg ? "bg-emerald-600" : "bg-rose-600"
+                              }`}
                           />
                         </span>
                         <div className="min-w-0">
@@ -886,7 +937,7 @@ export const FloorPOSPage: React.FC = () => {
                                 type="button"
                                 aria-label={`Increase ${item.name}`}
                                 onClick={() => updateQuantity(item.id, 1)}
-                                className="h-9 w-9 rounded-xl bg-[#FF6A00] text-white flex items-center justify-center font-bold"
+                                className="h-11 w-11 rounded-xl bg-[#FF6A00] text-[#0B1F3B] flex items-center justify-center font-bold"
                               >
                                 <Plus className="h-4 w-4" />
                               </button>
@@ -896,7 +947,7 @@ export const FloorPOSPage: React.FC = () => {
                               type="button"
                               aria-label={`Add ${item.name}`}
                               onClick={() => addToCart(item)}
-                              className="h-10 w-10 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white flex items-center justify-center font-bold shadow-xs"
+                              className="h-12 w-12 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] flex items-center justify-center font-bold shadow-xs"
                             >
                               <Plus className="h-5 w-5" />
                             </button>
@@ -924,7 +975,7 @@ export const FloorPOSPage: React.FC = () => {
                   <Button
                     type="button"
                     onClick={() => setReviewOpen(true)}
-                    className="min-h-[44px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold text-sm shrink-0"
+                    className="min-h-[56px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm shrink-0"
                   >
                     Review
                   </Button>
@@ -964,20 +1015,19 @@ export const FloorPOSPage: React.FC = () => {
                                   const current = line.notes || "";
                                   const next = active
                                     ? current
-                                        .split(",")
-                                        .map((s) => s.trim())
-                                        .filter((s) => s && s !== chip)
-                                        .join(", ")
+                                      .split(",")
+                                      .map((s) => s.trim())
+                                      .filter((s) => s && s !== chip)
+                                      .join(", ")
                                     : current
                                       ? `${current}, ${chip}`
                                       : chip;
                                   updateItemNotes(line.menu_item_id, next);
                                 }}
-                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${
-                                  active
-                                    ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                                    : "bg-muted/40 text-muted-foreground border-border"
-                                }`}
+                                className={`px-2.5 py-1 rounded-full text-xs font-semibold border ${active
+                                  ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                                  : "bg-muted/40 text-muted-foreground border-border"
+                                  }`}
                               >
                                 {chip}
                               </button>
@@ -996,7 +1046,7 @@ export const FloorPOSPage: React.FC = () => {
                       Back
                     </Button>
                     <Button
-                      className="min-h-[48px] bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold flex-1"
+                      className="min-h-[56px] bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold flex-1"
                       disabled={submitting}
                       onClick={handleFireOrder}
                     >
@@ -1008,569 +1058,662 @@ export const FloorPOSPage: React.FC = () => {
               </Dialog>
             </div>
           )}
+
+          {/* Stage 1.4 Native Bottom Sheets: Seat Guests, Mark Free, Reserved */}
+          <BottomSheet
+            open={Boolean(seatSheetTable)}
+            onClose={() => setSeatSheetTable(null)}
+            title={seatSheetTable ? `Seat ${seatSheetTable.label}` : "Seat guests"}
+          >
+            <div className="flex items-center justify-between gap-3">
+              <span className="text-base font-bold text-foreground">Guests</span>
+              <QtyStepper
+                value={guestCount}
+                itemName="guests"
+                onDecrement={() => setGuestCount((g) => Math.max(1, g - 1))}
+                onIncrement={() => setGuestCount((g) => Math.min(20, g + 1))}
+              />
+            </div>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={async () => {
+                if (!seatSheetTable) return;
+                setSubmitting(true);
+                try {
+                  const res = await apiClient.post<any>("/table-sessions/open/", {
+                    table_id: seatSheetTable.id,
+                    guest_count: guestCount,
+                  });
+                  setSelectedTable(seatSheetTable);
+                  setSelectedSessionId(res.data.id);
+                  setSeatSheetTable(null);
+                  setNativeStep("TAKE_ORDER");
+                  await fetchData();
+                } catch {
+                  setErrorToast("Could not seat guests.");
+                } finally {
+                  setSubmitting(false);
+                }
+              }}
+              className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+            >
+              {submitting ? "Seating..." : "Seat guests"}
+            </button>
+          </BottomSheet>
+
+          <ConfirmSheet
+            open={Boolean(cleaningConfirmTable)}
+            onClose={() => setCleaningConfirmTable(null)}
+            title={cleaningConfirmTable ? `${cleaningConfirmTable.label} · Cleaning` : "Mark free"}
+            description="Mark this table as clean and ready for new guests?"
+            confirmLabel="Mark free"
+            busy={submitting}
+            onConfirm={async () => {
+              if (!cleaningConfirmTable) return;
+              setSubmitting(true);
+              try {
+                await apiClient.patch(`/tables/${cleaningConfirmTable.id}/`, {
+                  status: "AVAILABLE",
+                });
+                setCleaningConfirmTable(null);
+                await fetchData();
+                triggerLiveSync({ type: "table.updated" });
+              } catch {
+                setErrorToast("Could not mark table free.");
+              } finally {
+                setSubmitting(false);
+              }
+            }}
+          />
+
+          <BottomSheet
+            open={Boolean(reservedInfoTable)}
+            onClose={() => setReservedInfoTable(null)}
+            title={reservedInfoTable ? `${reservedInfoTable.label} · Reserved` : "Reserved"}
+          >
+            <p className="text-sm text-muted-foreground">
+              Capacity: {reservedInfoTable?.capacity || 2} guests. Tap below when the reserved
+              party arrives.
+            </p>
+            <button
+              type="button"
+              onClick={() => {
+                const tbl = reservedInfoTable;
+                setReservedInfoTable(null);
+                if (tbl) {
+                  setGuestCount(Math.min(20, Math.max(1, tbl.capacity || 2)));
+                  setSeatSheetTable(tbl);
+                }
+              }}
+              className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+            >
+              Seat guests
+            </button>
+          </BottomSheet>
         </div>
       ) : (
         <div className="flex-1 grid grid-cols-12 gap-0 md:overflow-hidden">
-        {/* COLUMN 1: Tables or Counter Selector (3 of 12 cols) */}
-        <div className="col-span-12 md:col-span-3 md:border-r border-b md:border-b-0 border-border bg-card/60 p-4 flex flex-col md:h-full md:overflow-hidden">
-          <div className="flex flex-col gap-2 pb-3 border-b border-border">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
-                {usesTables ? (
-                  <Layers className="h-4 w-4 text-[#C2410C] dark:text-[#FF6A00]" />
-                ) : (
-                  <Zap className="h-4 w-4 text-[#C2410C] dark:text-[#FF6A00]" />
+          {/* COLUMN 1: Tables or Counter Selector (3 of 12 cols) */}
+          <div className="col-span-12 md:col-span-3 md:border-r border-b md:border-b-0 border-border bg-card/60 p-4 flex flex-col md:h-full md:overflow-hidden">
+            <div className="flex flex-col gap-2 pb-3 border-b border-border">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
+                  {usesTables ? (
+                    <Layers className="h-4 w-4 text-[#C2410C] dark:text-[#FF6A00]" />
+                  ) : (
+                    <Zap className="h-4 w-4 text-[#C2410C] dark:text-[#FF6A00]" />
+                  )}
+                  {usesTables ? "Floor Tables" : "Counter Orders"}
+                </h2>
+                {usesTables && selectedSessionId && (
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    className="min-h-[36px] text-xs gap-1"
+                    onClick={() => setTransferModalOpen(true)}
+                  >
+                    <ArrowRightLeft className="h-3.5 w-3.5" /> Transfer
+                  </Button>
                 )}
-                {usesTables ? "Floor Tables" : "Counter Orders"}
-              </h2>
-              {usesTables && selectedSessionId && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="min-h-[36px] text-xs gap-1"
-                  onClick={() => setTransferModalOpen(true)}
-                >
-                  <ArrowRightLeft className="h-3.5 w-3.5" /> Transfer
-                </Button>
+              </div>
+              {myShiftLabel && (
+                <div className="px-2.5 py-1 rounded bg-[#FF6A00]/10 border border-[#FF6A00]/30 text-xs font-semibold text-[#0B1F3B] dark:text-amber-200 w-fit">
+                  Shift: {myShiftLabel}
+                </div>
               )}
             </div>
-            {myShiftLabel && (
-              <div className="px-2.5 py-1 rounded bg-[#FF6A00]/10 border border-[#FF6A00]/30 text-xs font-semibold text-[#0B1F3B] dark:text-amber-200 w-fit">
-                Shift: {myShiftLabel}
+
+            {usesTables ? (
+              <div className="flex-1 flex flex-col overflow-hidden">
+                {mySectionIds.length > 0 && (
+                  <div className="flex items-center gap-1 pt-2">
+                    <button
+                      type="button"
+                      onClick={() => setTableScope("MINE")}
+                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "MINE"
+                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                        : "bg-card text-muted-foreground border-border"
+                        }`}
+                    >
+                      My Sections
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setTableScope("ALL")}
+                      className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "ALL"
+                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                        : "bg-card text-muted-foreground border-border"
+                        }`}
+                    >
+                      All Tables
+                    </button>
+                  </div>
+                )}
+                <div className="flex-1 overflow-y-auto pt-3 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
+                  {(mySectionIds.length > 0 && tableScope === "MINE"
+                    ? tables.filter(
+                      (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                    )
+                    : tables
+                  ).map((tbl) => {
+                    const isSelected = selectedTable?.id === tbl.id;
+                    const hasOpenSession = Boolean(
+                      activeSessions.find((s: any) => {
+                        const sessTableId = typeof s.table === "object" ? s.table?.id : s.table;
+                        return sessTableId === tbl.id && s.status === "OPEN";
+                      })
+                    );
+                    const isOccupied = tbl.status === "OCCUPIED" || hasOpenSession;
+                    const isCleaning = tbl.status === "CLEANING";
+                    return (
+                      <button
+                        key={tbl.id}
+                        onClick={() => handleSelectTable(tbl)}
+                        className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${isSelected
+                          ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
+                          : isOccupied
+                            ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
+                            : isCleaning
+                              ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
+                              : "border-border bg-card hover:border-[#FF6A00]/40"
+                          }`}
+                      >
+                        <div className="flex items-center justify-between w-full">
+                          <span className="font-heading font-extrabold text-base text-foreground flex items-center gap-1.5">
+                            <span>{tbl.label}</span>
+                            {qrTableLabels.has(tbl.label) && (
+                              <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-[#FF6A00] text-[#0B1F3B]">
+                                QR
+                              </span>
+                            )}
+                          </span>
+                          <Badge
+                            variant={
+                              isOccupied ? "destructive" : isCleaning ? "outline" : "secondary"
+                            }
+                            className="text-[10px] px-1.5 py-0"
+                          >
+                            {isOccupied ? "Occupied" : isCleaning ? "Cleaning" : "Free"}
+                          </Badge>
+                        </div>
+                        <span className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
+                          <Users className="h-3 w-3" /> {tbl.capacity} seats
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : (
+              <div className="flex-1 flex flex-col gap-4 pt-4">
+                <div className="p-4 rounded-xl border border-border bg-card text-center">
+                  <span className="text-xs text-muted-foreground">Active Daily Token</span>
+                  <div className="text-3xl font-extrabold text-[#0B1F3B] dark:text-[#FF6A00] mt-1">
+                    #{counterToken}
+                  </div>
+                  <span className="text-xs text-muted-foreground">Chai Corner Takeaway Counter</span>
+                </div>
+                <Button
+                  variant="outline"
+                  className="w-full text-xs font-semibold"
+                  onClick={() => setCounterToken((prev) => prev + 1)}
+                >
+                  + Next Token Sequence
+                </Button>
+                {lastTokenSlipOrder && (
+                  <Button
+                    type="button"
+                    onClick={() => setTokenSlipOpen(true)}
+                    data-testid="open-last-token-slip-btn"
+                    className="w-full min-h-[44px] bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold text-xs gap-1.5"
+                  >
+                    <Receipt className="h-4 w-4" />
+                    Print Last Token Slip (#{lastTokenSlipOrder.token_number})
+                  </Button>
+                )}
               </div>
             )}
           </div>
 
-          {usesTables ? (
-            <div className="flex-1 flex flex-col overflow-hidden">
-              {mySectionIds.length > 0 && (
-                <div className="flex items-center gap-1 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setTableScope("MINE")}
-                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "MINE"
-                      ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                      : "bg-card text-muted-foreground border-border"
-                      }`}
-                  >
-                    My Sections
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTableScope("ALL")}
-                    className={`flex-1 py-1 rounded text-xs font-semibold min-h-[30px] border ${tableScope === "ALL"
-                      ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                      : "bg-card text-muted-foreground border-border"
-                      }`}
-                  >
-                    All Tables
-                  </button>
-                </div>
-              )}
-              <div className="flex-1 overflow-y-auto pt-3 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
-                {(mySectionIds.length > 0 && tableScope === "MINE"
-                  ? tables.filter(
-                    (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                  )
-                  : tables
-                ).map((tbl) => {
-                  const isSelected = selectedTable?.id === tbl.id;
-                  const hasOpenSession = Boolean(
-                    activeSessions.find((s: any) => {
-                      const sessTableId = typeof s.table === "object" ? s.table?.id : s.table;
-                      return sessTableId === tbl.id && s.status === "OPEN";
-                    })
-                  );
-                  const isOccupied = tbl.status === "OCCUPIED" || hasOpenSession;
-                  const isCleaning = tbl.status === "CLEANING";
-                  return (
-                    <button
-                      key={tbl.id}
-                      onClick={() => handleSelectTable(tbl)}
-                      className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${isSelected
-                        ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
-                        : isOccupied
-                          ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
-                          : isCleaning
-                            ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
-                            : "border-border bg-card hover:border-[#FF6A00]/40"
-                        }`}
-                    >
-                      <div className="flex items-center justify-between w-full">
-                        <span className="font-heading font-extrabold text-base text-foreground flex items-center gap-1.5">
-                          <span>{tbl.label}</span>
-                          {qrTableLabels.has(tbl.label) && (
-                            <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-[#FF6A00] text-[#0B1F3B]">
-                              QR
-                            </span>
-                          )}
-                        </span>
-                        <Badge
-                          variant={
-                            isOccupied ? "destructive" : isCleaning ? "outline" : "secondary"
-                          }
-                          className="text-[10px] px-1.5 py-0"
-                        >
-                          {isOccupied ? "Occupied" : isCleaning ? "Cleaning" : "Free"}
-                        </Badge>
-                      </div>
-                      <span className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                        <Users className="h-3 w-3" /> {tbl.capacity} seats
-                      </span>
-                    </button>
-                  );
-                })}
+          {/* COLUMN 2: Menu Catalog Picker (5 of 12 cols) */}
+          <div className="col-span-12 md:col-span-5 md:border-r border-b md:border-b-0 border-border p-4 flex flex-col md:h-full md:overflow-hidden bg-background">
+            {/* Search & Food Type Filter */}
+            <div className="flex gap-2 pb-3">
+              <div className="relative flex-1">
+                <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
+                <Input
+                  aria-label="Search menu items"
+                  placeholder="Search dish or தமிழ்..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="pl-9 h-10 text-xs"
+                />
               </div>
-            </div>
-          ) : (
-            <div className="flex-1 flex flex-col gap-4 pt-4">
-              <div className="p-4 rounded-xl border border-border bg-card text-center">
-                <span className="text-xs text-muted-foreground">Active Daily Token</span>
-                <div className="text-3xl font-extrabold text-[#0B1F3B] dark:text-[#FF6A00] mt-1">
-                  #{counterToken}
-                </div>
-                <span className="text-xs text-muted-foreground">Chai Corner Takeaway Counter</span>
-              </div>
-              <Button
-                variant="outline"
-                className="w-full text-xs font-semibold"
-                onClick={() => setCounterToken((prev) => prev + 1)}
+              <select
+                aria-label="Filter menu by diet type"
+                value={selectedFoodType}
+                onChange={(e) => setSelectedFoodType(e.target.value)}
+                className="h-10 px-2.5 rounded-md border border-input bg-card text-xs font-semibold"
               >
-                + Next Token Sequence
-              </Button>
-              {lastTokenSlipOrder && (
-                <Button
-                  type="button"
-                  onClick={() => setTokenSlipOpen(true)}
-                  data-testid="open-last-token-slip-btn"
-                  className="w-full min-h-[44px] bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold text-xs gap-1.5"
-                >
-                  <Receipt className="h-4 w-4" />
-                  Print Last Token Slip (#{lastTokenSlipOrder.token_number})
-                </Button>
-              )}
+                <option value="ALL">All Diets</option>
+                <option value="VEG">Veg Only</option>
+                <option value="NON_VEG">Non-Veg</option>
+                <option value="EGG">Egg</option>
+              </select>
             </div>
-          )}
-        </div>
 
-        {/* COLUMN 2: Menu Catalog Picker (5 of 12 cols) */}
-        <div className="col-span-12 md:col-span-5 md:border-r border-b md:border-b-0 border-border p-4 flex flex-col md:h-full md:overflow-hidden bg-background">
-          {/* Search & Food Type Filter */}
-          <div className="flex gap-2 pb-3">
-            <div className="relative flex-1">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                aria-label="Search menu items"
-                placeholder="Search dish or தமிழ்..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-9 h-10 text-xs"
-              />
-            </div>
-            <select
-              aria-label="Filter menu by diet type"
-              value={selectedFoodType}
-              onChange={(e) => setSelectedFoodType(e.target.value)}
-              className="h-10 px-2.5 rounded-md border border-input bg-card text-xs font-semibold"
-            >
-              <option value="ALL">All Diets</option>
-              <option value="VEG">Veg Only</option>
-              <option value="NON_VEG">Non-Veg</option>
-              <option value="EGG">Egg</option>
-            </select>
-          </div>
-
-          {/* Categories Tab Rail */}
-          <div className="flex gap-1.5 overflow-x-auto pb-2 scrollbar-none">
-            <button
-              onClick={() => setSelectedCategory("ALL")}
-              className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
-                ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
-                : "bg-muted text-muted-foreground hover:bg-muted/80"
-                }`}
-            >
-              All Items
-            </button>
-            {categories.map((c) => (
+            {/* Categories Tab Rail */}
+            <div className="flex gap-1.5 overflow-x-auto pb-2 scrollbar-none">
               <button
-                key={c.id}
-                onClick={() => setSelectedCategory(c.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === c.id
+                onClick={() => setSelectedCategory("ALL")}
+                className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === "ALL"
                   ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
                   : "bg-muted text-muted-foreground hover:bg-muted/80"
                   }`}
               >
-                {c.name}
+                All Items
               </button>
-            ))}
-          </div>
-
-          {/* Menu Items Grid */}
-          <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
-            {filteredMenuItems.map((item) => {
-              const isAvail = availabilityMap[item.id] !== false && item.is_active;
-              return (
-                <div
-                  key={item.id}
-                  onClick={() => isAvail && addToCart(item)}
-                  className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${!isAvail
-                    ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
-                    : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
+              {categories.map((c) => (
+                <button
+                  key={c.id}
+                  onClick={() => setSelectedCategory(c.id)}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-semibold whitespace-nowrap transition-colors ${selectedCategory === c.id
+                    ? "bg-[#0A192F] text-white dark:bg-white dark:text-black"
+                    : "bg-muted text-muted-foreground hover:bg-muted/80"
                     }`}
                 >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <span
-                        className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${item.food_type === "VEG"
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-red-100 text-red-800"
-                          }`}
-                      >
-                        {item.food_type}
-                      </span>
-                      {!isAvail && (
-                        <span className="text-[10px] font-bold text-destructive">SOLD OUT</span>
+                  {c.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Menu Items Grid */}
+            <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
+              {filteredMenuItems.map((item) => {
+                const isAvail = availabilityMap[item.id] !== false && item.is_active;
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => isAvail && addToCart(item)}
+                    className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${!isAvail
+                      ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
+                      : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
+                      }`}
+                  >
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span
+                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${item.food_type === "VEG"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : "bg-red-100 text-red-800"
+                            }`}
+                        >
+                          {item.food_type}
+                        </span>
+                        {!isAvail && (
+                          <span className="text-[10px] font-bold text-destructive">SOLD OUT</span>
+                        )}
+                      </div>
+                      <h3 className="font-bold text-xs text-foreground mt-1.5 line-clamp-1">
+                        {item.name}
+                      </h3>
+                      {item.name_ta && (
+                        <p className="text-[11px] text-muted-foreground line-clamp-1">
+                          {item.name_ta}
+                        </p>
                       )}
                     </div>
-                    <h3 className="font-bold text-xs text-foreground mt-1.5 line-clamp-1">
-                      {item.name}
-                    </h3>
-                    {item.name_ta && (
-                      <p className="text-[11px] text-muted-foreground line-clamp-1">
-                        {item.name_ta}
-                      </p>
-                    )}
+                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-border">
+                      {!isWaiter ? (
+                        <span className="font-extrabold text-sm text-[#0B1F3B] dark:text-[#FF6A00]">
+                          {formatRupees(item.base_price_paise)}
+                        </span>
+                      ) : (
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          Tap to add
+                        </span>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        aria-label={`Add ${item.name} to order`}
+                        className="h-9 w-9 p-0 rounded-full"
+                        disabled={!isAvail}
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
                   </div>
-                  <div className="flex items-center justify-between mt-3 pt-2 border-t border-border">
-                    {!isWaiter ? (
-                      <span className="font-extrabold text-sm text-[#0B1F3B] dark:text-[#FF6A00]">
-                        {formatRupees(item.base_price_paise)}
-                      </span>
-                    ) : (
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        Tap to add
-                      </span>
-                    )}
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      aria-label={`Add ${item.name} to order`}
-                      className="h-9 w-9 p-0 rounded-full"
-                      disabled={!isAvail}
-                    >
-                      <Plus className="h-4 w-4" />
-                    </Button>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-
-        {/* COLUMN 3: Cart, Ticket Pacing & Dispatch (4 of 12 cols) */}
-        <div className="col-span-12 md:col-span-4 bg-card/40 p-4 flex flex-col md:h-full md:overflow-hidden">
-          {/* Header Anchor */}
-          <div className="pb-3 border-b border-border space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="min-w-0">
-                <span className="text-[11px] uppercase font-bold text-muted-foreground block">
-                  Order Target
-                </span>
-                <h3 className="text-base font-extrabold font-heading text-foreground truncate">
-                  {usesTables
-                    ? selectedTable
-                      ? `Table ${selectedTable.label}`
-                      : "No Table Selected"
-                    : `Counter Token #${counterToken}`}
-                </h3>
-              </div>
+                );
+              })}
             </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {usesTables &&
-                selectedTable &&
-                !selectedSessionId &&
-                selectedTable.status === "CLEANING" && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="text-xs gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-800"
-                    disabled={submitting}
-                    onClick={async () => {
-                      try {
-                        setSubmitting(true);
-                        await apiClient.post(`/tables/${selectedTable.id}/status/`, {
-                          status: "AVAILABLE",
-                          reason: "Marked free from Floor POS",
-                        });
-                        setSuccessToast(`Table ${selectedTable.label} is now Free.`);
-                        await fetchData();
-                        triggerLiveSync({ type: "order.created" });
-                        setSelectedTable((prev) =>
-                          prev ? { ...prev, status: "AVAILABLE" } : null
-                        );
-                      } catch (err: any) {
-                        setErrorToast(
-                          err?.response?.data?.error?.message || "Could not mark table free."
-                        );
-                      } finally {
-                        setSubmitting(false);
-                      }
-                    }}
-                  >
-                    Mark Free
-                  </Button>
-                )}
-              {usesTables && selectedTable && (
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="text-xs gap-1"
-                  disabled={submitting}
-                  onClick={async () => {
-                    try {
-                      const res = await ordersApi.getLastBillForTable(selectedTable.id);
-                      setLastBillData(res.data);
-                      setLastBillModalOpen(true);
-                    } catch {
-                      setErrorToast("Could not load last bill.");
-                    }
-                  }}
-                >
-                  <Receipt className="h-3.5 w-3.5 text-[#FF6A00]" />
-                  Current / Last Bill
-                </Button>
-              )}
-              {usesTables && selectedSessionId && (
-                <>
-                  {isWaiter && selectedTable && (
+          </div>
+
+          {/* COLUMN 3: Cart, Ticket Pacing & Dispatch (4 of 12 cols) */}
+          <div className="col-span-12 md:col-span-4 bg-card/40 p-4 flex flex-col md:h-full md:overflow-hidden">
+            {/* Header Anchor */}
+            <div className="pb-3 border-b border-border space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <span className="text-[11px] uppercase font-bold text-muted-foreground block">
+                    Order Target
+                  </span>
+                  <h3 className="text-base font-extrabold font-heading text-foreground truncate">
+                    {usesTables
+                      ? selectedTable
+                        ? `Table ${selectedTable.label}`
+                        : "No Table Selected"
+                      : `Counter Token #${counterToken}`}
+                  </h3>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                {usesTables &&
+                  selectedTable &&
+                  !selectedSessionId &&
+                  selectedTable.status === "CLEANING" && (
                     <Button
                       variant="outline"
                       size="sm"
-                      className="text-xs gap-1 border-[#FF6A00] text-[#0B1F3B] dark:text-amber-200"
+                      className="text-xs gap-1 text-emerald-700 border-emerald-300 hover:bg-emerald-50 dark:text-emerald-300 dark:border-emerald-800"
                       disabled={submitting}
                       onClick={async () => {
                         try {
                           setSubmitting(true);
-                          await ordersApi.requestServiceCall(selectedTable.id, "BILL");
-                          setSuccessToast(
-                            `Payment requested from Cashier for Table ${selectedTable.label}.`
+                          await apiClient.post(`/tables/${selectedTable.id}/status/`, {
+                            status: "AVAILABLE",
+                            reason: "Marked free from Floor POS",
+                          });
+                          setSuccessToast(`Table ${selectedTable.label} is now Free.`);
+                          await fetchData();
+                          triggerLiveSync({ type: "order.created" });
+                          setSelectedTable((prev) =>
+                            prev ? { ...prev, status: "AVAILABLE" } : null
                           );
-                        } catch {
-                          setErrorToast("Could not send payment request.");
+                        } catch (err: any) {
+                          setErrorToast(
+                            err?.response?.data?.error?.message || "Could not mark table free."
+                          );
                         } finally {
                           setSubmitting(false);
                         }
                       }}
                     >
-                      <Bell className="h-3.5 w-3.5 text-[#FF6A00]" /> Request Payment
+                      Mark Free
                     </Button>
                   )}
+                {usesTables && selectedTable && (
                   <Button
                     variant="outline"
                     size="sm"
-                    className="text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                    className="text-xs gap-1"
                     disabled={submitting}
                     onClick={async () => {
                       try {
-                        setSubmitting(true);
-                        await apiClient.post(`/sessions/${selectedSessionId}/close/`);
-                        setSelectedSessionId(null);
-                        setSelectedTable(null);
-                        setCart([]);
-                        setSuccessToast("Table freed.");
-                        await fetchData();
-                        triggerLiveSync({ type: "order.created" });
-                      } catch (err: any) {
-                        setErrorToast(
-                          err?.response?.data?.error?.message ||
-                          err?.response?.data?.detail ||
-                          "Cannot free table with active orders."
-                        );
-                      } finally {
-                        setSubmitting(false);
+                        const res = await ordersApi.getLastBillForTable(selectedTable.id);
+                        setLastBillData(res.data);
+                        setLastBillModalOpen(true);
+                      } catch {
+                        setErrorToast("Could not load last bill.");
                       }
                     }}
                   >
-                    Free Table
+                    <Receipt className="h-3.5 w-3.5 text-[#FF6A00]" />
+                    Current / Last Bill
                   </Button>
-                  {!isWaiter && (
+                )}
+                {usesTables && selectedSessionId && (
+                  <>
+                    {isWaiter && selectedTable && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs gap-1 border-[#FF6A00] text-[#0B1F3B] dark:text-amber-200"
+                        disabled={submitting}
+                        onClick={async () => {
+                          try {
+                            setSubmitting(true);
+                            await ordersApi.requestServiceCall(selectedTable.id, "BILL");
+                            setSuccessToast(
+                              `Payment requested from Cashier for Table ${selectedTable.label}.`
+                            );
+                          } catch {
+                            setErrorToast("Could not send payment request.");
+                          } finally {
+                            setSubmitting(false);
+                          }
+                        }}
+                      >
+                        <Bell className="h-3.5 w-3.5 text-[#FF6A00]" /> Request Payment
+                      </Button>
+                    )}
                     <Button
                       variant="outline"
                       size="sm"
-                      className="text-xs gap-1.5"
-                      onClick={() => navigate(`/billing?session_id=${selectedSessionId}`)}
-                    >
-                      <Receipt className="h-3.5 w-3.5 text-[#FF6A00]" /> Checkout
-                    </Button>
-                  )}
-                </>
-              )}
-            </div>
-          </div>
-
-          {/* Cart Item Lines */}
-          <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
-            {cart.length === 0 ? (
-              <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
-                <Utensils className="h-8 w-8 text-muted-foreground/40 mb-2" />
-                <p className="text-xs font-semibold">Cart is empty.</p>
-                <p className="text-[11px] text-muted-foreground/80 mt-0.5">
-                  Tap dishes from the menu to add to this order.
-                </p>
-              </div>
-            ) : (
-              cart.map((line) => (
-                <div
-                  key={line.menu_item_id}
-                  className="p-2.5 rounded-lg border border-border bg-card flex flex-col gap-1.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-bold text-xs text-foreground line-clamp-1">
-                      {line.name}
-                    </span>
-                    {!isWaiter && (
-                      <span className="font-extrabold text-xs text-foreground">
-                        {formatRupees(line.unit_price_paise * line.quantity)}
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-xs gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <select
-                        aria-label={`Course for ${line.name}`}
-                        value={line.course}
-                        onChange={(e) =>
-                          updateCourse(
-                            line.menu_item_id,
-                            e.target.value as "STARTER" | "MAIN" | "DESSERT" | "BEVERAGE"
-                          )
+                      className="text-xs gap-1 text-rose-600 border-rose-200 hover:bg-rose-50 dark:border-rose-900 dark:hover:bg-rose-950/40"
+                      disabled={submitting}
+                      onClick={async () => {
+                        try {
+                          setSubmitting(true);
+                          await apiClient.post(`/sessions/${selectedSessionId}/close/`);
+                          setSelectedSessionId(null);
+                          setSelectedTable(null);
+                          setCart([]);
+                          setSuccessToast("Table freed.");
+                          await fetchData();
+                          triggerLiveSync({ type: "order.created" });
+                        } catch (err: any) {
+                          setErrorToast(
+                            err?.response?.data?.error?.message ||
+                            err?.response?.data?.detail ||
+                            "Cannot free table with active orders."
+                          );
+                        } finally {
+                          setSubmitting(false);
                         }
-                        className="h-9 text-xs px-2 rounded border border-input bg-card font-semibold"
+                      }}
+                    >
+                      Free Table
+                    </Button>
+                    {!isWaiter && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs gap-1.5"
+                        onClick={() => navigate(`/billing?session_id=${selectedSessionId}`)}
                       >
-                        <option value="STARTER">Starter</option>
-                        <option value="MAIN">Main</option>
-                        <option value="DESSERT">Dessert</option>
-                        <option value="BEVERAGE">Beverage</option>
-                      </select>
+                        <Receipt className="h-3.5 w-3.5 text-[#FF6A00]" /> Checkout
+                      </Button>
+                    )}
+                  </>
+                )}
+              </div>
+            </div>
 
-                      {usesTables && selectedTable && (
-                        <select
-                          value={line.seat_number ?? ""}
-                          onChange={(e) =>
-                            updateSeatNumber(
-                              line.menu_item_id,
-                              e.target.value ? Number(e.target.value) : null
-                            )
-                          }
-                          aria-label="Assign to chair"
-                          className="h-9 text-xs px-2 rounded border border-input bg-card font-semibold text-muted-foreground"
-                        >
-                          <option value="">Table Shared</option>
-                          {Array.from(
-                            { length: selectedTable.capacity || 4 },
-                            (_, idx) => idx + 1
-                          ).map((cNum) => (
-                            <option key={cNum} value={cNum}>
-                              Chair #{cNum}
-                            </option>
-                          ))}
-                        </select>
+            {/* Cart Item Lines */}
+            <div className="flex-1 overflow-y-auto py-3 space-y-2.5 pr-1">
+              {cart.length === 0 ? (
+                <div className="h-full flex flex-col items-center justify-center text-center p-6 text-muted-foreground">
+                  <Utensils className="h-8 w-8 text-muted-foreground/40 mb-2" />
+                  <p className="text-xs font-semibold">Cart is empty.</p>
+                  <p className="text-[11px] text-muted-foreground/80 mt-0.5">
+                    Tap dishes from the menu to add to this order.
+                  </p>
+                </div>
+              ) : (
+                cart.map((line) => (
+                  <div
+                    key={line.menu_item_id}
+                    className="p-2.5 rounded-lg border border-border bg-card flex flex-col gap-1.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="font-bold text-xs text-foreground line-clamp-1">
+                        {line.name}
+                      </span>
+                      {!isWaiter && (
+                        <span className="font-extrabold text-xs text-foreground">
+                          {formatRupees(line.unit_price_paise * line.quantity)}
+                        </span>
                       )}
                     </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        type="button"
-                        aria-label={`Decrease quantity of ${line.name}`}
-                        onClick={() => updateQuantity(line.menu_item_id, -1)}
-                        className="h-10 w-10 rounded bg-muted flex items-center justify-center hover:bg-muted/80"
-                      >
-                        <Minus className="h-3.5 w-3.5" />
-                      </button>
-                      <span className="font-bold text-xs min-w-[16px] text-center">
-                        {line.quantity}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={`Increase quantity of ${line.name}`}
-                        onClick={() => updateQuantity(line.menu_item_id, 1)}
-                        className="h-10 w-10 rounded bg-muted flex items-center justify-center hover:bg-muted/80"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                      </button>
+                    <div className="flex items-center justify-between text-xs gap-2">
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label={`Course for ${line.name}`}
+                          value={line.course}
+                          onChange={(e) =>
+                            updateCourse(
+                              line.menu_item_id,
+                              e.target.value as "STARTER" | "MAIN" | "DESSERT" | "BEVERAGE"
+                            )
+                          }
+                          className="h-9 text-xs px-2 rounded border border-input bg-card font-semibold"
+                        >
+                          <option value="STARTER">Starter</option>
+                          <option value="MAIN">Main</option>
+                          <option value="DESSERT">Dessert</option>
+                          <option value="BEVERAGE">Beverage</option>
+                        </select>
+
+                        {usesTables && selectedTable && (
+                          <select
+                            value={line.seat_number ?? ""}
+                            onChange={(e) =>
+                              updateSeatNumber(
+                                line.menu_item_id,
+                                e.target.value ? Number(e.target.value) : null
+                              )
+                            }
+                            aria-label="Assign to chair"
+                            className="h-9 text-xs px-2 rounded border border-input bg-card font-semibold text-muted-foreground"
+                          >
+                            <option value="">Table Shared</option>
+                            {Array.from(
+                              { length: selectedTable.capacity || 4 },
+                              (_, idx) => idx + 1
+                            ).map((cNum) => (
+                              <option key={cNum} value={cNum}>
+                                Chair #{cNum}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          aria-label={`Decrease quantity of ${line.name}`}
+                          onClick={() => updateQuantity(line.menu_item_id, -1)}
+                          className="h-10 w-10 rounded bg-muted flex items-center justify-center hover:bg-muted/80"
+                        >
+                          <Minus className="h-3.5 w-3.5" />
+                        </button>
+                        <span className="font-bold text-xs min-w-[16px] text-center">
+                          {line.quantity}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Increase quantity of ${line.name}`}
+                          onClick={() => updateQuantity(line.menu_item_id, 1)}
+                          className="h-10 w-10 rounded bg-muted flex items-center justify-center hover:bg-muted/80"
+                        >
+                          <Plus className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
+                    </div>
+                    <input
+                      type="text"
+                      aria-label={`Special instructions for ${line.name}`}
+                      placeholder="Special instructions (e.g. less spicy)..."
+                      value={line.notes || ""}
+                      onChange={(e) => updateItemNotes(line.menu_item_id, e.target.value)}
+                      className="h-9 text-xs px-2 rounded border border-input/60 bg-transparent text-foreground placeholder:text-muted-foreground/70"
+                    />
+                    <div className="flex flex-wrap gap-1">
+                      {["Less Spicy", "No Onion/Garlic", "Parcel"].map((chip) => {
+                        const active = (line.notes || "").includes(chip);
+                        return (
+                          <button
+                            key={chip}
+                            type="button"
+                            onClick={() => {
+                              const current = line.notes || "";
+                              const next = active
+                                ? current
+                                  .split(",")
+                                  .map((s) => s.trim())
+                                  .filter((s) => s && s !== chip)
+                                  .join(", ")
+                                : current
+                                  ? `${current}, ${chip}`
+                                  : chip;
+                              updateItemNotes(line.menu_item_id, next);
+                            }}
+                            className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${active
+                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                              : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
+                              }`}
+                          >
+                            {chip}
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
-                  <input
-                    type="text"
-                    aria-label={`Special instructions for ${line.name}`}
-                    placeholder="Special instructions (e.g. less spicy)..."
-                    value={line.notes || ""}
-                    onChange={(e) => updateItemNotes(line.menu_item_id, e.target.value)}
-                    className="h-9 text-xs px-2 rounded border border-input/60 bg-transparent text-foreground placeholder:text-muted-foreground/70"
-                  />
-                  <div className="flex flex-wrap gap-1">
-                    {["Less Spicy", "No Onion/Garlic", "Parcel"].map((chip) => {
-                      const active = (line.notes || "").includes(chip);
-                      return (
-                        <button
-                          key={chip}
-                          type="button"
-                          onClick={() => {
-                            const current = line.notes || "";
-                            const next = active
-                              ? current
-                                .split(",")
-                                .map((s) => s.trim())
-                                .filter((s) => s && s !== chip)
-                                .join(", ")
-                              : current
-                                ? `${current}, ${chip}`
-                                : chip;
-                            updateItemNotes(line.menu_item_id, next);
-                          }}
-                          className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border transition-colors ${active
-                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                            : "bg-muted/40 text-muted-foreground border-border hover:text-foreground"
-                            }`}
-                        >
-                          {chip}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-
-          {/* Footer Controls & Pacing */}
-          <div className="pt-3 pb-20 md:pb-0 border-t border-border space-y-3">
-            <div className="flex items-center justify-between text-xs text-muted-foreground">
-              <span>{cart.length} item(s) in cart</span>
-              {!isWaiter && (
-                <span className="text-xs font-medium">Server calculates final bill</span>
+                ))
               )}
             </div>
 
-            {!isWaiter && (
-              <div className="flex items-center justify-between text-sm">
-                <span className="font-semibold text-muted-foreground">Estimated Total:</span>
-                <span className="font-extrabold text-lg text-foreground font-heading">
-                  {formatRupees(cartTotalPaise)}
-                </span>
+            {/* Footer Controls & Pacing */}
+            <div className="pt-3 pb-20 md:pb-0 border-t border-border space-y-3">
+              <div className="flex items-center justify-between text-xs text-muted-foreground">
+                <span>{cart.length} item(s) in cart</span>
+                {!isWaiter && (
+                  <span className="text-xs font-medium">Server calculates final bill</span>
+                )}
               </div>
-            )}
 
-            <Button
-              className="w-full min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
-              disabled={cart.length === 0 || submitting}
-              onClick={handleFireOrder}
-            >
-              <Send className="h-4 w-4" />
-              {submitting ? "Firing..." : "Fire Order to Kitchen"}
-            </Button>
+              {!isWaiter && (
+                <div className="flex items-center justify-between text-sm">
+                  <span className="font-semibold text-muted-foreground">Estimated Total:</span>
+                  <span className="font-extrabold text-lg text-foreground font-heading">
+                    {formatRupees(cartTotalPaise)}
+                  </span>
+                </div>
+              )}
+
+              <Button
+                className="w-full min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
+                disabled={cart.length === 0 || submitting}
+                onClick={handleFireOrder}
+              >
+                <Send className="h-4 w-4" />
+                {submitting ? "Firing..." : "Fire Order to Kitchen"}
+              </Button>
+            </div>
           </div>
         </div>
-      </div>
       )}
 
       {/* Seating Guest Count Modal */}

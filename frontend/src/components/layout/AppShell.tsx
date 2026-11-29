@@ -667,6 +667,34 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     i18n.changeLanguage(next);
   };
 
+  if (nativeApp && (user?.is_platform_admin || activeRole === "INVENTORY_MANAGER")) {
+    return (
+      <div
+        data-testid="native-web-only-screen"
+        className="min-h-[100dvh] bg-background flex flex-col items-center justify-center p-6 text-center space-y-5"
+      >
+        <BrandLogo variant="icon" size={40} theme={theme === "dark" ? "dark" : "auto"} />
+        <div className="space-y-2 max-w-xs">
+          <h1 className="text-[20px] font-extrabold text-foreground">
+            {isTa ? "தயவுசெய்து வலை செயலியைப் பயன்படுத்தவும்" : "Please use the web app"}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            {isTa
+              ? "இந்த பங்குக்கான முழு திரை வலை உலாவியில் மட்டுமே உள்ளது."
+              : "This role's tools are designed for the desktop web browser."}
+          </p>
+        </div>
+        <Button
+          type="button"
+          onClick={() => void handleLogout()}
+          className="min-h-[56px] px-8 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+        >
+          {isTa ? "வெளியேறு" : "Sign out"}
+        </Button>
+      </div>
+    );
+  }
+
   return (
     <div className="h-[100dvh] max-h-[100dvh] overflow-hidden flex flex-col font-sans bg-background">
       <OfflineBanner />
@@ -1200,6 +1228,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         <>
           <MobileBottomNav
             role={activeRole}
+            usesTables={usesTables}
             allowsRoomService={Boolean(activeTenant?.allows_room_service)}
             readyCount={readyOrdersCount}
             liveOrdersCount={activeOrdersCount}

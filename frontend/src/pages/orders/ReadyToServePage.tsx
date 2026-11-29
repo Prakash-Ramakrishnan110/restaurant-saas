@@ -252,7 +252,7 @@ export const ReadyToServePage: React.FC = () => {
                   type="button"
                   onClick={() => handleMarkServed(ord.id)}
                   disabled={servingId === ord.id}
-                  className="w-full min-h-[48px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-white font-bold text-sm"
+                  className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
                 >
                   {servingId === ord.id ? "Updating..." : "Served"}
                 </Button>

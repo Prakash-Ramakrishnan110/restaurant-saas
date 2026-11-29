@@ -21,3 +21,11 @@ The following items are intentionally excluded from the current release and Upda
     - Direct Bluetooth printing from the phone.
     - In-app APK auto-install.
     - Third-party analytics and crash reporting SDKs.
+12. **Staff Mobile Screens Program — Explicitly Excluded**:
+    - Push notification sending and Android notification channels (belongs to the Android app delivery program).
+    - Bill adjustments and voids on mobile.
+    - Custom (ad-hoc) menu items on mobile.
+    - Waiter shifts and table assignments management on mobile.
+    - Offline order queue in the mobile shell.
+    - Tablet-specific layouts and iPhone/iOS app.
+    - Voice ordering.
