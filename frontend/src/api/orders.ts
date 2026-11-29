@@ -338,6 +338,11 @@ export const ordersApi = {
   rejectOrder: (orderId: string, reason: string) =>
     apiClient.post<Order>(`/orders/${orderId}/reject/`, { reason }),
 
+  getTopMenuItems: (branchId?: string) =>
+    apiClient.get<{ items: Array<{ menu_item_id: string; count: number }> }>("/menu/top-items/", {
+      params: branchId ? { branch: branchId } : undefined,
+    }),
+
   getKDSTickets: (station?: string) =>
     apiClient.get<KDSTicket[]>("/orders/kds/", { params: { station } }),
 

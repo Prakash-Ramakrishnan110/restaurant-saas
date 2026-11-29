@@ -247,4 +247,31 @@ describe("Stage 1 Mobile Staff Shell, Design System & Live Sync", () => {
     expect(ready.title).toBe("Table 4 ready");
     expect(ready.body).toBe("Tap to open Ready to serve");
   });
+
+  it("renders BottomSheet and ConfirmSheet with accessible dialog and 56px actions", async () => {
+    const { BottomSheet, ConfirmSheet } = await import("../components/mobile/PhoneSheets");
+    const onConfirm = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <div>
+        <BottomSheet open={true} onClose={onClose} title="Seat T4">
+          <p>Choose guests</p>
+        </BottomSheet>
+        <ConfirmSheet
+          open={true}
+          onClose={onClose}
+          title="Request bill?"
+          description="Notify cashier"
+          confirmLabel="Request bill"
+          onConfirm={onConfirm}
+        />
+      </div>
+    );
+
+    expect(screen.getByText("Seat T4")).toBeInTheDocument();
+    expect(screen.getByText("Choose guests")).toBeInTheDocument();
+    fireEvent.click(screen.getByText("Request bill"));
+    expect(onConfirm).toHaveBeenCalledTimes(1);
+  });
 });

@@ -21,11 +21,20 @@ import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
+import { BottomSheet, ConfirmSheet } from "../../components/mobile/PhoneSheets";
 
 export const ReadyToServePage: React.FC = () => {
   const { user } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
+  const [pendingApprovals, setPendingApprovals] = useState<Order[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
+  const [acknowledgedReqIds, setAcknowledgedReqIds] = useState<Set<string>>(new Set());
+  const [requestSegment, setRequestSegment] = useState<"GUEST" | "APPROVALS">("GUEST");
+  const [serveAllTarget, setServeAllTarget] = useState<{ label: string; ids: string[] } | null>(
+    null
+  );
+  const [rejectOrderTarget, setRejectOrderTarget] = useState<Order | null>(null);
+  const [rejectReason, setRejectReason] = useState<string>("Out of stock");
   const [loading, setLoading] = useState<boolean>(true);
   const [servingId, setServingId] = useState<string | null>(null);
   const [callingId, setCallingId] = useState<string | null>(null);
@@ -38,12 +47,14 @@ export const ReadyToServePage: React.FC = () => {
   const fetchReadyOrders = async () => {
     try {
       setLoading(true);
-      const [res, reqRes, assignRes, tblRes] = await Promise.all([
+      const [res, reqRes, assignRes, tblRes, appRes] = await Promise.all([
         ordersApi.getOrders({ status: "READY" }),
         ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
         apiClient.get<any>("/staff-assignments/").catch(() => ({ data: [] })),
         apiClient.get<any>("/tables/").catch(() => ({ data: [] })),
+        ordersApi.getOrders({ status: "PENDING_APPROVAL" }).catch(() => ({ data: [] })),
       ]);
+      setPendingApprovals(unwrapList<Order>(appRes.data));
       const nextOrders = unwrapList<Order>(res.data);
       const nextReqs = unwrapList<ServiceRequest>(reqRes.data);
 
@@ -148,64 +159,176 @@ export const ReadyToServePage: React.FC = () => {
   });
 
   const formatWaitTimer = (iso?: string) => {
-    if (!iso) return { text: "00:00", isLate: false };
+    if (!iso) return { text: "00:00", mins: 0, isLate: false };
     const secs = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
     const mins = Math.floor(secs / 60);
     const rem = secs % 60;
     return {
       text: `${String(mins).padStart(2, "0")}:${String(rem).padStart(2, "0")}`,
-      isLate: mins >= 5,
+      mins,
+      isLate: mins >= 6,
     };
   };
 
   if (nativeApp) {
+    const sortedReady = [...orderList].sort(
+      (a, b) => Date.parse(a.placed_at || "") - Date.parse(b.placed_at || "")
+    );
+    const readyByTable = sortedReady.reduce<Record<string, string[]>>((acc, o) => {
+      if (o.table_number) {
+        acc[o.table_number] = [...(acc[o.table_number] || []), o.id];
+      }
+      return acc;
+    }, {});
+
     const requestsBlock = (
-      <div className="space-y-2.5">
-        <div className="flex items-center justify-between px-1">
-          <h2 className="text-sm font-extrabold text-foreground">
-            Requests · {filteredRequests.length}
-          </h2>
+      <div className="space-y-3">
+        <div className="flex items-center gap-2 bg-muted p-1 rounded-xl">
+          <button
+            type="button"
+            onClick={() => setRequestSegment("GUEST")}
+            className={`flex-1 min-h-[44px] rounded-lg text-xs font-extrabold transition-colors ${
+              requestSegment === "GUEST" ? "bg-[#0B1F3B] text-white" : "text-muted-foreground"
+            }`}
+          >
+            Guest requests ({filteredRequests.length})
+          </button>
+          <button
+            type="button"
+            onClick={() => setRequestSegment("APPROVALS")}
+            className={`flex-1 min-h-[44px] rounded-lg text-xs font-extrabold transition-colors ${
+              requestSegment === "APPROVALS" ? "bg-[#0B1F3B] text-white" : "text-muted-foreground"
+            }`}
+          >
+            Approvals ({pendingApprovals.length})
+          </button>
         </div>
-        {filteredRequests.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-4 text-center text-xs text-muted-foreground">
-            No pending guest requests
+
+        {requestSegment === "GUEST" ? (
+          filteredRequests.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+              No pending guest requests
+            </div>
+          ) : (
+            <div className="space-y-2.5">
+              {filteredRequests.map((req) => {
+                const reqType = req.request_type.toUpperCase();
+                const ReqIcon = reqType.includes("BILL")
+                  ? Receipt
+                  : reqType.includes("WATER")
+                    ? Droplets
+                    : Bell;
+                const reqTimer = formatWaitTimer(
+                  (req as unknown as { created_at?: string }).created_at
+                );
+                const overdue = reqTimer.mins >= 3;
+                const isAcked =
+                  acknowledgedReqIds.has(req.id) ||
+                  String((req as unknown as { status?: string }).status || "").toUpperCase() ===
+                    "ACKNOWLEDGED";
+                return (
+                  <div
+                    key={req.id}
+                    className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3.5 shadow-xs ${
+                      overdue
+                        ? "border-rose-400 bg-rose-50/70 dark:bg-rose-950/20"
+                        : "border-border bg-card"
+                    }`}
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <ReqIcon className="h-5 w-5 text-[#0B1F3B] dark:text-[#FF6A00] shrink-0" />
+                      <div className="min-w-0">
+                        <p className="text-base font-bold text-foreground truncate">
+                          {req.table_label || "Table"} · {req.request_type.replace(/_/g, " ")}
+                        </p>
+                        <p className="text-xs text-muted-foreground tabular-nums">
+                          {reqTimer.text}
+                          {overdue ? " · Over 3 min" : ""}
+                        </p>
+                      </div>
+                    </div>
+                    {!isAcked ? (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={async () => {
+                          await ordersApi.acknowledgeServiceRequest(req.id).catch(() => null);
+                          setAcknowledgedReqIds((prev) => new Set([...prev, req.id]));
+                        }}
+                        className="min-h-[56px] px-4 rounded-xl font-bold text-sm shrink-0"
+                      >
+                        Got it
+                      </Button>
+                    ) : (
+                      <Button
+                        type="button"
+                        onClick={async () => {
+                          await ordersApi.resolveServiceRequest(req.id);
+                          await fetchReadyOrders();
+                          triggerLiveSync({ type: "table.updated" });
+                        }}
+                        className="min-h-[56px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm shrink-0"
+                      >
+                        Done
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
+        ) : pendingApprovals.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-5 text-center text-sm text-muted-foreground">
+            No QR orders waiting for approval
           </div>
         ) : (
-          <div className="space-y-2">
-            {filteredRequests.map((req) => {
-              const reqType = req.request_type.toUpperCase();
-              const ReqIcon = reqType.includes("BILL")
-                ? Receipt
-                : reqType.includes("WATER")
-                  ? Droplets
-                  : Bell;
-              return (
-                <div
-                  key={req.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl border border-border bg-card px-4 py-3 shadow-xs"
-                >
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <ReqIcon className="h-4 w-4 text-[#FF6A00] shrink-0" />
-                    <span className="text-sm font-bold text-foreground truncate">
-                      {req.table_label || "Table"} · {req.request_type.replace(/_/g, " ")}
-                    </span>
-                  </div>
+          <div className="space-y-3">
+            {pendingApprovals.map((ord) => (
+              <div
+                key={ord.id}
+                className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-[20px] font-extrabold text-foreground">
+                    {ord.table_number
+                      ? ord.table_number
+                      : ord.daily_token
+                        ? `Token #${ord.daily_token}`
+                        : ord.order_number}
+                  </span>
+                  <span className="text-xs font-bold text-muted-foreground">
+                    {ord.order_number}
+                  </span>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  {(ord.items || []).map((i) => `${i.quantity} ${i.item_name}`).join(", ")}
+                </p>
+                <div className="flex items-center gap-3">
                   <Button
                     type="button"
-                    size="sm"
                     variant="outline"
-                    onClick={async () => {
-                      await ordersApi.resolveServiceRequest(req.id);
-                      await fetchReadyOrders();
-                      triggerLiveSync({ type: "table.updated" });
+                    onClick={() => {
+                      setRejectOrderTarget(ord);
+                      setRejectReason("Out of stock");
                     }}
-                    className="min-h-[38px] px-4 rounded-xl font-bold text-xs shrink-0"
+                    className="flex-1 min-h-[56px] rounded-xl font-bold text-sm text-rose-700 border-rose-300"
                   >
-                    Done
+                    Reject
+                  </Button>
+                  <Button
+                    type="button"
+                    onClick={async () => {
+                      await ordersApi.approveOrder(ord.id);
+                      await fetchReadyOrders();
+                      triggerLiveSync({ type: "order.status_changed" });
+                    }}
+                    className="flex-1 min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm"
+                  >
+                    Accept
                   </Button>
                 </div>
-              );
-            })}
+              </div>
+            ))}
           </div>
         )}
       </div>
@@ -213,25 +336,33 @@ export const ReadyToServePage: React.FC = () => {
 
     const readyBlock = (
       <div className="space-y-3">
-        {orderList.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-xs text-muted-foreground">
+        {sortedReady.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
             <CheckCircle2 className="h-10 w-10 mx-auto text-emerald-500/40 mb-2" />
-            <p className="font-bold text-foreground text-sm">All Orders Served</p>
+            <p className="font-bold text-foreground text-base">All Orders Served</p>
             <p className="mt-1">Ready dishes from the kitchen will appear here.</p>
           </div>
         ) : (
-          orderList.map((ord) => {
+          sortedReady.map((ord) => {
             const timer = formatWaitTimer(ord.placed_at);
+            const edgeCls =
+              timer.mins >= 6
+                ? "border-l-4 border-l-rose-600"
+                : timer.mins >= 3
+                  ? "border-l-4 border-l-amber-500"
+                  : "border-l-4 border-l-emerald-500";
             const summary = (ord.items || [])
               .map((it) => `${it.quantity} ${it.item_name}`)
               .join(", ");
+            const isCounter = ord.order_workflow === "COUNTER_TOKEN" && !ord.table_number;
+            const tableReadyIds = ord.table_number ? readyByTable[ord.table_number] || [] : [];
             return (
               <div
                 key={ord.id}
-                className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3"
+                className={`rounded-2xl border border-border ${edgeCls} bg-card p-4 shadow-xs space-y-3`}
               >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-xl font-extrabold text-[#0B1F3B] dark:text-white">
+                  <span className="text-[22px] font-extrabold text-[#0B1F3B] dark:text-white">
                     {ord.table_number
                       ? ord.table_number
                       : ord.daily_token
@@ -239,23 +370,44 @@ export const ReadyToServePage: React.FC = () => {
                         : "Takeaway"}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1 text-xs font-bold ${
-                      timer.isLate ? "text-rose-600" : "text-emerald-600"
+                    className={`inline-flex items-center gap-1 text-xs font-bold tabular-nums ${
+                      timer.mins >= 6
+                        ? "text-rose-600"
+                        : timer.mins >= 3
+                          ? "text-amber-700"
+                          : "text-emerald-700"
                     }`}
                   >
                     {timer.isLate && <Clock className="h-3.5 w-3.5" />}
                     {timer.isLate ? `Late ${timer.text}` : timer.text}
                   </span>
                 </div>
-                <p className="text-sm text-muted-foreground line-clamp-2">{summary}</p>
-                <Button
-                  type="button"
-                  onClick={() => handleMarkServed(ord.id)}
-                  disabled={servingId === ord.id}
-                  className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
-                >
-                  {servingId === ord.id ? "Updating..." : "Served"}
-                </Button>
+                <p className="text-base text-muted-foreground line-clamp-2">{summary}</p>
+                <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    onClick={() => handleMarkServed(ord.id)}
+                    disabled={servingId === ord.id}
+                    className="flex-1 min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                  >
+                    {servingId === ord.id ? "Updating..." : isCounter ? "Collected" : "Served"}
+                  </Button>
+                  {ord.table_number && tableReadyIds.length > 1 && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() =>
+                        setServeAllTarget({
+                          label: ord.table_number || "Table",
+                          ids: tableReadyIds,
+                        })
+                      }
+                      className="min-h-[56px] px-4 rounded-xl font-bold text-sm shrink-0"
+                    >
+                      Serve all ({tableReadyIds.length})
+                    </Button>
+                  )}
+                </div>
               </div>
             );
           })
@@ -266,15 +418,15 @@ export const ReadyToServePage: React.FC = () => {
     return (
       <div className="space-y-4 pb-24" data-testid="native-ready-page">
         <div className="-mx-4 -mt-4 bg-[#0B1F3B] text-white px-4 py-3 flex items-center justify-between">
-          <h1 className="text-base font-extrabold">
+          <h1 className="text-[20px] font-extrabold">
             {activeTab === "requests"
-              ? `Requests · ${filteredRequests.length}`
-              : `Ready to serve · ${orderList.length}`}
+              ? `Requests · ${filteredRequests.length + pendingApprovals.length}`
+              : `Ready to serve · ${sortedReady.length}`}
           </h1>
           <button
             type="button"
             onClick={fetchReadyOrders}
-            className="text-xs font-bold text-emerald-400 flex items-center gap-1"
+            className="text-xs font-bold text-emerald-400 flex items-center gap-1 min-h-[44px]"
           >
             <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
             Live
@@ -286,7 +438,7 @@ export const ReadyToServePage: React.FC = () => {
             {requestsBlock}
             <div className="pt-2 space-y-2.5">
               <h2 className="text-sm font-extrabold text-foreground">
-                Ready to serve · {orderList.length}
+                Ready to serve · {sortedReady.length}
               </h2>
               {readyBlock}
             </div>
@@ -297,6 +449,57 @@ export const ReadyToServePage: React.FC = () => {
             {requestsBlock}
           </>
         )}
+
+        <ConfirmSheet
+          open={Boolean(serveAllTarget)}
+          onClose={() => setServeAllTarget(null)}
+          title={serveAllTarget ? `Serve all for ${serveAllTarget.label}?` : "Serve all"}
+          description={`Mark all ${serveAllTarget?.ids.length || 0} ready orders as served now?`}
+          confirmLabel="Serve all"
+          onConfirm={async () => {
+            if (!serveAllTarget) return;
+            await Promise.allSettled(serveAllTarget.ids.map((id) => ordersApi.serveOrder(id)));
+            setServeAllTarget(null);
+            await fetchReadyOrders();
+            triggerLiveSync({ type: "order.status_changed" });
+          }}
+        />
+
+        <BottomSheet
+          open={Boolean(rejectOrderTarget)}
+          onClose={() => setRejectOrderTarget(null)}
+          title="Reject QR order"
+        >
+          <div className="flex flex-wrap gap-2">
+            {["Out of stock", "Wrong table", "Kitchen closed", "Other"].map((r) => (
+              <button
+                key={r}
+                type="button"
+                onClick={() => setRejectReason(r)}
+                className={`min-h-[44px] px-3.5 rounded-xl text-xs font-bold border ${
+                  rejectReason === r
+                    ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                    : "bg-card text-foreground border-border"
+                }`}
+              >
+                {r}
+              </button>
+            ))}
+          </div>
+          <Button
+            type="button"
+            onClick={async () => {
+              if (!rejectOrderTarget) return;
+              await ordersApi.rejectOrder(rejectOrderTarget.id, rejectReason);
+              setRejectOrderTarget(null);
+              await fetchReadyOrders();
+              triggerLiveSync({ type: "order.status_changed" });
+            }}
+            className="w-full min-h-[56px] rounded-xl bg-rose-700 hover:bg-rose-800 text-white font-extrabold text-base"
+          >
+            Confirm reject
+          </Button>
+        </BottomSheet>
       </div>
     );
   }

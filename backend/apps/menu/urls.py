@@ -13,6 +13,7 @@ from apps.menu.views import (
     MenuItemViewSet,
     MenuTranslationView,
     OptionGroupViewSet,
+    TopMenuItemsView,
     UnassignedPhotoDetailView,
     UnassignedPhotoListView,
 )
@@ -25,6 +26,7 @@ router.register("availability", BranchItemAvailabilityViewSet, basename="menu-av
 
 urlpatterns = [
     path("full/", FullMenuView.as_view(), name="menu-full"),
+    path("top-items/", TopMenuItemsView.as_view(), name="menu-top-items"),
     path("catalog/", FoodCatalogListView.as_view(), name="menu-catalog-list"),
     path(
         "catalog/<uuid:catalog_id>/add-to-menu/",
