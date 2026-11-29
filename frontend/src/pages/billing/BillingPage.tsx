@@ -29,6 +29,7 @@ import {
 import { formatRupees, parseRupees } from "../../utils/currency";
 import { unwrapList, ListResponse } from "../../api/pagination";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
+import { isNativeApp } from "../../native/bridge";
 import { computeEqualSplitShares } from "../../utils/thermalPrint";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 
@@ -290,6 +291,215 @@ export const BillingPage: React.FC = () => {
       setSettling(false);
     }
   };
+
+  const nativeApp = isNativeApp();
+
+  if (nativeApp) {
+    return (
+      <div className="space-y-4 pb-24" data-testid="native-billing-page">
+        {errorMessage && (
+          <div
+            role="alert"
+            className="rounded-xl border border-rose-300 bg-rose-50 text-rose-900 p-3 text-xs font-bold flex items-center justify-between"
+          >
+            <span>{errorMessage}</span>
+            <button type="button" onClick={() => setErrorMessage(null)} className="underline">
+              Dismiss
+            </button>
+          </div>
+        )}
+
+        {settledInvoice ? (
+          <div className="rounded-2xl border border-border bg-card p-5 space-y-4 text-center">
+            <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+              DEMO RECEIPT - NOT A TAX INVOICE
+            </p>
+            <h2 className="text-[22px] font-extrabold text-foreground">
+              Paid {formatRupees(settledInvoice.total_paise)}
+            </h2>
+            <p className="text-xs font-mono text-muted-foreground">
+              {settledInvoice.invoice_number} · {settledInvoice.payment_method}
+            </p>
+            <div className="flex items-center gap-3 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => window.print()}
+                className="flex-1 min-h-[56px] rounded-xl font-bold text-base gap-2"
+              >
+                <Printer className="h-5 w-5" />
+                Print
+              </Button>
+              <Button
+                type="button"
+                onClick={() => setSettledInvoice(null)}
+                className="flex-1 min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+              >
+                Done
+              </Button>
+            </div>
+          </div>
+        ) : selectedSessionId && billData ? (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedSessionId(null);
+                  setBillData(null);
+                }}
+                className="min-h-[44px] px-2 text-sm font-bold text-foreground underline"
+              >
+                ← All bills
+              </button>
+              <span className="text-base font-extrabold text-foreground">
+                {billData.table_label || "Bill"}
+              </span>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
+              {(billData.orders || [])
+                .flatMap((o) => o.items || [])
+                .map((it, idx) => (
+                  <div key={idx} className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-foreground">
+                      {it.quantity}× {it.item_name}
+                    </span>
+                    <span className="font-bold tabular-nums">
+                      {formatRupees(it.line_total_paise)}
+                    </span>
+                  </div>
+                ))}
+              <div className="border-t border-border pt-2.5 flex items-center justify-between">
+                <span className="text-base font-extrabold">Total</span>
+                <span className="text-xl font-extrabold tabular-nums">
+                  {formatRupees(grandTotalPaise)}
+                </span>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-2">
+              <label className="text-xs font-bold text-muted-foreground">
+                Cash received (optional, ₹)
+              </label>
+              <Input
+                type="number"
+                value={amountTendered}
+                onChange={(e) => setAmountTendered(e.target.value)}
+                className="h-12 rounded-xl text-base font-bold"
+              />
+              {changeDuePaise > 0 && (
+                <p className="text-xs font-bold text-emerald-700 tabular-nums">
+                  Change due: {formatRupees(changeDuePaise)}
+                </p>
+              )}
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {(["CASH", "UPI", "CARD"] as const).map((method) => (
+                <Button
+                  key={method}
+                  type="button"
+                  disabled={settling}
+                  onClick={async () => {
+                    setPaymentMethod(method);
+                    setSettling(true);
+                    setErrorMessage(null);
+                    try {
+                      const res = await ordersApi.settleBill(selectedSessionId, {
+                        payment_method: method,
+                        amount_tendered_paise:
+                          method === "CASH" ? tenderedPaise || grandTotalPaise : grandTotalPaise,
+                        discount_paise: 0,
+                        customer_id: null,
+                        redeem_loyalty_points: 0,
+                        notes: "",
+                      });
+                      setSettledInvoice(res.data);
+                      setSelectedSessionId(null);
+                      setBillData(null);
+                      await fetchSessions();
+                      triggerLiveSync({ type: "table.updated" });
+                    } catch {
+                      setErrorMessage("Could not settle bill.");
+                    } finally {
+                      setSettling(false);
+                    }
+                  }}
+                  className="min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                >
+                  {method === "CASH" ? "Cash" : method === "UPI" ? "UPI" : "Card"}
+                </Button>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <h1 className="text-[20px] font-extrabold text-foreground">
+              Billing · {sessions.length + awaitingPaymentOrders.length}
+            </h1>
+            {sessions.length === 0 && awaitingPaymentOrders.length === 0 ? (
+              <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+                No unpaid bills right now.
+              </div>
+            ) : (
+              <div className="space-y-2.5">
+                {sessions.map((sess) => (
+                  <button
+                    key={sess.id}
+                    type="button"
+                    onClick={() => {
+                      setSelectedSessionId(sess.id);
+                      void loadSessionBill(sess.id);
+                    }}
+                    className="w-full min-h-[64px] rounded-2xl border border-border bg-card px-4 py-3.5 flex items-center justify-between gap-3 text-left shadow-xs"
+                  >
+                    <div>
+                      <p className="text-lg font-extrabold text-foreground">
+                        {sess.table_label || sess.session_code}
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        {sess.guest_count} guests · Open
+                      </p>
+                    </div>
+                    <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                  </button>
+                ))}
+                {awaitingPaymentOrders.map((ord) => (
+                  <div
+                    key={ord.id}
+                    className="rounded-2xl border border-border bg-card p-4 space-y-3"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="text-lg font-extrabold">
+                        Token #{ord.daily_token || ord.token_number || ord.order_number}
+                      </span>
+                      <span className="text-base font-extrabold tabular-nums">
+                        {formatRupees(ord.total_paise)}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["CASH", "UPI", "CARD"] as const).map((method) => (
+                        <Button
+                          key={method}
+                          type="button"
+                          disabled={settlingOrderId === ord.id}
+                          onClick={() => void handleSettleAwaitingOrder(ord)}
+                          className="min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm"
+                        >
+                          {method === "CASH" ? "Cash" : method === "UPI" ? "UPI" : "Card"}
+                        </Button>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="p-4 md:p-6 space-y-6 max-w-7xl mx-auto">

@@ -39,6 +39,8 @@ import { useAuth } from "../../context/AuthContext";
 import { formatRupees } from "../../utils/currency";
 import { playOrderAlert, playWaiterCallAlert } from "../../utils/soundAlerts";
 import { useLiveSync } from "../../realtime/liveSync";
+import { isNativeApp } from "../../native/bridge";
+import { ErrorState } from "../../components/mobile/PhonePrimitives";
 
 interface EntitlementsResponse {
   plan_name: string;
@@ -360,6 +362,81 @@ export const DashboardPage: React.FC = () => {
 
   if (user?.is_platform_admin) {
     return null;
+  }
+
+  if (isNativeApp()) {
+    const netSalesPaise =
+      todayReport?.total_sales_paise ??
+      todayReport?.net_sales_paise ??
+      todayReport?.gross_sales_paise ??
+      0;
+    const totalOrdersCount = todayReport?.orders_count ?? todayReport?.order_count ?? 0;
+    const avgOrderPaise =
+      todayReport?.avg_order_value_paise ??
+      (totalOrdersCount > 0 ? Math.round(netSalesPaise / totalOrdersCount) : 0);
+
+    return (
+      <div className="space-y-4 pb-24" data-testid="native-manager-home">
+        <div className="space-y-0.5">
+          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+            {activeTenant?.tenant_name || "ServeMyFood"}
+          </p>
+          <h1 className="text-[20px] font-extrabold text-foreground">
+            {getTimeGreeting()}, {user?.full_name?.split(" ")[0] || "Manager"}
+          </h1>
+        </div>
+
+        {!todayReport && !loading ? (
+          <ErrorState
+            message="Could not load today's summary."
+            onRetry={() => setLiveSyncTick((n) => n + 1)}
+          />
+        ) : (
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Today's sales</p>
+              <p className="text-xl font-extrabold text-foreground tabular-nums">
+                {formatRupees(netSalesPaise)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Orders</p>
+              <p className="text-xl font-extrabold text-foreground tabular-nums">
+                {totalOrdersCount}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Average order</p>
+              <p className="text-xl font-extrabold text-foreground tabular-nums">
+                {formatRupees(avgOrderPaise)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-border bg-card p-4 space-y-1">
+              <p className="text-xs font-semibold text-muted-foreground">Late kitchen</p>
+              <p className="text-xl font-extrabold text-rose-600 tabular-nums">
+                {delayedTickets.length}
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="rounded-2xl border border-border bg-card p-4 flex items-center justify-between gap-3">
+          <div>
+            <p className="text-sm font-extrabold text-foreground">Today's Availability</p>
+            <p className="text-xs text-muted-foreground">
+              {stockHealth?.out_of_stock_count ?? 0} out of stock
+            </p>
+          </div>
+          <Button
+            type="button"
+            onClick={() => navigate("/menu/availability")}
+            className="min-h-[56px] px-4 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm shrink-0"
+          >
+            Manage
+          </Button>
+        </div>
+      </div>
+    );
   }
 
   return (

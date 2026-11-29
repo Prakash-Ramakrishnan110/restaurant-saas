@@ -8,6 +8,7 @@ import { Button } from "../../components/ui/button";
 import { soundEngine } from "../../sound/engine";
 import { isSoundEnabled, setSoundEnabled as persistSoundEnabled } from "../../utils/soundAlerts";
 import { useLiveSync } from "../../realtime/liveSync";
+import { isNativeApp } from "../../native/bridge";
 
 // Readable ticket age: "7m", "2h 5m", "3d 4h" (raw minutes like 9921m are unreadable)
 const formatElapsed = (minutes: number): string => {
@@ -105,6 +106,121 @@ export const KDSPage: React.FC = () => {
 
   const hasActiveFilters =
     statusFilter !== "ALL" || sourceFilter !== "ALL" || searchQuery.trim().length > 0;
+
+  const nativeApp = isNativeApp();
+  const [nativeSegment, setNativeSegment] = useState<"NEW" | "COOKING" | "READY">("NEW");
+
+  if (nativeApp) {
+    const newTickets = ticketList.filter((t) => t.status === "PLACED");
+    const cookingTickets = ticketList.filter((t) => t.status === "PREPARING");
+    const readyTickets = ticketList.filter((t) => t.status === "READY");
+    const shown =
+      nativeSegment === "NEW"
+        ? newTickets
+        : nativeSegment === "COOKING"
+          ? cookingTickets
+          : readyTickets;
+
+    return (
+      <div className="space-y-4 pb-24" data-testid="native-kds-page">
+        {!soundEnabled && (
+          <button
+            type="button"
+            onClick={() => {
+              void soundEngine.unlock();
+              persistSoundEnabled(true);
+              setSoundEnabled(true);
+            }}
+            className="w-full min-h-[48px] rounded-xl bg-amber-100 border border-amber-300 text-amber-950 px-4 py-2 text-xs font-extrabold flex items-center justify-between gap-2"
+          >
+            <span className="flex items-center gap-2">
+              <VolumeX className="h-4 w-4 shrink-0" />
+              Sound is off — tap to enable kitchen chimes
+            </span>
+            <span className="underline">Turn on</span>
+          </button>
+        )}
+
+        <div className="flex items-center gap-1.5 bg-muted p-1 rounded-xl">
+          {(
+            [
+              { id: "NEW", label: `New (${newTickets.length})` },
+              { id: "COOKING", label: `Cooking (${cookingTickets.length})` },
+              { id: "READY", label: `Ready (${readyTickets.length})` },
+            ] as const
+          ).map((seg) => (
+            <button
+              key={seg.id}
+              type="button"
+              onClick={() => setNativeSegment(seg.id)}
+              className={`flex-1 min-h-[48px] rounded-lg text-xs font-extrabold transition-colors ${
+                nativeSegment === seg.id ? "bg-[#0B1F3B] text-white" : "text-muted-foreground"
+              }`}
+            >
+              {seg.label}
+            </button>
+          ))}
+        </div>
+
+        {shown.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">
+            <ChefHat className="h-10 w-10 mx-auto text-muted-foreground/40 mb-2" />
+            <p className="font-bold text-foreground">No tickets in {nativeSegment.toLowerCase()}</p>
+          </div>
+        ) : (
+          <div className="space-y-3">
+            {shown.map((ticket) => {
+              const mins = ticket.elapsed_minutes || 0;
+              const timerCls =
+                mins >= 20 ? "text-rose-600" : mins >= 10 ? "text-amber-700" : "text-emerald-700";
+              return (
+                <div
+                  key={ticket.id}
+                  className="rounded-2xl border border-border bg-card p-4 shadow-xs space-y-3"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <span className="text-[22px] font-extrabold text-[#0B1F3B] dark:text-white">
+                        {ticket.table_label || `Token #${ticket.token_number || ""}`}
+                      </span>
+                      <Badge variant="outline" className="text-xs font-bold">
+                        {ticket.source}
+                      </Badge>
+                    </div>
+                    <span className={`text-xs font-extrabold tabular-nums ${timerCls}`}>
+                      {formatElapsed(mins)}
+                    </span>
+                  </div>
+                  <p className="text-xs text-muted-foreground font-mono">{ticket.order_number}</p>
+                  <div className="space-y-1">
+                    {(ticket.items || []).map((line, i) => (
+                      <div key={i} className="text-base font-semibold text-foreground">
+                        {line.quantity}× {line.item_name}
+                      </div>
+                    ))}
+                  </div>
+                  {ticket.notes && (
+                    <div className="rounded-xl bg-amber-50 border border-amber-300 text-amber-950 px-3 py-2 text-xs font-bold">
+                      Note: {ticket.notes}
+                    </div>
+                  )}
+                  {ticket.status !== "READY" && (
+                    <Button
+                      type="button"
+                      onClick={() => void handleBump(ticket.id)}
+                      className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                    >
+                      {ticket.status === "PLACED" ? "Start cooking" : "Ready"}
+                    </Button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4 bg-background font-sans pb-6">

@@ -1,9 +1,10 @@
-import React from "react";
+import React, { useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Globe, LogOut, Moon, Sun, Volume2, VolumeX, X } from "lucide-react";
+import { Globe, LogOut, Moon, Smartphone, Sun, Volume2, VolumeX, X } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavGroup } from "../../app/navigation";
 import { Button } from "../ui/button";
+import { speakText, testSoundAlert } from "../../utils/soundAlerts";
 
 interface MobileMoreSheetProps {
   open: boolean;
@@ -34,6 +35,8 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
 }) => {
   const { i18n } = useTranslation();
   const isTa = i18n.language.startsWith("ta");
+  const [keepAwake, setKeepAwake] = useState<boolean>(false);
+  const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
 
   if (!open) return null;
 
@@ -104,6 +107,58 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           )}
           <span>{isDark ? (isTa ? "வெளிச்சம்" : "Light") : isTa ? "இருள்" : "Dark"}</span>
         </button>
+      </div>
+
+      {/* Sound & Screen Quick Utilities */}
+      <div className="px-4 py-2 border-b border-border bg-card flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onClick={async () => {
+            const next = !keepAwake;
+            setKeepAwake(next);
+            const cap = (
+              window as unknown as {
+                Capacitor?: {
+                  Plugins?: {
+                    KeepAwake?: {
+                      keepAwake?: () => Promise<void>;
+                      allowSleep?: () => Promise<void>;
+                    };
+                  };
+                };
+              }
+            ).Capacitor;
+            if (next) {
+              await cap?.Plugins?.KeepAwake?.keepAwake?.().catch(() => {});
+            } else {
+              await cap?.Plugins?.KeepAwake?.allowSleep?.().catch(() => {});
+            }
+          }}
+          className={`min-h-[44px] px-3 rounded-xl border text-xs font-bold flex items-center gap-1.5 ${
+            keepAwake
+              ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+              : "bg-background text-foreground border-border"
+          }`}
+        >
+          <Smartphone className="h-4 w-4" />
+          {keepAwake ? "Screen On: Active" : "Keep Screen On"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            testSoundAlert();
+            const voices =
+              typeof window !== "undefined" && "speechSynthesis" in window
+                ? window.speechSynthesis.getVoices()
+                : [];
+            speakText("Test alert ready");
+            setVoiceStatus(`${voices.length} speech voice(s) detected`);
+          }}
+          className="min-h-[44px] px-3 rounded-xl border border-border bg-background text-xs font-bold"
+        >
+          Test Sound & Voice
+        </button>
+        {voiceStatus && <span className="text-xs text-muted-foreground">{voiceStatus}</span>}
       </div>
 
       {/* All Permitted Navigation Options */}
