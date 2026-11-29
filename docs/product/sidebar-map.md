@@ -151,14 +151,14 @@ Business type decides the starting setup: tea shop, bakery and food court start 
 Suspend, reactivate, extend trial, change plan, reset owner password, add an internal note.
 
 ## Role homes and phone bottom bars
-| Role | Opens on | Phone bottom bar |
+| Role | Opens on | Phone bottom bar (4 tabs max) |
 |---|---|---|
-| Owner, Manager | /dashboard | Home, Orders, Menu, Reports, More |
-| Cashier | /billing | Billing, Orders, Availability, Bills, More |
-| Waiter | /pos | Tables, Ready, Orders, More |
+| Owner, Manager | /dashboard | Home, Orders, Tables (or Counter), More |
+| Cashier | /billing | Billing, Orders, Requests, More |
+| Waiter | /pos | Tables (or Counter), Ready, Requests, More |
 | Kitchen | /kds | Kitchen, Availability, More |
-| Inventory manager | /dashboard (limited) | Stock, More |
-| Platform admin | /admin | Home, Customers, More |
+| Inventory manager | /dashboard (limited) | Please use the web app |
+| Platform admin | /admin | Please use the web app |
 
 ## Changes by venue type
 | Venue | Changes |

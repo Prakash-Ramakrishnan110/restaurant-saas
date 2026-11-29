@@ -23,6 +23,7 @@ export interface MobileTabItem {
 
 interface MobileBottomNavProps {
   role: string | null;
+  usesTables?: boolean;
   allowsRoomService: boolean;
   readyCount: number;
   liveOrdersCount: number;
@@ -33,6 +34,7 @@ interface MobileBottomNavProps {
 
 export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   role,
+  usesTables = true,
   allowsRoomService,
   readyCount,
   liveOrdersCount,
@@ -47,15 +49,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
   const buildTabs = (): MobileTabItem[] => {
     if (role === "KITCHEN") {
       return [
-        { label: "KDS", labelTa: "சமையல்", path: "/kds", icon: UtensilsCrossed },
+        { label: "Kitchen", labelTa: "சமையல்", path: "/kds", icon: UtensilsCrossed },
         { label: "Availability", labelTa: "இருப்பு", path: "/menu/availability", icon: Grid },
-        {
-          label: "Orders",
-          labelTa: "ஆர்டர்",
-          path: "/orders/live",
-          icon: ClipboardList,
-          badge: liveOrdersCount,
-        },
       ];
     }
     if (role === "CASHIER") {
@@ -69,18 +64,17 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           badge: liveOrdersCount,
         },
         {
-          label: "Ready",
-          labelTa: "தயார்",
-          path: "/orders/ready",
-          icon: BellRing,
-          badge: readyCount,
+          label: "Requests",
+          labelTa: "அழைப்புகள்",
+          path: "/orders/ready?tab=requests",
+          icon: HandHelping,
+          badge: requestsCount,
         },
       ];
     }
     if (role === "OWNER" || role === "BRANCH_MANAGER") {
       return [
         { label: "Home", labelTa: "முகப்பு", path: "/dashboard", icon: LayoutDashboard },
-        { label: "POS", labelTa: "POS", path: "/pos", icon: Grid },
         {
           label: "Orders",
           labelTa: "ஆர்டர்",
@@ -88,12 +82,22 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
           icon: ClipboardList,
           badge: liveOrdersCount,
         },
-        { label: "Billing", labelTa: "பில்", path: "/billing", icon: Receipt },
+        {
+          label: usesTables ? "Tables" : "Counter",
+          labelTa: usesTables ? "மேசைகள்" : "கவுண்டர்",
+          path: "/pos",
+          icon: Grid,
+        },
       ];
     }
     // WAITER (primary APK role) & default — matches 4-tab mobile spec
     const waiterTabs: MobileTabItem[] = [
-      { label: "Tables", labelTa: "மேசைகள்", path: "/pos", icon: Grid },
+      {
+        label: usesTables ? "Tables" : "Counter",
+        labelTa: usesTables ? "மேசைகள்" : "கவுண்டர்",
+        path: "/pos",
+        icon: Grid,
+      },
       {
         label: "Ready",
         labelTa: "தயார்",
@@ -109,13 +113,8 @@ export const MobileBottomNav: React.FC<MobileBottomNavProps> = ({
         badge: requestsCount,
       },
     ];
-    if (allowsRoomService) {
-      waiterTabs.push({
-        label: "Rooms",
-        labelTa: "அறைகள்",
-        path: "/orders/room-service",
-        icon: BedDouble,
-      });
+    if (allowsRoomService && usesTables) {
+      return waiterTabs.slice(0, 3);
     }
     return waiterTabs;
   };
