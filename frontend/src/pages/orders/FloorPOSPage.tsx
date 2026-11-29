@@ -2328,8 +2328,8 @@ export const FloorPOSPage: React.FC = () => {
         order={lastTokenSlipOrder}
       />
 
-      {/* Sticky Mobile Quick-Fire Order Bar */}
-      {cart.length > 0 && (
+      {/* Sticky Mobile Quick-Fire Order Bar (Web mobile only; Native uses Review bar) */}
+      {!nativeApp && cart.length > 0 && (
         <div
           className="sm:hidden fixed left-3 right-3 z-30 flex items-center justify-between gap-2 rounded-xl bg-[#0B1F3B] text-white px-3.5 py-2.5 shadow-xl border border-white/10"
           style={{ bottom: "calc(74px + env(safe-area-inset-bottom))" }}
