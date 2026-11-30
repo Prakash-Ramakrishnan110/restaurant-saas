@@ -215,6 +215,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [qrOrderingEnabled, setQrOrderingEnabled] = useState<boolean>(true);
+  const [qrOrderingMode, setQrOrderingMode] = useState<string>("ORDER_WITH_APPROVAL");
   const [qrKillSwitchLoading, setQrKillSwitchLoading] = useState<boolean>(false);
 
   // Business branding for sheet
@@ -301,11 +302,17 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         }
         if (!branchId || cancelled) return;
         setActiveBranchId(branchId);
-        const capRes = await apiClient.get<{ allows_qr_ordering?: boolean }>(
-          `/branches/${branchId}/capabilities/`
-        );
-        if (!cancelled && typeof capRes.data?.allows_qr_ordering === "boolean") {
-          setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+        const capRes = await apiClient.get<{
+          allows_qr_ordering?: boolean;
+          qr_ordering_mode?: string;
+        }>(`/branches/${branchId}/capabilities/`);
+        if (!cancelled) {
+          if (typeof capRes.data?.allows_qr_ordering === "boolean") {
+            setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+          }
+          if (capRes.data?.qr_ordering_mode) {
+            setQrOrderingMode(capRes.data.qr_ordering_mode);
+          }
         }
       } catch {
         // Non-blocking: kill switch falls back to default enabled state if fetch fails
@@ -320,17 +327,47 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const handleToggleQrKillSwitch = async () => {
     if (!activeBranchId || qrKillSwitchLoading) return;
     const nextValue = !qrOrderingEnabled;
+    const storageKey = `smf_prev_qr_mode_${activeBranchId}`;
+    let nextMode: string;
+    if (!nextValue) {
+      if (qrOrderingMode === "ORDER_DIRECT" || qrOrderingMode === "ORDER_WITH_APPROVAL") {
+        try {
+          localStorage.setItem(storageKey, qrOrderingMode);
+        } catch {
+          // Ignore storage quota errors
+        }
+      }
+      nextMode = "BROWSE_ONLY";
+    } else {
+      let savedMode: string | null = null;
+      try {
+        savedMode = localStorage.getItem(storageKey);
+      } catch {
+        // Ignore storage errors
+      }
+      nextMode =
+        savedMode === "ORDER_DIRECT" || savedMode === "ORDER_WITH_APPROVAL"
+          ? savedMode
+          : qrOrderingMode === "ORDER_DIRECT" || qrOrderingMode === "ORDER_WITH_APPROVAL"
+            ? qrOrderingMode
+            : "ORDER_WITH_APPROVAL";
+    }
+
     setQrKillSwitchLoading(true);
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      const res = await apiClient.patch<{ allows_qr_ordering?: boolean }>(
-        `/branches/${activeBranchId}/capabilities/`,
-        { allows_qr_ordering: nextValue }
-      );
+      const res = await apiClient.patch<{
+        allows_qr_ordering?: boolean;
+        qr_ordering_mode?: string;
+      }>(`/branches/${activeBranchId}/capabilities/`, {
+        allows_qr_ordering: nextValue,
+        qr_ordering_mode: nextMode,
+      });
       const updated =
         typeof res.data?.allows_qr_ordering === "boolean" ? res.data.allows_qr_ordering : nextValue;
       setQrOrderingEnabled(updated);
+      setQrOrderingMode(res.data?.qr_ordering_mode || nextMode);
       setSuccessMessage(
         updated
           ? "QR ordering resumed for all tables & counters."

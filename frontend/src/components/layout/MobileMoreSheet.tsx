@@ -55,6 +55,7 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [qrOrderingEnabled, setQrOrderingEnabled] = useState<boolean>(true);
+  const [qrOrderingMode, setQrOrderingMode] = useState<string>("ORDER_WITH_APPROVAL");
   const [qrKillSwitchBusy, setQrKillSwitchBusy] = useState<boolean>(false);
 
   useEffect(() => {
@@ -74,11 +75,17 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
         }
         if (!branchId || cancelled) return;
         setActiveBranchId(branchId);
-        const capRes = await apiClient.get<{ allows_qr_ordering?: boolean }>(
-          `/branches/${branchId}/capabilities/`
-        );
-        if (!cancelled && typeof capRes.data?.allows_qr_ordering === "boolean") {
-          setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+        const capRes = await apiClient.get<{
+          allows_qr_ordering?: boolean;
+          qr_ordering_mode?: string;
+        }>(`/branches/${branchId}/capabilities/`);
+        if (!cancelled) {
+          if (typeof capRes.data?.allows_qr_ordering === "boolean") {
+            setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+          }
+          if (capRes.data?.qr_ordering_mode) {
+            setQrOrderingMode(capRes.data.qr_ordering_mode);
+          }
         }
       } catch {
         // Non-blocking
@@ -93,15 +100,45 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
   const handleToggleQrKillSwitch = async () => {
     if (!activeBranchId || qrKillSwitchBusy) return;
     const nextValue = !qrOrderingEnabled;
+    const storageKey = `smf_prev_qr_mode_${activeBranchId}`;
+    let nextMode: string;
+    if (!nextValue) {
+      if (qrOrderingMode === "ORDER_DIRECT" || qrOrderingMode === "ORDER_WITH_APPROVAL") {
+        try {
+          localStorage.setItem(storageKey, qrOrderingMode);
+        } catch {
+          // Ignore storage errors
+        }
+      }
+      nextMode = "BROWSE_ONLY";
+    } else {
+      let savedMode: string | null = null;
+      try {
+        savedMode = localStorage.getItem(storageKey);
+      } catch {
+        // Ignore storage errors
+      }
+      nextMode =
+        savedMode === "ORDER_DIRECT" || savedMode === "ORDER_WITH_APPROVAL"
+          ? savedMode
+          : qrOrderingMode === "ORDER_DIRECT" || qrOrderingMode === "ORDER_WITH_APPROVAL"
+            ? qrOrderingMode
+            : "ORDER_WITH_APPROVAL";
+    }
+
     setQrKillSwitchBusy(true);
     try {
-      const res = await apiClient.patch<{ allows_qr_ordering?: boolean }>(
-        `/branches/${activeBranchId}/capabilities/`,
-        { allows_qr_ordering: nextValue }
-      );
+      const res = await apiClient.patch<{
+        allows_qr_ordering?: boolean;
+        qr_ordering_mode?: string;
+      }>(`/branches/${activeBranchId}/capabilities/`, {
+        allows_qr_ordering: nextValue,
+        qr_ordering_mode: nextMode,
+      });
       setQrOrderingEnabled(
         typeof res.data?.allows_qr_ordering === "boolean" ? res.data.allows_qr_ordering : nextValue
       );
+      setQrOrderingMode(res.data?.qr_ordering_mode || nextMode);
     } catch {
       // Keep previous state on error
     } finally {
