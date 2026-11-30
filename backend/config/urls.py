@@ -2,9 +2,9 @@ import mimetypes
 from typing import Any
 
 from django.conf import settings
-from django.conf.urls.static import static
 from django.contrib import admin
-from django.urls import include, path
+from django.urls import include, path, re_path
+from django.views.static import serve
 from drf_spectacular.utils import extend_schema
 from drf_spectacular.views import (
     SpectacularAPIView,
@@ -83,5 +83,12 @@ if settings.DEBUG or getattr(settings, "ENABLE_API_DOCS", False):
         path("api/docs/", SpectacularSwaggerView.as_view(url_name="schema"), name="swagger-ui"),
     ]
 
-if settings.DEBUG:
-    urlpatterns += static(f"/{settings.MEDIA_URL.strip('/')}/", document_root=settings.MEDIA_ROOT)
+media_prefix = settings.MEDIA_URL.strip("/")
+if media_prefix and getattr(settings, "MEDIA_ROOT", None):
+    urlpatterns += [
+        re_path(
+            rf"^{media_prefix}/(?P<path>.*)$",
+            serve,
+            {"document_root": settings.MEDIA_ROOT},
+        ),
+    ]

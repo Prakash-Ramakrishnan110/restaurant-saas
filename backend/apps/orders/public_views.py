@@ -1440,17 +1440,17 @@ class PublicTokenTVView(APIView):
             unavailable_ids = set(
                 BranchItemAvailability.objects.filter(
                     branch=qr.branch, is_available=False
-                ).values_list("menu_item_id", flat=True)
+                ).values_list("item_id", flat=True)
             )
             showcase_qs = (
-                MenuItem.unscoped.filter(
+                MenuItem.objects.filter(
                     tenant=tenant,
-                    is_available=True,
+                    is_active=True,
                     category__is_active=True,
                 )
                 .exclude(id__in=unavailable_ids)
                 .select_related("category")
-                .order_by("-is_popular", "sort_order", "name")[:16]
+                .order_by("-is_bestseller", "sort_order", "name")[:16]
             )
             menu_showcase = [
                 {
@@ -1458,10 +1458,10 @@ class PublicTokenTVView(APIView):
                     "name": item.name,
                     "name_ta": item.name_ta or "",
                     "category_name": item.category.name if item.category else "",
-                    "price_paise": int(item.price_paise),
-                    "image_url": item.image_url or "",
+                    "price_paise": int(item.base_price_paise),
+                    "image_url": (item.image_card or item.image_thumb or item.image_original or ""),
                     "food_type": item.food_type or "VEG",
-                    "is_popular": bool(item.is_popular),
+                    "is_popular": bool(item.is_bestseller),
                 }
                 for item in showcase_qs
             ]
