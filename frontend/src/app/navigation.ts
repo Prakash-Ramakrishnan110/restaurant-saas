@@ -7,7 +7,6 @@ import {
   UtensilsCrossed,
   Clock,
   QrCode,
-  Sparkles,
   GitBranch,
   Layers,
   LayoutGrid,
@@ -212,7 +211,6 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
   ];
 
   const setupItems: NavItem[] = [
-    { label: "Onboarding", path: "/onboarding", icon: Sparkles, permission: "business.manage" },
     {
       label: "Branches",
       path: "/branches",
