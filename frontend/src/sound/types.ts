@@ -141,7 +141,7 @@ export function getDefaultDevicePreferences(): DeviceSoundPreferences {
   return {
     soundEnabled: true,
     voiceEnabled: true,
-    volume: 0.8,
+    volume: 1.0,
     voiceLanguage: "AUTO",
     dishAnnouncementLevel: "SUMMARY",
     speechRate: 1.0,

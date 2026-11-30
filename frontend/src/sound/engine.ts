@@ -399,8 +399,8 @@ export class SoundEngine {
         const gain = ctx.createGain();
         osc.type = n.type;
         osc.frequency.setValueAtTime(n.freq, start);
-        gain.gain.setValueAtTime(Math.max(0.05, this.prefs.volume * 0.45), start);
-        gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
+        gain.gain.setValueAtTime(Math.min(1.0, Math.max(0.15, this.prefs.volume * 0.95)), start);
+        gain.gain.exponentialRampToValueAtTime(0.01, start + n.dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);

@@ -15,7 +15,7 @@ MAX_DURATION = 1.2
 
 def _synth_notes(
     notes: list[tuple[float, float, float, str]],
-    amplitude: float = 0.45,
+    amplitude: float = 0.92,
 ) -> bytes:
     """Synthesize a sequence of (start_s, dur_s, freq_hz, waveform) into 16-bit PCM frames."""
     total_dur = max(start + dur for start, dur, _, _ in notes)
@@ -34,12 +34,12 @@ def _synth_notes(
             t = local_i / SAMPLE_RATE
             phase = 2.0 * math.pi * freq_hz * t
             if wave_type == "triangle":
-                raw = (2.0 / math.pi) * math.asin(math.sin(phase))
+                raw = (2.0 / math.pi) * math.asin(math.sin(phase)) + 0.25 * math.sin(2.0 * phase)
             else:
-                raw = math.sin(phase)
-            # Smooth attack (10ms) and exponential decay envelope
-            attack = min(1.0, local_i / (0.01 * SAMPLE_RATE))
-            decay = math.exp(-3.5 * (local_i / length))
+                raw = math.sin(phase) + 0.28 * math.sin(2.0 * phase)
+            # Crisp attack (6ms) and fuller sustain envelope for noisy restaurant speakers
+            attack = min(1.0, local_i / (0.006 * SAMPLE_RATE))
+            decay = math.exp(-1.8 * (local_i / length))
             samples[idx] += amplitude * raw * attack * decay
 
     pcm = bytearray()
