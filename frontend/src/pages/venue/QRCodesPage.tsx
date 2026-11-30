@@ -252,6 +252,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [includeLogo, setIncludeLogo] = useState(true);
 
   const hasRooms = useMemo(() => qrCodes.some((q) => q.target_type === "ROOM"), [qrCodes]);
+  const hasCounterQr = useMemo(() => qrCodes.some((q) => q.target_type === "COUNTER"), [qrCodes]);
   const hasTables = useMemo(
     () => qrCodes.some((q) => q.target_type === "TABLE" || !q.target_type),
     [qrCodes]
@@ -397,6 +398,28 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
       );
     } finally {
       setQrKillSwitchLoading(false);
+    }
+  };
+
+  const handleCreateCounterQr = async () => {
+    if (!activeBranchId || actionLoading) return;
+    setActionLoading(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      await apiClient.post("/qr-codes/generate/", {
+        branch_id: activeBranchId,
+        target_type: "COUNTER",
+      });
+      await fetchQrCodes();
+      setSuccessMessage("Counter QR code generated and ready to print!");
+    } catch (err: unknown) {
+      const apiErr = err as { error?: { message?: string }; message?: string };
+      setErrorMessage(
+        apiErr.error?.message || apiErr.message || "Failed to generate Counter QR code."
+      );
+    } finally {
+      setActionLoading(false);
     }
   };
 
@@ -582,6 +605,19 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                   )}
                 </Button>
               )}
+              {activeBranchId && !hasCounterQr && (
+                <Button
+                  type="button"
+                  data-testid="create-counter-qr-btn"
+                  variant="outline"
+                  onClick={handleCreateCounterQr}
+                  disabled={actionLoading}
+                  className="min-h-[44px] border-[#0B1F3B] text-[#0B1F3B] dark:border-amber-400 dark:text-amber-300 font-bold"
+                >
+                  <Store className="w-4 h-4 mr-2" />
+                  Create Counter QR
+                </Button>
+              )}
               <Button
                 variant="outline"
                 onClick={fetchQrCodes}
@@ -608,6 +644,19 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
             breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "QR Codes" }]}
             actions={
               <div className="flex flex-wrap items-center gap-3">
+                {activeBranchId && !hasCounterQr && (
+                  <Button
+                    type="button"
+                    data-testid="create-counter-qr-btn"
+                    variant="outline"
+                    onClick={handleCreateCounterQr}
+                    disabled={actionLoading}
+                    className="min-h-[44px] border-[#0B1F3B] text-[#0B1F3B] dark:border-amber-400 dark:text-amber-300 font-bold"
+                  >
+                    <Store className="w-4 h-4 mr-2" />
+                    Create Counter QR
+                  </Button>
+                )}
                 {canToggleQrKillSwitch && activeBranchId && (
                   <Button
                     type="button"
