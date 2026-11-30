@@ -212,14 +212,14 @@ export const PublicTokenTVPage: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen w-full flex flex-col overflow-x-hidden ${
+      className={`min-h-screen lg:h-screen lg:overflow-hidden w-full flex flex-col overflow-x-hidden ${
         darkMode ? "bg-[#071426] text-white" : "bg-[#F8FAFC] text-[#0B1F3B]"
       }`}
       data-testid="token-tv-page"
     >
       {/* Top Broadcast Header */}
       <header
-        className={`px-4 sm:px-8 py-4 border-b flex flex-wrap items-center justify-between gap-3 ${
+        className={`shrink-0 px-4 sm:px-6 py-2.5 border-b flex flex-wrap items-center justify-between gap-2.5 ${
           darkMode ? "bg-[#0B1F3B] border-white/10" : "bg-white border-slate-200"
         }`}
       >
@@ -354,7 +354,7 @@ export const PublicTokenTVPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-5">
+      <main className="flex-1 min-h-0 w-full px-4 sm:px-6 lg:px-8 py-3.5 flex flex-col gap-3.5 lg:overflow-hidden">
         {showSoundOffBar && (
           <div
             role="alert"
@@ -390,7 +390,7 @@ export const PublicTokenTVPage: React.FC = () => {
           <section
             aria-live="polite"
             data-testid="tv-now-calling"
-            className={`rounded-3xl p-6 sm:p-10 text-center border-4 transition-all ${
+            className={`shrink-0 rounded-2xl px-5 py-3 text-center border-4 transition-all flex flex-wrap items-center justify-center gap-4 sm:gap-6 ${
               flashCall
                 ? "border-emerald-400 bg-emerald-600 text-white shadow-2xl scale-[1.01]"
                 : "border-[#FF6A00] bg-[#FF6A00] text-[#0B1F3B] shadow-xl"
@@ -400,25 +400,25 @@ export const PublicTokenTVPage: React.FC = () => {
               <Bell className="h-5 w-5" />
               <span>{t.nowCalling}</span>
             </div>
-            <div className="text-6xl sm:text-8xl lg:text-9xl font-black font-mono tracking-tight my-2">
+            <div className="text-4xl sm:text-6xl font-black font-mono tracking-tight">
               #{data.now_calling.token_number}
             </div>
-            <p className="text-xs sm:text-base font-bold opacity-90">{t.watchScreen}</p>
+            <p className="text-xs sm:text-sm font-bold opacity-90">{t.watchScreen}</p>
           </section>
         )}
 
         {/* SPLIT BOARD: READY vs PREPARING */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* READY COLUMN */}
           <section
-            className={`rounded-3xl p-5 sm:p-7 border transition-colors ${
+            className={`rounded-3xl p-4 sm:p-5 border transition-colors flex flex-col min-h-0 overflow-hidden ${
               darkMode
                 ? "bg-[#0B1F3B] border-emerald-500/40"
                 : "bg-white border-emerald-200 shadow-md"
             }`}
             data-testid="tv-ready-section"
           >
-            <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-emerald-500/25">
+            <div className="shrink-0 flex items-center justify-between gap-2 pb-3 mb-3 border-b border-emerald-500/25">
               <h2 className="text-xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-3">
                 <span className="relative flex h-3.5 w-3.5 shrink-0">
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
@@ -562,22 +562,22 @@ export const PublicTokenTVPage: React.FC = () => {
             showcaseItems.length > 1 ? [...showcaseItems, ...showcaseItems] : showcaseItems;
 
           return (
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+            <div className="shrink-0 grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
               {/* Auto-Scrolling Menu & Bestsellers Marquee */}
               <section
                 data-testid="tv-menu-marquee"
-                className={`lg:col-span-9 rounded-3xl p-5 border overflow-hidden flex flex-col justify-between ${
-                  darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-sm"
+                className={`lg:col-span-9 rounded-3xl p-4 border overflow-hidden flex flex-col justify-between ${
+                  darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-md"
                 }`}
               >
-                <div className="flex items-center justify-between gap-2 mb-4">
+                <div className="flex items-center justify-between gap-2 mb-3">
                   <div className="flex items-center gap-2">
                     <span className="w-8 h-8 rounded-xl bg-[#FF6A00] text-[#0B1F3B] flex items-center justify-center shrink-0">
-                      <Flame className="h-5 w-5" />
+                      <Flame className="h-4 w-4" />
                     </span>
                     <div>
                       <h2
-                        className={`text-base sm:text-xl font-black tracking-tight ${
+                        className={`text-sm sm:text-lg font-black tracking-tight ${
                           darkMode ? "text-white" : "text-[#0B1F3B]"
                         }`}
                       >
@@ -586,7 +586,7 @@ export const PublicTokenTVPage: React.FC = () => {
                           : "Today's Specials & Popular Picks"}
                       </h2>
                       <p
-                        className={`text-xs font-medium ${
+                        className={`text-[11px] font-medium ${
                           darkMode ? "text-slate-300" : "text-slate-500"
                         }`}
                       >
@@ -600,20 +600,20 @@ export const PublicTokenTVPage: React.FC = () => {
 
                 {hasMenu ? (
                   <div className="overflow-hidden relative">
-                    <div className="animate-tv-marquee gap-4">
+                    <div className="animate-tv-marquee gap-3.5">
                       {loopedItems.map((item, idx) => {
                         const dishName = lang === "TA" && item.name_ta ? item.name_ta : item.name;
                         const isVeg = (item.food_type || "VEG").toUpperCase() === "VEG";
                         return (
                           <div
                             key={`${item.id}-${idx}`}
-                            className={`w-56 shrink-0 rounded-2xl border overflow-hidden flex flex-col ${
+                            className={`w-52 shrink-0 rounded-2xl border overflow-hidden flex flex-col ${
                               darkMode
                                 ? "bg-[#112A4D] border-white/10"
                                 : "bg-slate-50 border-slate-200"
                             }`}
                           >
-                            <div className="h-32 w-full relative bg-[#0B1F3B]/10 flex items-center justify-center overflow-hidden">
+                            <div className="h-24 w-full relative bg-[#0B1F3B]/10 flex items-center justify-center overflow-hidden">
                               {item.image_url ? (
                                 <img
                                   src={item.image_url}
@@ -687,13 +687,13 @@ export const PublicTokenTVPage: React.FC = () => {
               {/* Animated Scan Me & Skip the Line QR Card */}
               <aside
                 data-testid="tv-scan-qr-card"
-                className={`lg:col-span-3 rounded-3xl p-5 border-2 border-[#FF6A00] flex flex-col items-center justify-center text-center space-y-3 shadow-lg ${
+                className={`lg:col-span-3 rounded-3xl p-4 border-2 border-[#FF6A00] flex flex-col items-center justify-center text-center space-y-2 shadow-lg ${
                   darkMode
                     ? "bg-gradient-to-b from-[#0B1F3B] to-[#071426] text-white"
                     : "bg-white text-[#0B1F3B]"
                 }`}
               >
-                <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-xs font-black uppercase tracking-wider shadow-sm">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-[11px] font-black uppercase tracking-wider shadow-sm">
                   <QrCode className="h-3.5 w-3.5" />
                   <span>
                     {lang === "TA" ? "வரிசையை தவிர்க்க · ஸ்கேன்" : "Skip the Line · Scan Me"}
@@ -701,34 +701,34 @@ export const PublicTokenTVPage: React.FC = () => {
                 </div>
 
                 {/* QR Container with Corner Viewfinder Brackets + Animated Laser Scan Line */}
-                <div className="relative p-3 rounded-2xl bg-white shadow-md border border-slate-200">
-                  <span className="pointer-events-none absolute top-1.5 left-1.5 w-4 h-4 border-t-[3px] border-l-[3px] border-[#FF6A00] rounded-tl-md" />
-                  <span className="pointer-events-none absolute top-1.5 right-1.5 w-4 h-4 border-t-[3px] border-r-[3px] border-[#FF6A00] rounded-tr-md" />
-                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-4 h-4 border-b-[3px] border-l-[3px] border-[#FF6A00] rounded-bl-md" />
-                  <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-4 h-4 border-b-[3px] border-r-[3px] border-[#FF6A00] rounded-br-md" />
+                <div className="relative p-2.5 rounded-2xl bg-white shadow-md border border-slate-200">
+                  <span className="pointer-events-none absolute top-1.5 left-1.5 w-3.5 h-3.5 border-t-[3px] border-l-[3px] border-[#FF6A00] rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 w-3.5 h-3.5 border-t-[3px] border-r-[3px] border-[#FF6A00] rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-3.5 h-3.5 border-b-[3px] border-l-[3px] border-[#FF6A00] rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-3.5 h-3.5 border-b-[3px] border-r-[3px] border-[#FF6A00] rounded-br-md" />
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
                       alt="Scan QR to Order"
-                      className="w-36 h-36 object-contain block"
+                      className="w-28 h-28 object-contain block"
                     />
                   ) : (
-                    <div className="w-36 h-36 rounded-xl bg-slate-100 flex items-center justify-center">
-                      <QrCode className="h-14 w-14 text-[#FF6A00]" />
+                    <div className="w-28 h-28 rounded-xl bg-slate-100 flex items-center justify-center">
+                      <QrCode className="h-12 w-12 text-[#FF6A00]" />
                     </div>
                   )}
                   <div
                     aria-hidden="true"
-                    className="animate-qr-scanline pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-[#FF6A00] shadow-[0_0_8px_2px_rgba(255,106,0,0.65)]"
+                    className="animate-qr-scanline pointer-events-none absolute left-2.5 right-2.5 h-0.5 rounded-full bg-[#FF6A00] shadow-[0_0_8px_2px_rgba(255,106,0,0.65)]"
                   />
                 </div>
 
                 <div className="space-y-0.5 px-1">
-                  <div className="text-base font-black">
+                  <div className="text-sm font-black">
                     {lang === "TA" ? "ஸ்கேன் செய்து ஆர்டர் செய்" : "Scan to Order"}
                   </div>
                   <div
-                    className={`text-xs leading-snug ${
+                    className={`text-[11px] leading-snug ${
                       darkMode ? "text-slate-300" : "text-slate-600"
                     }`}
                   >
@@ -745,7 +745,7 @@ export const PublicTokenTVPage: React.FC = () => {
 
       {/* Bottom Broadcast Ticker Bar */}
       <footer
-        className={`mt-4 px-4 sm:px-8 py-3 border-t text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+        className={`shrink-0 px-4 sm:px-8 py-2.5 border-t text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
           darkMode
             ? "bg-[#0B1F3B] border-white/10 text-slate-300"
             : "bg-[#0B1F3B] border-slate-200 text-white"
