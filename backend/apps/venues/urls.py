@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.orders.public_news_views import PublicNewsFeedView
 from apps.orders.public_views import (
     PublicOrderFeedbackView,
     PublicOrderReceiptView,
@@ -98,6 +99,11 @@ urlpatterns = [
         "public/orders/<str:tracking_token>/feedback/",
         PublicOrderFeedbackView.as_view(),
         name="public-order-feedback",
+    ),
+    path(
+        "public/news/",
+        PublicNewsFeedView.as_view(),
+        name="public-news-feed",
     ),
     path(
         "public/tv/<str:token>/",

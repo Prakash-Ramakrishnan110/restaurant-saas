@@ -270,4 +270,23 @@ export const publicQrApi = {
 
   getTokenTV: (token: string) =>
     publicHttp.get<PublicTokenTVResponse>(`/public/tv/${encodeURIComponent(token)}/`),
+
+  getNews: (lang: "en" | "ta", category: "top" | "sports" | "tech" | "food" = "top") =>
+    publicHttp.get<PublicNewsResponse>(
+      `/public/news/?lang=${encodeURIComponent(lang)}&category=${encodeURIComponent(category)}`
+    ),
 };
+
+export interface PublicNewsItem {
+  title: string;
+  source: string;
+  published_at: string;
+  url: string;
+}
+
+export interface PublicNewsResponse {
+  lang: "en" | "ta";
+  category: string;
+  is_fallback: boolean;
+  items: PublicNewsItem[];
+}

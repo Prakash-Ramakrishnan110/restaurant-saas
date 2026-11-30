@@ -25,6 +25,8 @@ import {
 } from "../../api/publicQr";
 import { formatRupees } from "../../utils/currency";
 import { playReadyAlert } from "../../utils/soundAlerts";
+import { soundEngine } from "../../sound/engine";
+import { CustomerWaitHub } from "../../components/public/CustomerWaitHub";
 import { PUBLIC_QR_COPY, CustomerLang, getCustomerInitialLang } from "./publicQrStrings";
 
 const TERMINAL_STATUSES = new Set(["BILLED", "COMPLETED", "CANCELLED"]);
@@ -164,6 +166,19 @@ export const PublicOrderTrackerPage: React.FC = () => {
   useEffect(() => {
     fetchStatus();
   }, [fetchStatus]);
+
+  // Silently unlock audio on first tap (e.g. tapping a game or news tab) so 44.1kHz WAV chimes play cleanly
+  useEffect(() => {
+    const handleFirstGesture = () => {
+      if (!soundEngine.isUnlocked()) {
+        void soundEngine.unlock();
+      }
+    };
+    window.addEventListener("pointerdown", handleFirstGesture, { once: true, passive: true });
+    return () => {
+      window.removeEventListener("pointerdown", handleFirstGesture);
+    };
+  }, []);
 
   // Ready alert: play ascending chime + vibrate once when order becomes READY
   useEffect(() => {
@@ -368,7 +383,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
         </button>
       </header>
 
-      <main className="flex-1 w-full max-w-md mx-auto px-4 py-5 space-y-5">
+      <main className="flex-1 w-full max-w-lg mx-auto px-4 py-5 space-y-5">
         {loading ? (
           <div className="py-16 text-center space-y-3">
             <div className="w-8 h-8 border-2 border-[#FF6A00] border-t-transparent rounded-full animate-spin motion-reduce:animate-none mx-auto" />
@@ -578,6 +593,11 @@ export const PublicOrderTrackerPage: React.FC = () => {
                   })}
                 </ol>
               </div>
+            )}
+
+            {/* Wait-Time Entertainment Hub: Mini-Games & Free News while food is preparing */}
+            {!TERMINAL_STATUSES.has(order.status) && (
+              <CustomerWaitHub lang={lang} isOrderReady={order.status === "READY"} />
             )}
 
             {/* Official Printable Bill / Receipt (strictly post-payment via server receipt endpoint) */}

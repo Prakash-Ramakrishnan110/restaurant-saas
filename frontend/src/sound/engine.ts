@@ -123,6 +123,8 @@ export class SoundEngine {
   private latestAlert: EngineVisualAlert | null = null;
   private subscribers = new Set<(snap: SoundEngineSnapshot) => void>();
   private audioCache = new Map<string, HTMLAudioElement>();
+  private sharedAudioCtx: AudioContext | null = null;
+  private sharedAudioCtxCtor: typeof AudioContext | null = null;
   private wakeLockSentinel: WakeLockSentinelLike | null = null;
   private speechStopTimer: number | null = null;
 
@@ -173,6 +175,28 @@ export class SoundEngine {
     this.emit();
   }
 
+  private getOrCreateAudioContext(): AudioContext | null {
+    if (typeof window === "undefined") return null;
+    const AudioCtx =
+      window.AudioContext || (window as unknown as WindowWithWebkitAudio).webkitAudioContext;
+    if (!AudioCtx) return null;
+    if (
+      this.sharedAudioCtx &&
+      this.sharedAudioCtxCtor === AudioCtx &&
+      this.sharedAudioCtx.state !== "closed"
+    ) {
+      return this.sharedAudioCtx;
+    }
+    try {
+      const ctx = new AudioCtx();
+      this.sharedAudioCtx = ctx;
+      this.sharedAudioCtxCtor = AudioCtx;
+      return ctx;
+    } catch {
+      return null;
+    }
+  }
+
   async unlock(): Promise<void> {
     this.unlocked = true;
     this.prefs.soundEnabled = true;
@@ -180,13 +204,9 @@ export class SoundEngine {
 
     if (typeof window !== "undefined") {
       try {
-        const AudioCtx =
-          window.AudioContext || (window as unknown as WindowWithWebkitAudio).webkitAudioContext;
-        if (AudioCtx) {
-          const ctx = new AudioCtx();
-          if (ctx.state === "suspended" && typeof ctx.resume === "function") {
-            await ctx.resume();
-          }
+        const ctx = this.getOrCreateAudioContext();
+        if (ctx && ctx.state === "suspended" && typeof ctx.resume === "function") {
+          await ctx.resume();
         }
       } catch {
         // Ignore AudioContext error in restricted envs
@@ -385,26 +405,30 @@ export class SoundEngine {
   private playSynthFallback(toneKey: ToneKey): void {
     if (typeof window === "undefined") return;
     try {
-      const AudioCtx =
-        window.AudioContext || (window as unknown as WindowWithWebkitAudio).webkitAudioContext;
-      if (!AudioCtx) return;
-      const ctx = new AudioCtx();
+      const ctx = this.getOrCreateAudioContext();
+      if (!ctx) return;
       if (ctx.state === "suspended" && typeof ctx.resume === "function") {
         ctx.resume().catch(() => {});
       }
       const notes = TONE_FREQUENCIES[toneKey] || TONE_FREQUENCIES["new-order"];
+      const peakGain = Math.min(0.45, Math.max(0.12, this.prefs.volume * 0.42));
       notes.forEach((n) => {
         const start = ctx.currentTime + n.delay;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
-        osc.type = n.type;
+        osc.type = "sine";
         osc.frequency.setValueAtTime(n.freq, start);
-        gain.gain.setValueAtTime(Math.min(1.0, Math.max(0.15, this.prefs.volume * 0.95)), start);
-        gain.gain.exponentialRampToValueAtTime(0.01, start + n.dur);
+        if (typeof gain.gain.linearRampToValueAtTime === "function") {
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(peakGain, start + 0.012);
+        } else {
+          gain.gain.setValueAtTime(peakGain, start);
+        }
+        gain.gain.exponentialRampToValueAtTime(0.001, start + n.dur);
         osc.connect(gain);
         gain.connect(ctx.destination);
         osc.start(start);
-        osc.stop(start + n.dur);
+        osc.stop(start + n.dur + 0.02);
       });
     } catch {
       // Headless / unavailable

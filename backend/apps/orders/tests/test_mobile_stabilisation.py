@@ -550,3 +550,31 @@ def test_qr_kill_switch_pauses_public_ordering_and_service_requests(stabilisatio
     menu_res_resumed = anon.get(f"/api/v1/public/qr/{qr.public_token}/menu/")
     assert menu_res_resumed.status_code == 200
     assert menu_res_resumed.json()["qr_ordering_paused"] is False
+
+
+def test_public_news_rss_parser_and_fallback():
+    from apps.orders.public_news_views import FALLBACK_READS, _parse_rss_xml
+
+    sample_xml = b"""<?xml version="1.0" encoding="UTF-8"?>
+    <rss version="2.0"><channel>
+      <item>
+        <title><b>Chennai Food Fest</b> - The Hindu</title>
+        <link>https://example.com/fest</link>
+        <pubDate>Mon, 30 Nov 2026 10:00:00 GMT</pubDate>
+        <source>The Hindu</source>
+      </item>
+      <item>
+        <title>Unsafe Link Item</title>
+        <link>javascript:alert(1)</link>
+      </item>
+    </channel></rss>"""
+
+    parsed = _parse_rss_xml(sample_xml)
+    assert len(parsed) == 2
+    assert parsed[0]["title"] == "Chennai Food Fest"
+    assert parsed[0]["source"] == "The Hindu"
+    assert parsed[0]["url"] == "https://example.com/fest"
+    # Non-https URLs are stripped for safety
+    assert parsed[1]["url"] == ""
+    assert len(FALLBACK_READS["en"]) >= 3
+    assert len(FALLBACK_READS["ta"]) >= 3
