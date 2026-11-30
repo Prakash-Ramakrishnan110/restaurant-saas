@@ -1084,7 +1084,7 @@ export const BillingPage: React.FC = () => {
               <h2 className="font-black text-sm uppercase">
                 {settledInvoice?.legal_name || activeTenant?.tenant_name || "ServeMyFood"}
               </h2>
-              {settledInvoice?.gstin && (
+              {settledInvoice?.gstin && (settledInvoice?.tax_paise || 0) > 0 && (
                 <p className="text-[11px] text-gray-700 font-semibold">
                   GSTIN: {settledInvoice.gstin}
                 </p>

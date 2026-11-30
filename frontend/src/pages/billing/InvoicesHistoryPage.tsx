@@ -582,7 +582,7 @@ export const InvoicesHistoryPage: React.FC = () => {
                     activeTenant?.tenant_name ||
                     "ServeMyFood Restaurant"}
                 </div>
-                {reprintInvoice?.gstin && (
+                {reprintInvoice?.gstin && (reprintInvoice?.tax_paise || 0) > 0 && (
                   <div className="text-[10px] text-gray-700 font-semibold">
                     GSTIN: {reprintInvoice.gstin}
                   </div>

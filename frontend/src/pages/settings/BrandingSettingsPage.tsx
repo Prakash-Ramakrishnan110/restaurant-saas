@@ -602,71 +602,98 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
 
                 {/* Tax & GST Billing Configuration */}
                 <div className="pt-3 border-t border-border/60 space-y-3">
-                  <div>
-                    <h4 className="text-xs font-bold text-foreground">GST Billing (CGST + SGST)</h4>
-                    <p className="text-[11px] text-muted-foreground">
-                      Enter a valid 15-character GSTIN above and a GST rate &gt; 0% to print Tax
-                      Invoices with CGST &amp; SGST split. Set Food GST to 0% or leave GSTIN blank
-                      for non-GST receipts.
-                    </p>
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <h4 className="text-xs font-bold text-foreground">
+                        GST Billing (CGST + SGST)
+                      </h4>
+                      <p className="text-[11px] text-muted-foreground">
+                        Turn ON to print Tax Invoices with GSTIN, CGST &amp; SGST. Turn OFF to hide
+                        GSTIN and tax lines from all bills.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Number(foodGstPercent) > 0}
+                      data-testid="branding-gst-toggle"
+                      onClick={() => {
+                        if (Number(foodGstPercent) > 0) {
+                          setFoodGstPercent("0.00");
+                          setHotelGstPercent("0.00");
+                        } else {
+                          setFoodGstPercent("5.00");
+                          setHotelGstPercent("12.00");
+                        }
+                      }}
+                      className={`min-h-[36px] px-3.5 rounded-full text-xs font-bold border transition-colors shrink-0 ${
+                        Number(foodGstPercent) > 0
+                          ? "bg-emerald-600 border-emerald-600 text-white"
+                          : "bg-muted border-border text-muted-foreground"
+                      }`}
+                    >
+                      {Number(foodGstPercent) > 0 ? "GST: ON" : "GST: OFF"}
+                    </button>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="branding-tax-mode"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        Tax Calculation
-                      </label>
-                      <select
-                        id="branding-tax-mode"
-                        value={taxMode}
-                        onChange={(e) => setTaxMode(e.target.value as "INCLUSIVE" | "EXCLUSIVE")}
-                        className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm focus:ring-2 focus:ring-[#FF6A00] min-h-[44px]"
-                      >
-                        <option value="INCLUSIVE">Inclusive (Prices include GST)</option>
-                        <option value="EXCLUSIVE">Exclusive (Add GST on top)</option>
-                      </select>
+                  {Number(foodGstPercent) > 0 && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="branding-tax-mode"
+                          className="text-xs font-semibold text-foreground"
+                        >
+                          Tax Calculation
+                        </label>
+                        <select
+                          id="branding-tax-mode"
+                          value={taxMode}
+                          onChange={(e) => setTaxMode(e.target.value as "INCLUSIVE" | "EXCLUSIVE")}
+                          className="w-full rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm focus:ring-2 focus:ring-[#FF6A00] min-h-[44px]"
+                        >
+                          <option value="INCLUSIVE">Inclusive (Prices include GST)</option>
+                          <option value="EXCLUSIVE">Exclusive (Add GST on top)</option>
+                        </select>
+                      </div>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="branding-food-gst"
+                          className="text-xs font-semibold text-foreground"
+                        >
+                          Food GST (%)
+                        </label>
+                        <Input
+                          id="branding-food-gst"
+                          type="number"
+                          min={0}
+                          max={28}
+                          step="0.5"
+                          value={foodGstPercent}
+                          onChange={(e) => setFoodGstPercent(e.target.value)}
+                          placeholder="e.g. 5.00"
+                          className="min-h-[44px] font-mono"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <label
+                          htmlFor="branding-hotel-gst"
+                          className="text-xs font-semibold text-foreground"
+                        >
+                          Room GST (%)
+                        </label>
+                        <Input
+                          id="branding-hotel-gst"
+                          type="number"
+                          min={0}
+                          max={28}
+                          step="0.5"
+                          value={hotelGstPercent}
+                          onChange={(e) => setHotelGstPercent(e.target.value)}
+                          placeholder="e.g. 12.00"
+                          className="min-h-[44px] font-mono"
+                        />
+                      </div>
                     </div>
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="branding-food-gst"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        Food GST (%)
-                      </label>
-                      <Input
-                        id="branding-food-gst"
-                        type="number"
-                        min={0}
-                        max={28}
-                        step="0.5"
-                        value={foodGstPercent}
-                        onChange={(e) => setFoodGstPercent(e.target.value)}
-                        placeholder="e.g. 5.00"
-                        className="min-h-[44px] font-mono"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label
-                        htmlFor="branding-hotel-gst"
-                        className="text-xs font-semibold text-foreground"
-                      >
-                        Room GST (%)
-                      </label>
-                      <Input
-                        id="branding-hotel-gst"
-                        type="number"
-                        min={0}
-                        max={28}
-                        step="0.5"
-                        value={hotelGstPercent}
-                        onChange={(e) => setHotelGstPercent(e.target.value)}
-                        placeholder="e.g. 12.00"
-                        className="min-h-[44px] font-mono"
-                      />
-                    </div>
-                  </div>
+                  )}
                 </div>
 
                 {/* Review QR Settings */}
