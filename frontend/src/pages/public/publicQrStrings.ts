@@ -171,7 +171,7 @@ export const PUBLIC_QR_COPY: Record<
     billPendingNotice:
       "Your receipt and print/download options will appear once payment is completed.",
     officialReceiptTitle: "Paid Receipt",
-    demoReceiptNotice: "DEMO RECEIPT - NOT A TAX INVOICE",
+    demoReceiptNotice: "BILL OF SUPPLY",
     demoReceiptNoticeTa: "மாதிரி ரசீது - வரி பில் அல்ல",
     invoiceNumberLabel: "Receipt #",
     paymentMethodLabel: "Paid via",
@@ -265,7 +265,7 @@ export const PUBLIC_QR_COPY: Record<
     billPendingNotice:
       "பணம் செலுத்திய பிறகு உங்கள் ரசீது மற்றும் அச்சு / பதிவிறக்க வசதி இங்கே தோன்றும்.",
     officialReceiptTitle: "பணம் செலுத்திய ரசீது",
-    demoReceiptNotice: "DEMO RECEIPT - NOT A TAX INVOICE",
+    demoReceiptNotice: "BILL OF SUPPLY",
     demoReceiptNoticeTa: "மாதிரி ரசீது - வரி பில் அல்ல",
     invoiceNumberLabel: "ரசீது எண்",
     paymentMethodLabel: "செலுத்திய முறை",

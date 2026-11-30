@@ -590,7 +590,7 @@ export const InvoicesHistoryPage: React.FC = () => {
                 <div className="text-xs text-gray-700 font-sans font-bold">
                   {reprintInvoice?.gstin && (reprintInvoice?.tax_paise || 0) > 0
                     ? "TAX INVOICE"
-                    : "DEMO RECEIPT - NOT A TAX INVOICE"}
+                    : "BILL OF SUPPLY"}
                 </div>
                 <div className="text-[10px] text-gray-500">{reprintInvoice?.invoice_number}</div>
                 <div className="text-[10px] text-gray-500">

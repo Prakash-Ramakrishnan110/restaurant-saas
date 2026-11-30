@@ -34,7 +34,7 @@ describe("GST Billing Compliance Guardrails", () => {
       "utf8"
     );
     expect(customerTracker).toContain("receipt.is_tax_invoice && receipt.gstin");
-    expect(customerTracker).toContain("DEMO RECEIPT - NOT A TAX INVOICE");
+    expect(customerTracker).toContain("BILL OF SUPPLY");
     expect(customerTracker).toContain("TAX INVOICE");
     expect(customerTracker).toContain("GSTIN:");
     expect(customerTracker).toContain("CGST");

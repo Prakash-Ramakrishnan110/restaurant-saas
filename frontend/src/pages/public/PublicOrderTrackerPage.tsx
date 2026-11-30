@@ -339,7 +339,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
     const halfRate = gstRateNum > 0 ? +(gstRateNum / 2).toFixed(2) : 0;
     const headerBadge = isTaxInv
       ? `<div class="demo">TAX INVOICE</div>`
-      : `<div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div>`;
+      : `<div class="demo">${esc(receipt.demo_notice || "BILL OF SUPPLY")}</div>`;
     const gstinLine =
       isTaxInv && receipt.gstin
         ? `<div class="meta" style="font-weight:700;color:#000">GSTIN: ${esc(receipt.gstin)}</div>`

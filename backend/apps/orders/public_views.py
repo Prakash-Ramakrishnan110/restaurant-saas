@@ -979,7 +979,7 @@ class PublicOrderReceiptView(APIView):
         return Response(
             {
                 "is_tax_invoice": is_tax_invoice,
-                "demo_notice": "" if is_tax_invoice else "DEMO RECEIPT - NOT A TAX INVOICE",
+                "demo_notice": "" if is_tax_invoice else "BILL OF SUPPLY",
                 "display_name": display_name,
                 "legal_name": legal_name,
                 "gstin": gstin if is_tax_invoice else "",

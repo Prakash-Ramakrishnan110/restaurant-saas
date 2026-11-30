@@ -534,7 +534,7 @@ describe("Customer Phone QR Ordering", () => {
         "Total GST (5%)"
       );
     });
-    expect(screen.queryByText("DEMO RECEIPT - NOT A TAX INVOICE")).not.toBeInTheDocument();
+    expect(screen.queryByText("BILL OF SUPPLY")).not.toBeInTheDocument();
     view.unmount();
   });
 });

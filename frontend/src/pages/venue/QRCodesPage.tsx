@@ -51,7 +51,13 @@ import {
   downloadStandeeCardPNG,
   downloadStandeeCardSVG,
   resolveTableIdentity,
+  resolveStandeeLogoUrl,
+  resolveStandeeTheme,
+  STANDEE_TEMPLATE_LIST,
+  STANDEE_PRINT_DIMENSIONS,
   StandeeCardOptions,
+  StandeeTemplateKey,
+  StandeePrintSize,
 } from "../../lib/qrStandeeGenerator";
 import { useTranslation } from "react-i18next";
 
@@ -233,6 +239,10 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [previewTarget, setPreviewTarget] = useState<QRCodeItem | SheetDataItem | null>(null);
   const [previewTableName, setPreviewTableName] = useState("");
   const [previewTableNumber, setPreviewTableNumber] = useState("");
+  const [previewTemplate, setPreviewTemplate] = useState<StandeeTemplateKey>("restaurant");
+  const [previewPrintSize, setPreviewPrintSize] = useState<StandeePrintSize>("4x6");
+  const [previewInstruction, setPreviewInstruction] = useState("");
+  const [logoLoadError, setLogoLoadError] = useState(false);
 
   // Print Sheet Modal State
   const [printModalOpen, setPrintModalOpen] = useState(false);
@@ -268,8 +278,11 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           bSettings.brand_primary_color ||
           "#FF6A00"
       );
+      setLogoLoadError(false);
       setLogoUrl(
-        bData.logo_128_url || bData.logo_url || bSettings.logo_128_url || bSettings.logo_url || null
+        resolveStandeeLogoUrl(
+          bData.logo_url || bSettings.logo_url || bData.logo_128_url || bSettings.logo_128_url
+        )
       );
       setSheetLanguage(bData.document_language || bSettings.document_language || "EN");
       setSheetData(sheetRes.data || []);
@@ -431,7 +444,13 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const handleDownloadStandee = async (
     qr: QRCodeItem | SheetDataItem,
     format: "png" | "svg" = "png",
-    customOptions?: { tableName?: string; tableNumber?: string }
+    customOptions?: {
+      tableName?: string;
+      tableNumber?: string;
+      templateKey?: StandeeTemplateKey;
+      printSize?: StandeePrintSize;
+      customInstruction?: string;
+    }
   ) => {
     setActionLoading(true);
     try {
@@ -449,6 +468,9 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         logoUrl: includeLogo ? logoUrl : null,
         language: sheetLanguage,
         refCode: details.label || qr.id.slice(0, 8),
+        templateKey: customOptions?.templateKey || previewTemplate,
+        printSize: customOptions?.printSize || previewPrintSize,
+        customInstruction: customOptions?.customInstruction ?? previewInstruction,
       };
 
       const identity = resolveTableIdentity(standeeOpts);
@@ -930,87 +952,181 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                 targetType: details.targetType,
               });
               const pUrl = details.publicUrl;
+              const theme = resolveStandeeTheme(previewTemplate, brandColor);
+              const activeInstruction = previewInstruction.trim() || theme.defaultInstruction;
+              const showImgLogo = Boolean(includeLogo && logoUrl && !logoLoadError);
 
               return (
                 <div className="py-2 flex flex-col items-center">
-                  {/* Standee Card Frame Mock */}
+                  {/* Live 12-Category Standee Card Preview */}
                   <div
-                    className="w-72 bg-white rounded-2xl shadow-xl border border-slate-200 overflow-hidden text-center transition-all duration-200 flex flex-col"
+                    data-testid="standee-live-preview"
+                    className="w-72 rounded-2xl shadow-xl overflow-hidden text-center transition-all duration-200 flex flex-col"
                     style={{
-                      borderTop: `8px solid ${brandColor}`,
+                      backgroundColor: theme.cardBgHex,
+                      border: `2px solid ${theme.borderHex}`,
+                      borderTop: `10px solid ${theme.accentHex}`,
                     }}
                   >
-                    <div className="pt-4 px-4 pb-2 border-b border-slate-100 flex flex-col items-center">
-                      {includeLogo && logoUrl ? (
-                        <div className="w-14 h-14 rounded-full border border-slate-200 bg-white p-1 flex items-center justify-center mb-1.5 shadow-sm">
+                    <div className="pt-4 px-4 pb-2.5 flex flex-col items-center">
+                      {showImgLogo && logoUrl ? (
+                        <div
+                          className="w-16 h-16 rounded-full bg-white p-1.5 flex items-center justify-center mb-2 shadow-sm overflow-hidden"
+                          style={{ border: `2px solid ${theme.accentHex}` }}
+                        >
                           <img
                             src={logoUrl}
-                            alt="Logo"
-                            className="max-w-full max-h-full object-contain"
+                            alt={`${businessName} logo`}
+                            onError={() => setLogoLoadError(true)}
+                            className="w-full h-full object-contain"
                           />
                         </div>
                       ) : (
                         <div
-                          className="w-12 h-12 rounded-xl flex items-center justify-center font-black text-base mb-1.5 shadow-sm"
+                          className="w-14 h-14 rounded-2xl flex items-center justify-center font-black text-base mb-2 shadow-sm"
                           style={{
-                            backgroundColor: brandColor,
+                            backgroundColor: theme.accentHex,
                             color: badgeTextColor,
                           }}
                         >
                           {businessName.slice(0, 2).toUpperCase()}
                         </div>
                       )}
-                      <h4 className="font-extrabold text-sm text-slate-900 tracking-tight uppercase">
+                      <h4
+                        className="font-extrabold text-sm tracking-tight uppercase"
+                        style={{ color: theme.titleHex }}
+                      >
                         {businessName}
                       </h4>
-
-                      {/* Table Name Pill Badge */}
-                      <div className="mt-1 inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-[10px] font-bold text-slate-700 tracking-wide uppercase">
-                        Table Name: {identity.tableName}
+                      <div
+                        className="text-[10px] font-extrabold tracking-widest uppercase mt-0.5"
+                        style={{ color: theme.accentHex }}
+                      >
+                        {theme.iconEmoji} {theme.categoryBadge}
                       </div>
 
-                      {/* Prominent Table Number Heading */}
-                      <div className="mt-1 text-base font-black text-slate-900 tracking-tight">
+                      {/* Section / Table Name Pill Badge */}
+                      <div
+                        className="mt-1.5 inline-block px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase"
+                        style={{
+                          backgroundColor: theme.pillBgHex,
+                          color: theme.pillTextHex,
+                        }}
+                      >
+                        {identity.tableName}
+                      </div>
+
+                      {/* Prominent Table / Room / Counter Number Heading */}
+                      <div
+                        className="mt-1 text-base font-black tracking-tight"
+                        style={{ color: theme.titleHex }}
+                      >
                         {identity.numberHeading}
                       </div>
 
                       {sheetLanguage === "EN_TA" && (
-                        <p className="text-[10px] text-slate-500 font-semibold mt-0.5">
+                        <p
+                          className="text-[10px] font-semibold mt-0.5"
+                          style={{ color: theme.subtitleHex }}
+                        >
                           {identity.tamilHeading}
                         </p>
                       )}
                     </div>
 
-                    <div className="p-3 flex flex-col items-center">
-                      <div className="p-2 bg-white border-2 border-slate-200 rounded-xl shadow-inner mb-2">
+                    <div className="px-4 pb-3 flex flex-col items-center">
+                      <div
+                        className="p-2.5 bg-white rounded-xl shadow-md mb-2.5"
+                        style={{ border: `2px solid ${theme.accentHex}` }}
+                      >
                         <ClientQRCodeCanvas
                           value={pUrl}
                           size={160}
-                          logoUrl={includeLogo ? logoUrl : null}
-                          darkColor="#0B1F3B"
+                          logoUrl={null}
+                          darkColor={theme.qrDarkHex}
                         />
                       </div>
-                      <p className="text-xs font-bold text-slate-900 tracking-tight">
-                        Scan to see our menu
+                      <p
+                        className="text-xs font-extrabold tracking-tight"
+                        style={{ color: theme.titleHex }}
+                      >
+                        {activeInstruction}
                       </p>
-                      {sheetLanguage === "EN_TA" && (
-                        <p className="text-[10px] text-slate-500 font-medium">
-                          மெனுவை பார்க்க ஸ்கேன் செய்யவும்
+                      {sheetLanguage === "EN_TA" ? (
+                        <p
+                          className="text-[10px] font-medium mt-0.5"
+                          style={{ color: theme.subtitleHex }}
+                        >
+                          {theme.defaultInstructionTa}
+                        </p>
+                      ) : (
+                        <p className="text-[10px] mt-0.5" style={{ color: theme.subtitleHex }}>
+                          Point your phone camera at the QR code
                         </p>
                       )}
-                      <p className="text-[10px] text-slate-400 mt-0.5">
-                        Point phone camera to browse &amp; order
-                      </p>
                     </div>
 
-                    <div className="bg-slate-50 px-3 py-2 border-t border-slate-100 text-[9px] text-slate-400 flex items-center justify-between">
-                      <span className="truncate max-w-[170px]">Ref #{identity.numberHeading}</span>
-                      <span className="font-bold">ServeMyFood</span>
+                    <div
+                      className="px-3 py-2.5 text-center space-y-0.5"
+                      style={{
+                        backgroundColor: theme.footerBgHex,
+                        color: theme.footerTextHex,
+                      }}
+                    >
+                      <div className="text-[10px] font-extrabold">Powered by ServeMyFood</div>
+                      <div className="text-[8.5px] opacity-80">
+                        A Product of Fusion Engine Technology
+                      </div>
                     </div>
                   </div>
 
-                  {/* Live Name & Number Editing Box */}
-                  <div className="w-full bg-muted/40 p-3 rounded-xl border border-border grid grid-cols-2 gap-3 text-xs mt-3">
+                  {/* Category, Print Size & Customizer Controls */}
+                  <div className="w-full bg-muted/40 p-3 rounded-xl border border-border grid grid-cols-2 gap-2.5 text-xs mt-3">
+                    <div className="col-span-2">
+                      <label className="font-bold text-foreground block mb-1">
+                        Hospitality Template (12 Categories)
+                      </label>
+                      <select
+                        value={previewTemplate}
+                        onChange={(e) => setPreviewTemplate(e.target.value as StandeeTemplateKey)}
+                        className="w-full px-2.5 py-2 rounded-md border border-input bg-card text-foreground font-medium min-h-[38px]"
+                      >
+                        {STANDEE_TEMPLATE_LIST.map((tpl) => (
+                          <option key={tpl.key} value={tpl.key}>
+                            {tpl.iconEmoji} {tpl.label} — {tpl.defaultInstruction}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-foreground block mb-1">Print Size</label>
+                      <select
+                        value={previewPrintSize}
+                        onChange={(e) => setPreviewPrintSize(e.target.value as StandeePrintSize)}
+                        className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
+                      >
+                        {(Object.keys(STANDEE_PRINT_DIMENSIONS) as StandeePrintSize[]).map((sz) => (
+                          <option key={sz} value={sz}>
+                            {STANDEE_PRINT_DIMENSIONS[sz].label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-foreground block mb-1">
+                        Custom Instruction
+                      </label>
+                      <input
+                        type="text"
+                        value={previewInstruction}
+                        onChange={(e) => setPreviewInstruction(e.target.value)}
+                        placeholder={theme.defaultInstruction}
+                        className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
+                      />
+                    </div>
+
                     <div>
                       <label className="font-bold text-foreground block mb-1">
                         Table / Section Name
@@ -1043,13 +1159,16 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         handleDownloadStandee(previewTarget, "png", {
                           tableName: previewTableName,
                           tableNumber: previewTableNumber,
+                          templateKey: previewTemplate,
+                          printSize: previewPrintSize,
+                          customInstruction: previewInstruction,
                         })
                       }
                       disabled={actionLoading}
                       className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold flex-1 min-h-[40px]"
                     >
                       <Download className="w-4 h-4 mr-2" />
-                      Download PNG (With Design)
+                      Download PNG ({previewPrintSize})
                     </Button>
                     <Button
                       variant="outline"
@@ -1057,6 +1176,9 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         handleDownloadStandee(previewTarget, "svg", {
                           tableName: previewTableName,
                           tableNumber: previewTableNumber,
+                          templateKey: previewTemplate,
+                          printSize: previewPrintSize,
+                          customInstruction: previewInstruction,
                         })
                       }
                       disabled={actionLoading}

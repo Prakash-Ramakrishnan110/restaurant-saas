@@ -1,6 +1,284 @@
 import QRCode from "qrcode";
 import { evaluateBrandColor } from "./colorUtils";
 
+export type StandeeTemplateKey =
+  | "restaurant"
+  | "cafe"
+  | "tea_shop"
+  | "bakery"
+  | "hotel_room"
+  | "food_court"
+  | "casual_dining"
+  | "fine_dining"
+  | "bar"
+  | "cloud_kitchen"
+  | "takeaway"
+  | "custom";
+
+export type StandeePrintSize = "A6" | "A5" | "4x6";
+
+export interface StandeeTemplateConfig {
+  key: StandeeTemplateKey;
+  label: string;
+  categoryBadge: string;
+  defaultInstruction: string;
+  defaultInstructionTa: string;
+  bgHex: string;
+  cardBgHex: string;
+  accentHex: string;
+  titleHex: string;
+  subtitleHex: string;
+  pillBgHex: string;
+  pillTextHex: string;
+  borderHex: string;
+  footerBgHex: string;
+  footerTextHex: string;
+  qrDarkHex: string;
+  iconEmoji: string;
+}
+
+export const STANDEE_PRINT_DIMENSIONS: Record<
+  StandeePrintSize,
+  { label: string; width: number; height: number }
+> = {
+  A6: { label: "A6 Portrait (105 × 148 mm)", width: 800, height: 1128 },
+  A5: { label: "A5 Portrait (148 × 210 mm)", width: 1000, height: 1418 },
+  "4x6": { label: "4 × 6 inch Standee", width: 800, height: 1200 },
+};
+
+export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig> = {
+  restaurant: {
+    key: "restaurant",
+    label: "Restaurant Table",
+    categoryBadge: "RESTAURANT",
+    defaultInstruction: "Scan. Explore. Order.",
+    defaultInstructionTa: "ஸ்கேன் செய்து ஆர்டர் செய்யுங்கள்",
+    bgHex: "#FFFFFF",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#FF6A00",
+    titleHex: "#0B1F3B",
+    subtitleHex: "#475569",
+    pillBgHex: "#FFF3E8",
+    pillTextHex: "#0B1F3B",
+    borderHex: "#E2E8F0",
+    footerBgHex: "#0B1F3B",
+    footerTextHex: "#FFFFFF",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "🍽️",
+  },
+  cafe: {
+    key: "cafe",
+    label: "Café",
+    categoryBadge: "CAFÉ",
+    defaultInstruction: "Scan to View Our Menu.",
+    defaultInstructionTa: "எங்கள் மெனுவை பார்க்க ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFDF8",
+    cardBgHex: "#FFFDF8",
+    accentHex: "#FF6A00",
+    titleHex: "#2C1810",
+    subtitleHex: "#6B4F4B",
+    pillBgHex: "#F5EAE0",
+    pillTextHex: "#3E2723",
+    borderHex: "#E6D5C3",
+    footerBgHex: "#2C1810",
+    footerTextHex: "#FFF8F0",
+    qrDarkHex: "#2C1810",
+    iconEmoji: "☕",
+  },
+  tea_shop: {
+    key: "tea_shop",
+    label: "Tea Shop",
+    categoryBadge: "TEA & SNACKS",
+    defaultInstruction: "Scan to Order Your Tea & Snacks.",
+    defaultInstructionTa: "டீ & சிற்றுண்டி ஆர்டர் செய்ய ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFF9F0",
+    cardBgHex: "#FFF9F0",
+    accentHex: "#E85D04",
+    titleHex: "#4A2511",
+    subtitleHex: "#7C4D32",
+    pillBgHex: "#FFE8CC",
+    pillTextHex: "#4A2511",
+    borderHex: "#F0D5B8",
+    footerBgHex: "#4A2511",
+    footerTextHex: "#FFF9F0",
+    qrDarkHex: "#4A2511",
+    iconEmoji: "🫖",
+  },
+  bakery: {
+    key: "bakery",
+    label: "Bakery",
+    categoryBadge: "FRESH BAKERY",
+    defaultInstruction: "Scan to Explore Our Fresh Menu.",
+    defaultInstructionTa: "புதிய பேக்கரி மெனுவை பார்க்க ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFBF5",
+    cardBgHex: "#FFFBF5",
+    accentHex: "#D97706",
+    titleHex: "#451A03",
+    subtitleHex: "#78350F",
+    pillBgHex: "#FEF3C7",
+    pillTextHex: "#78350F",
+    borderHex: "#FDE68A",
+    footerBgHex: "#451A03",
+    footerTextHex: "#FFFBEB",
+    qrDarkHex: "#451A03",
+    iconEmoji: "🥐",
+  },
+  hotel_room: {
+    key: "hotel_room",
+    label: "Hotel Room Service",
+    categoryBadge: "IN-ROOM DINING",
+    defaultInstruction: "Scan for Room Service.",
+    defaultInstructionTa: "அறை சேவைக்கு ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#0B1F3B",
+    cardBgHex: "#0B1F3B",
+    accentHex: "#D4AF37",
+    titleHex: "#FFFFFF",
+    subtitleHex: "#CBD5E1",
+    pillBgHex: "#173259",
+    pillTextHex: "#FDE68A",
+    borderHex: "#D4AF37",
+    footerBgHex: "#071428",
+    footerTextHex: "#FDE68A",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "🛎️",
+  },
+  food_court: {
+    key: "food_court",
+    label: "Food Court",
+    categoryBadge: "FOOD COURT",
+    defaultInstruction: "Scan to Browse & Order.",
+    defaultInstructionTa: "மெனுவை பார்த்து ஆர்டர் செய்ய ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFFFF",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#FF6A00",
+    titleHex: "#0B1F3B",
+    subtitleHex: "#334155",
+    pillBgHex: "#0B1F3B",
+    pillTextHex: "#FFFFFF",
+    borderHex: "#FF6A00",
+    footerBgHex: "#FF6A00",
+    footerTextHex: "#0B1F3B",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "🍔",
+  },
+  casual_dining: {
+    key: "casual_dining",
+    label: "Casual Dining",
+    categoryBadge: "CASUAL DINING",
+    defaultInstruction: "Scan. Explore. Order.",
+    defaultInstructionTa: "ஸ்கேன் செய்து ஆர்டர் செய்யுங்கள்",
+    bgHex: "#FAFAFA",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#F97316",
+    titleHex: "#0F172A",
+    subtitleHex: "#475569",
+    pillBgHex: "#F1F5F9",
+    pillTextHex: "#0F172A",
+    borderHex: "#CBD5E1",
+    footerBgHex: "#0B1F3B",
+    footerTextHex: "#FFFFFF",
+    qrDarkHex: "#0F172A",
+    iconEmoji: "🥗",
+  },
+  fine_dining: {
+    key: "fine_dining",
+    label: "Fine Dining",
+    categoryBadge: "FINE DINING",
+    defaultInstruction: "Scan to Explore Our Menu.",
+    defaultInstructionTa: "எங்கள் சிறப்பு மெனுவை பார்க்க ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#111827",
+    cardBgHex: "#111827",
+    accentHex: "#D4AF37",
+    titleHex: "#F9FAFB",
+    subtitleHex: "#D1D5DB",
+    pillBgHex: "#1F2937",
+    pillTextHex: "#FDE68A",
+    borderHex: "#D4AF37",
+    footerBgHex: "#030712",
+    footerTextHex: "#E5E7EB",
+    qrDarkHex: "#111827",
+    iconEmoji: "✨",
+  },
+  bar: {
+    key: "bar",
+    label: "Bar & Lounge",
+    categoryBadge: "BAR & LOUNGE",
+    defaultInstruction: "Scan to View Drinks Menu.",
+    defaultInstructionTa: "பானங்கள் மெனுவை பார்க்க ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#1A1025",
+    cardBgHex: "#1A1025",
+    accentHex: "#F59E0B",
+    titleHex: "#FFFBEB",
+    subtitleHex: "#DDD6FE",
+    pillBgHex: "#2E1A47",
+    pillTextHex: "#FDE68A",
+    borderHex: "#F59E0B",
+    footerBgHex: "#11091A",
+    footerTextHex: "#FDE68A",
+    qrDarkHex: "#1A1025",
+    iconEmoji: "🍸",
+  },
+  cloud_kitchen: {
+    key: "cloud_kitchen",
+    label: "Cloud Kitchen",
+    categoryBadge: "CLOUD KITCHEN",
+    defaultInstruction: "Scan to Order Online.",
+    defaultInstructionTa: "ஆன்லைனில் ஆர்டர் செய்ய ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFFFF",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#FF6A00",
+    titleHex: "#0B1F3B",
+    subtitleHex: "#475569",
+    pillBgHex: "#FFF7ED",
+    pillTextHex: "#C2410C",
+    borderHex: "#FED7AA",
+    footerBgHex: "#0B1F3B",
+    footerTextHex: "#FFFFFF",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "🛵",
+  },
+  takeaway: {
+    key: "takeaway",
+    label: "Takeaway / Parcel",
+    categoryBadge: "TAKEAWAY & PARCEL",
+    defaultInstruction: "Scan to Place Your Pickup Order.",
+    defaultInstructionTa: "பார்சல் ஆர்டர் செய்ய ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFFFF",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#FF6A00",
+    titleHex: "#0B1F3B",
+    subtitleHex: "#475569",
+    pillBgHex: "#FEF3C7",
+    pillTextHex: "#0B1F3B",
+    borderHex: "#CBD5E1",
+    footerBgHex: "#0B1F3B",
+    footerTextHex: "#FFFFFF",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "🛍️",
+  },
+  custom: {
+    key: "custom",
+    label: "Custom Hospitality",
+    categoryBadge: "DIGITAL MENU",
+    defaultInstruction: "Scan to View Our Menu.",
+    defaultInstructionTa: "மெனுவை பார்க்க ஸ்கேன் செய்யுங்கள்",
+    bgHex: "#FFFFFF",
+    cardBgHex: "#FFFFFF",
+    accentHex: "#FF6A00",
+    titleHex: "#0B1F3B",
+    subtitleHex: "#475569",
+    pillBgHex: "#F1F5F9",
+    pillTextHex: "#0B1F3B",
+    borderHex: "#E2E8F0",
+    footerBgHex: "#0B1F3B",
+    footerTextHex: "#FFFFFF",
+    qrDarkHex: "#0B1F3B",
+    iconEmoji: "⭐",
+  },
+};
+
+export const STANDEE_TEMPLATE_LIST: StandeeTemplateConfig[] = Object.values(STANDEE_TEMPLATES);
+
 export interface StandeeCardOptions {
   publicUrl: string;
   businessName: string;
@@ -13,12 +291,34 @@ export interface StandeeCardOptions {
   logoUrl?: string | null;
   language?: "EN" | "EN_TA";
   refCode?: string;
+  templateKey?: StandeeTemplateKey;
+  customInstruction?: string;
+  printSize?: StandeePrintSize;
   cardWidth?: number;
   cardHeight?: number;
 }
 
 /**
- * Resolves explicit Table/Room Name and Table/Room Number for display on standees.
+ * Normalizes a logo URL so relative paths (e.g. "media/logos/x.png") resolve cleanly in both
+ * browser previews and Canvas/SVG exports.
+ */
+export function resolveStandeeLogoUrl(url?: string | null): string | null {
+  if (!url) return null;
+  const trimmed = url.trim();
+  if (!trimmed) return null;
+  if (
+    trimmed.startsWith("http://") ||
+    trimmed.startsWith("https://") ||
+    trimmed.startsWith("blob:") ||
+    trimmed.startsWith("data:")
+  ) {
+    return trimmed;
+  }
+  return trimmed.startsWith("/") ? trimmed : `/${trimmed}`;
+}
+
+/**
+ * Resolves explicit Table/Room/Counter Name and Number for display on standees.
  */
 export function resolveTableIdentity(options: {
   targetLabel: string;
@@ -30,13 +330,11 @@ export function resolveTableIdentity(options: {
   const type = (options.targetType || "TABLE").toUpperCase();
   const rawLabel = (options.targetLabel || "").trim();
 
-  // 1. Table / Room Number resolution
   let numberStr = (options.tableNumber || "").trim();
   let numberHeading = "";
   let tamilHeading = "";
 
   if (type === "ROOM") {
-    // Hotel Room
     const match = rawLabel.match(/^Room\s*([0-9A-Za-z_-]+)$/i) || rawLabel.match(/^([0-9]+)$/);
     const rNum = numberStr || (match ? match[1] : rawLabel);
     numberHeading = rNum.toUpperCase().startsWith("ROOM")
@@ -44,7 +342,6 @@ export function resolveTableIdentity(options: {
       : `ROOM NO. ${rNum.toUpperCase()}`;
     tamilHeading = `அறை எண்: ${rNum}`;
   } else if (type === "COUNTER") {
-    // Order Counter
     const match = rawLabel.match(/^Counter\s*([0-9A-Za-z_-]+)$/i) || rawLabel.match(/^([0-9]+)$/);
     const cNum = numberStr || (match ? match[1] : rawLabel);
     numberHeading = cNum.toUpperCase().startsWith("COUNTER")
@@ -52,7 +349,6 @@ export function resolveTableIdentity(options: {
       : `COUNTER NO. ${cNum.toUpperCase()}`;
     tamilHeading = `கவுண்டர் எண்: ${cNum}`;
   } else {
-    // Dining Table
     const matchT = rawLabel.match(/^T([0-9]+)$/i);
     const matchTable = rawLabel.match(/^Table\s*([0-9A-Za-z_-]+)$/i);
     const matchDigits = rawLabel.match(/^([0-9]+)$/);
@@ -72,7 +368,6 @@ export function resolveTableIdentity(options: {
     }
   }
 
-  // 2. Table / Area Name resolution (many hotels/restaurants have custom named tables or sections)
   let nameStr = (options.tableName || options.areaName || "").trim();
   if (!nameStr) {
     nameStr =
@@ -87,9 +382,6 @@ export function resolveTableIdentity(options: {
   };
 }
 
-/**
- * Loads an image from URL and resolves when loaded.
- */
 function loadImage(url: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const img = new Image();
@@ -100,9 +392,21 @@ function loadImage(url: string): Promise<HTMLImageElement> {
   });
 }
 
-/**
- * Helper to draw rounded rectangle with custom radii.
- */
+async function imageToDataUrl(url: string): Promise<string | null> {
+  try {
+    const img = await loadImage(url);
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth || img.width || 128;
+    c.height = img.naturalHeight || img.height || 128;
+    const ctx = c.getContext("2d");
+    if (!ctx) return null;
+    ctx.drawImage(img, 0, 0);
+    return c.toDataURL("image/png");
+  } catch {
+    return null;
+  }
+}
+
 function roundRect(
   ctx: CanvasRenderingContext2D,
   x: number,
@@ -126,20 +430,33 @@ function roundRect(
   ctx.closePath();
 }
 
+export function resolveStandeeTheme(
+  templateKey?: StandeeTemplateKey,
+  brandColor?: string
+): StandeeTemplateConfig {
+  const base = STANDEE_TEMPLATES[templateKey || "restaurant"] || STANDEE_TEMPLATES.restaurant;
+  if (base.key === "custom" && brandColor) {
+    return { ...base, accentHex: brandColor };
+  }
+  return base;
+}
+
 /**
  * Generates an HTML5 Canvas containing the high-resolution, print-ready branded Standee Card
- * with explicit Table Name and Table Number.
+ * using the selected 12-category hospitality template, dynamic QR code, and ServeMyFood footer.
  */
 export async function renderStandeeCardCanvas(
   options: StandeeCardOptions
 ): Promise<HTMLCanvasElement> {
-  const width = options.cardWidth || 800;
-  const height = options.cardHeight || 1200;
-  const brandColor = options.brandColor || "#FF6A00";
+  const dims = STANDEE_PRINT_DIMENSIONS[options.printSize || "4x6"];
+  const width = options.cardWidth || dims.width;
+  const height = options.cardHeight || dims.height;
+  const theme = resolveStandeeTheme(options.templateKey, options.brandColor);
   const businessName = options.businessName || "ServeMyFood Venue";
   const isBilingual = options.language === "EN_TA";
+  const instruction = (options.customInstruction || "").trim() || theme.defaultInstruction;
+  const resolvedLogo = resolveStandeeLogoUrl(options.logoUrl);
 
-  // Resolve Table Name and Table Number
   const identity = resolveTableIdentity(options);
 
   const canvas = document.createElement("canvas");
@@ -148,72 +465,80 @@ export async function renderStandeeCardCanvas(
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Could not acquire 2D canvas context");
 
-  // 1. Crisp White Background
-  ctx.fillStyle = "#FFFFFF";
-  ctx.fillRect(0, 0, width, height);
+  const scaleX = width / 800;
+  const scaleY = height / 1200;
+  ctx.scale(scaleX, scaleY);
 
-  // 2. Card Container Border with Rounded Corners
+  const W = 800;
+  const H = 1200;
+
+  // 1. Background
+  ctx.fillStyle = theme.bgHex;
+  ctx.fillRect(0, 0, W, H);
+
+  // 2. Outer Card Frame with Rounded Corners
   ctx.save();
-  roundRect(ctx, 14, 14, width - 28, height - 28, 28);
-  ctx.strokeStyle = "#E2E8F0";
+  roundRect(ctx, 16, 16, W - 32, H - 32, 30);
+  ctx.fillStyle = theme.cardBgHex;
+  ctx.fill();
+  ctx.strokeStyle = theme.borderHex;
   ctx.lineWidth = 3;
   ctx.stroke();
   ctx.clip();
 
-  // 3. Top Accent Brand Color Bar
-  roundRect(ctx, 14, 14, width - 28, 32, { tl: 28, tr: 28, br: 0, bl: 0 });
-  ctx.fillStyle = brandColor;
+  // 3. Top Accent Bar
+  ctx.fillStyle = theme.accentHex;
+  ctx.fillRect(16, 16, W - 32, 26);
+
+  // Subtle decorative corner arc for hospitality elegance
+  ctx.beginPath();
+  ctx.arc(W - 40, 60, 120, 0, Math.PI * 2);
+  ctx.fillStyle = `${theme.accentHex}14`;
   ctx.fill();
   ctx.restore();
 
   // 4. Header: Logo or Monogram Badge
   let logoImg: HTMLImageElement | null = null;
-  if (options.logoUrl) {
+  if (resolvedLogo) {
     try {
-      logoImg = await loadImage(options.logoUrl);
+      logoImg = await loadImage(resolvedLogo);
     } catch {
       logoImg = null;
     }
   }
 
-  const badgeY = 66;
+  const badgeY = 64;
   if (logoImg) {
-    const logoBoxSize = 84;
+    const logoBoxSize = 90;
     ctx.save();
     ctx.beginPath();
-    ctx.arc(width / 2, badgeY + logoBoxSize / 2, logoBoxSize / 2, 0, Math.PI * 2);
+    ctx.arc(W / 2, badgeY + logoBoxSize / 2, logoBoxSize / 2, 0, Math.PI * 2);
     ctx.fillStyle = "#FFFFFF";
-    ctx.shadowColor = "rgba(0,0,0,0.06)";
-    ctx.shadowBlur = 8;
+    ctx.shadowColor = "rgba(0,0,0,0.10)";
+    ctx.shadowBlur = 10;
     ctx.shadowOffsetY = 3;
     ctx.fill();
-    ctx.strokeStyle = "#E2E8F0";
-    ctx.lineWidth = 2;
+    ctx.strokeStyle = theme.accentHex;
+    ctx.lineWidth = 3;
     ctx.stroke();
     ctx.clip();
 
-    const aspect = logoImg.width / logoImg.height;
+    const aspect = logoImg.width / Math.max(1, logoImg.height);
     let drawW = logoBoxSize - 16;
     let drawH = (logoBoxSize - 16) / aspect;
     if (drawH > logoBoxSize - 16) {
       drawH = logoBoxSize - 16;
       drawW = drawH * aspect;
     }
-    const drawX = (width - drawW) / 2;
-    const drawY = badgeY + (logoBoxSize - drawH) / 2;
-    ctx.drawImage(logoImg, drawX, drawY, drawW, drawH);
+    ctx.drawImage(logoImg, (W - drawW) / 2, badgeY + (logoBoxSize - drawH) / 2, drawW, drawH);
     ctx.restore();
   } else {
-    const badgeSize = 76;
-    const badgeX = (width - badgeSize) / 2;
+    const badgeSize = 80;
+    const badgeX = (W - badgeSize) / 2;
     ctx.save();
-    roundRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 18);
-    ctx.fillStyle = brandColor;
-    ctx.shadowColor = "rgba(0,0,0,0.08)";
-    ctx.shadowBlur = 8;
-    ctx.shadowOffsetY = 3;
+    roundRect(ctx, badgeX, badgeY, badgeSize, badgeSize, 20);
+    ctx.fillStyle = theme.accentHex;
     ctx.fill();
-
     const initials =
       businessName
         .split(" ")
@@ -221,179 +546,123 @@ export async function renderStandeeCardCanvas(
         .join("")
         .slice(0, 2)
         .toUpperCase() || "SM";
-    const contrastInfo = evaluateBrandColor(brandColor);
+    const contrastInfo = evaluateBrandColor(theme.accentHex);
     ctx.fillStyle = contrastInfo.recommendedTextHex;
-    ctx.font = "bold 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.font = "900 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(initials, width / 2, badgeY + badgeSize / 2 + 1);
+    ctx.fillText(initials, W / 2, badgeY + badgeSize / 2 + 1);
     ctx.restore();
   }
 
-  // 5. Business / Restaurant Name
+  // 5. Business Name + Category Subtitle
   ctx.save();
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "900 27px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillStyle = theme.titleHex;
+  ctx.font = "900 28px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(businessName.toUpperCase(), width / 2, 184);
+  ctx.fillText(businessName.toUpperCase(), W / 2, 184);
 
-  // 6. Explicit Table / Area Name Pill Badge
-  // Many hotels and restaurants name their tables or dining sections (e.g. Patio Open, Rooftop, Jasmine Cabana)
-  const tableNameText = `TABLE NAME: ${identity.tableName.toUpperCase()}`;
+  ctx.fillStyle = theme.accentHex;
+  ctx.font = "800 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(`${theme.iconEmoji}  ${theme.categoryBadge}`, W / 2, 212);
+
+  // 6. Section / Table Name Pill Badge
+  const tableNameText = `${identity.tableName.toUpperCase()}`;
   ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   const nameWidth = ctx.measureText(tableNameText).width;
-  const pillPadding = 28;
-  const pillWidth = Math.min(width - 80, nameWidth + pillPadding);
+  const pillWidth = Math.min(W - 100, Math.max(160, nameWidth + 36));
   const pillHeight = 28;
-  const pillX = (width - pillWidth) / 2;
-  const pillY = 212;
+  const pillX = (W - pillWidth) / 2;
+  const pillY = 232;
 
   roundRect(ctx, pillX, pillY, pillWidth, pillHeight, 14);
-  ctx.fillStyle = "#F1F5F9";
+  ctx.fillStyle = theme.pillBgHex;
   ctx.fill();
-  ctx.strokeStyle = "#CBD5E1";
-  ctx.lineWidth = 1;
-  ctx.stroke();
+  ctx.fillStyle = theme.pillTextHex;
+  ctx.fillText(tableNameText, W / 2, pillY + pillHeight / 2);
 
-  ctx.fillStyle = "#475569";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(tableNameText, width / 2, pillY + pillHeight / 2);
+  // 7. Prominent Table / Room / Counter Number Heading
+  ctx.fillStyle = theme.titleHex;
+  ctx.font = "900 34px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(identity.numberHeading, W / 2, 290);
 
-  // 7. Prominent Table / Room Number Heading
-  // Explicitly mentions "TABLE NO. 30" or "ROOM NO. 101"
-  const numberY = isBilingual ? 266 : 272;
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "900 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText(identity.numberHeading, width / 2, numberY);
-
-  // Tamil subtitle below number if bilingual
   if (isBilingual) {
-    ctx.fillStyle = "#64748B";
+    ctx.fillStyle = theme.subtitleHex;
     ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(identity.tamilHeading, width / 2, 298);
+    ctx.fillText(identity.tamilHeading, W / 2, 320);
   }
   ctx.restore();
 
-  // 8. QR Code Frame Container
-  const qrFrameY = isBilingual ? 324 : 310;
-  const qrFrameSize = 516;
-  const qrFrameX = (width - qrFrameSize) / 2;
+  // 8. Pure White QR Code Frame Container (preserves quiet-zone margins for instant scanning)
+  const qrFrameY = isBilingual ? 344 : 330;
+  const qrFrameSize = 488;
+  const qrFrameX = (W - qrFrameSize) / 2;
 
   ctx.save();
   roundRect(ctx, qrFrameX, qrFrameY, qrFrameSize, qrFrameSize, 24);
   ctx.fillStyle = "#FFFFFF";
-  ctx.shadowColor = "rgba(15, 23, 42, 0.06)";
-  ctx.shadowBlur = 16;
+  ctx.shadowColor = "rgba(15, 23, 42, 0.10)";
+  ctx.shadowBlur = 18;
   ctx.shadowOffsetY = 6;
   ctx.fill();
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = theme.accentHex;
+  ctx.lineWidth = 3;
   ctx.stroke();
   ctx.restore();
 
-  // 9. Render QR Code via offscreen canvas
-  const qrSize = 450;
+  // 9. Dynamic QR Code (quiet-zone margin = 2, no obstructions)
+  const qrSize = 432;
   const qrOffscreen = document.createElement("canvas");
   await QRCode.toCanvas(qrOffscreen, options.publicUrl, {
     width: qrSize,
-    margin: 1,
+    margin: 2,
     errorCorrectionLevel: "H",
     color: {
-      dark: "#0B1F3B",
+      dark: theme.qrDarkHex,
       light: "#FFFFFF",
     },
   });
 
-  const qrDrawX = (width - qrSize) / 2;
+  const qrDrawX = (W - qrSize) / 2;
   const qrDrawY = qrFrameY + (qrFrameSize - qrSize) / 2;
   ctx.drawImage(qrOffscreen, qrDrawX, qrDrawY, qrSize, qrSize);
 
-  // Center logo overlay inside QR code (<= 20% width)
-  const centerLogoBackingSize = Math.floor(qrSize * 0.22);
-  const centerLogoX = width / 2;
-  const centerLogoY = qrDrawY + qrSize / 2;
-
-  ctx.save();
-  ctx.beginPath();
-  ctx.arc(centerLogoX, centerLogoY, centerLogoBackingSize / 2, 0, Math.PI * 2);
-  ctx.fillStyle = "#FFFFFF";
-  ctx.shadowColor = "rgba(0,0,0,0.12)";
-  ctx.shadowBlur = 6;
-  ctx.fill();
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 2;
-  ctx.stroke();
-  ctx.clip();
-
-  if (logoImg) {
-    const innerSize = Math.floor(centerLogoBackingSize * 0.75);
-    const aspect = logoImg.width / logoImg.height;
-    let dW = innerSize;
-    let dH = innerSize / aspect;
-    if (dH > innerSize) {
-      dH = innerSize;
-      dW = dH * aspect;
-    }
-    ctx.drawImage(logoImg, centerLogoX - dW / 2, centerLogoY - dH / 2, dW, dH);
-  } else {
-    ctx.fillStyle = brandColor;
-    ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(businessName[0]?.toUpperCase() || "S", centerLogoX, centerLogoY + 1);
-  }
-  ctx.restore();
-
-  // 10. Call-To-Action (CTA) Wording
+  // 10. Category-Specific Scanning Instruction
   const ctaBaseY = qrFrameY + qrFrameSize + 44;
   ctx.save();
-  ctx.fillStyle = "#0F172A";
-  ctx.font = "900 27px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillStyle = theme.titleHex;
+  ctx.font = "900 26px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Scan to see our menu", width / 2, ctaBaseY);
+  ctx.fillText(instruction, W / 2, ctaBaseY);
 
   if (isBilingual) {
-    ctx.fillStyle = "#475569";
-    ctx.font = "bold 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText("மெனுவை பார்க்க ஸ்கேன் செய்யவும்", width / 2, ctaBaseY + 34);
-
-    ctx.fillStyle = "#64748B";
-    ctx.font = "500 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText("Point your phone camera to browse & order", width / 2, ctaBaseY + 68);
+    ctx.fillStyle = theme.subtitleHex;
+    ctx.font = "bold 17px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(theme.defaultInstructionTa, W / 2, ctaBaseY + 34);
   } else {
-    ctx.fillStyle = "#64748B";
-    ctx.font = "500 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText("Point your phone camera to browse & order", width / 2, ctaBaseY + 36);
+    ctx.fillStyle = theme.subtitleHex;
+    ctx.font = "500 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("Point your phone camera at the QR code", W / 2, ctaBaseY + 34);
   }
   ctx.restore();
 
-  // 11. Footer Section
+  // 11. Official Branded Footer ("Powered by ServeMyFood" + "A Product of Fusion Engine Technology")
   ctx.save();
-  const dividerY = height - 72;
-  ctx.strokeStyle = "#E2E8F0";
-  ctx.lineWidth = 1.5;
-  ctx.beginPath();
-  ctx.moveTo(60, dividerY);
-  ctx.lineTo(width - 60, dividerY);
-  ctx.stroke();
+  roundRect(ctx, 16, H - 104, W - 32, 88, { tl: 0, tr: 0, br: 30, bl: 30 });
+  ctx.fillStyle = theme.footerBgHex;
+  ctx.fill();
 
-  const refLabel = `${identity.numberHeading} (${identity.tableName})`;
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "500 12px 'SFMono-Regular', Consolas, 'Liberation Mono', Menlo, monospace";
-  ctx.textAlign = "left";
+  ctx.fillStyle = theme.footerTextHex;
+  ctx.font = "800 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText(`ServeMyFood Standee • Ref #${refLabel}`, 60, height - 38);
+  ctx.fillText("Powered by ServeMyFood", W / 2, H - 70);
 
-  ctx.fillStyle = "#94A3B8";
-  ctx.font = "bold 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  ctx.textAlign = "right";
-  ctx.textBaseline = "middle";
-  ctx.fillText("Powered by ServeMyFood", width - 60, height - 38);
+  ctx.globalAlpha = 0.82;
+  ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("A Product of Fusion Engine Technology", W / 2, H - 44);
   ctx.restore();
 
   return canvas;
@@ -428,78 +697,73 @@ export async function downloadStandeeCardPNG(
 }
 
 /**
- * Downloads a standalone branded Standee Card in SVG format.
+ * Downloads a standalone branded Standee Card in SVG format (with embedded logo & theme).
  */
 export async function downloadStandeeCardSVG(
   options: StandeeCardOptions,
   filename?: string
 ): Promise<void> {
-  const width = options.cardWidth || 800;
-  const height = options.cardHeight || 1200;
-  const brandColor = options.brandColor || "#FF6A00";
+  const dims = STANDEE_PRINT_DIMENSIONS[options.printSize || "4x6"];
+  const width = options.cardWidth || dims.width;
+  const height = options.cardHeight || dims.height;
+  const theme = resolveStandeeTheme(options.templateKey, options.brandColor);
   const businessName = options.businessName || "ServeMyFood Venue";
   const isBilingual = options.language === "EN_TA";
+  const instruction = (options.customInstruction || "").trim() || theme.defaultInstruction;
+  const resolvedLogo = resolveStandeeLogoUrl(options.logoUrl);
+  const logoDataUrl = resolvedLogo ? await imageToDataUrl(resolvedLogo) : null;
 
   const identity = resolveTableIdentity(options);
 
-  // Generate QR data URL
   const qrDataUrl = await QRCode.toDataURL(options.publicUrl, {
-    width: 450,
-    margin: 1,
+    width: 432,
+    margin: 2,
     errorCorrectionLevel: "H",
     color: {
-      dark: "#0B1F3B",
+      dark: theme.qrDarkHex,
       light: "#FFFFFF",
     },
   });
 
-  const tableNameText = `TABLE NAME: ${identity.tableName.toUpperCase()}`;
+  const qrFrameY = isBilingual ? 344 : 330;
+  const ctaBaseY = qrFrameY + 488 + 44;
+
+  const logoSvgBlock = logoDataUrl
+    ? `<circle cx="400" cy="109" r="45" fill="#FFFFFF" stroke="${theme.accentHex}" stroke-width="3" />
+       <image x="364" y="73" width="72" height="72" href="${logoDataUrl}" preserveAspectRatio="xMidYMid meet" />`
+    : `<rect x="360" y="64" width="80" height="80" rx="20" fill="${theme.accentHex}" />
+       <text x="400" y="114" font-family="sans-serif" font-weight="900" font-size="32" fill="#FFFFFF" text-anchor="middle">${escapeXml(businessName.slice(0, 2).toUpperCase())}</text>`;
 
   const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}">
-  <defs>
-    <style>
-      .title { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 900; fill: #0F172A; text-anchor: middle; }
-      .name-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: bold; fill: #475569; text-anchor: middle; }
-      .number-txt { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 900; fill: #0F172A; text-anchor: middle; }
-      .tamil { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: bold; fill: #64748B; text-anchor: middle; }
-      .cta { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 900; fill: #0F172A; text-anchor: middle; }
-      .cta-sub { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; font-weight: 500; fill: #64748B; text-anchor: middle; }
-      .foot { font-family: monospace; font-size: 12px; fill: #94A3B8; }
-    </style>
-  </defs>
+<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 800 1200">
+  <rect x="0" y="0" width="800" height="1200" fill="${theme.bgHex}" />
+  <rect x="16" y="16" width="768" height="1168" rx="30" fill="${theme.cardBgHex}" stroke="${theme.borderHex}" stroke-width="3" />
+  <rect x="16" y="16" width="768" height="26" fill="${theme.accentHex}" />
 
-  <!-- Background and Border -->
-  <rect x="0" y="0" width="${width}" height="${height}" fill="#FFFFFF" />
-  <rect x="14" y="14" width="${width - 28}" height="${height - 28}" rx="28" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="3" />
-  
-  <!-- Top Brand Accent Bar -->
-  <path d="M 14 42 A 28 28 0 0 1 42 14 L ${width - 42} 14 A 28 28 0 0 1 ${width - 14} 42 L ${width - 14} 46 L 14 46 Z" fill="${brandColor}" />
+  ${logoSvgBlock}
 
-  <!-- Business Name -->
-  <text x="${width / 2}" y="184" class="title" font-size="27">${escapeXml(businessName.toUpperCase())}</text>
+  <text x="400" y="184" font-family="sans-serif" font-weight="900" font-size="28" fill="${theme.titleHex}" text-anchor="middle">${escapeXml(businessName.toUpperCase())}</text>
+  <text x="400" y="212" font-family="sans-serif" font-weight="800" font-size="13" fill="${theme.accentHex}" text-anchor="middle">${escapeXml(theme.categoryBadge)}</text>
 
-  <!-- Table Name Badge -->
-  <rect x="${width / 2 - 170}" y="212" width="340" height="28" rx="14" fill="#F1F5F9" stroke="#CBD5E1" stroke-width="1" />
-  <text x="${width / 2}" y="231" class="name-txt" font-size="13">${escapeXml(tableNameText)}</text>
+  <rect x="260" y="232" width="280" height="28" rx="14" fill="${theme.pillBgHex}" />
+  <text x="400" y="250" font-family="sans-serif" font-weight="700" font-size="13" fill="${theme.pillTextHex}" text-anchor="middle">${escapeXml(identity.tableName.toUpperCase())}</text>
 
-  <!-- Table Number Heading -->
-  <text x="${width / 2}" y="${isBilingual ? 266 : 272}" class="number-txt" font-size="32">${escapeXml(identity.numberHeading)}</text>
-  ${isBilingual ? `<text x="${width / 2}" y="298" class="tamil" font-size="15">${escapeXml(identity.tamilHeading)}</text>` : ""}
+  <text x="400" y="294" font-family="sans-serif" font-weight="900" font-size="34" fill="${theme.titleHex}" text-anchor="middle">${escapeXml(identity.numberHeading)}</text>
+  ${isBilingual ? `<text x="400" y="322" font-family="sans-serif" font-weight="700" font-size="15" fill="${theme.subtitleHex}" text-anchor="middle">${escapeXml(identity.tamilHeading)}</text>` : ""}
 
-  <!-- QR Frame -->
-  <rect x="142" y="${isBilingual ? 324 : 310}" width="516" height="516" rx="24" fill="#FFFFFF" stroke="#E2E8F0" stroke-width="2" />
-  <image x="175" y="${isBilingual ? 357 : 343}" width="450" height="450" href="${qrDataUrl}" />
+  <rect x="156" y="${qrFrameY}" width="488" height="488" rx="24" fill="#FFFFFF" stroke="${theme.accentHex}" stroke-width="3" />
+  <image x="184" y="${qrFrameY + 28}" width="432" height="432" href="${qrDataUrl}" />
 
-  <!-- CTA -->
-  <text x="${width / 2}" y="${isBilingual ? 884 : 870}" class="cta" font-size="27">Scan to see our menu</text>
-  ${isBilingual ? `<text x="${width / 2}" y="918" class="tamil" font-size="18">மெனுவை பார்க்க ஸ்கேன் செய்யவும்</text>` : ""}
-  <text x="${width / 2}" y="${isBilingual ? 952 : 906}" class="cta-sub" font-size="16">Point your phone camera to browse &amp; order</text>
+  <text x="400" y="${ctaBaseY}" font-family="sans-serif" font-weight="900" font-size="26" fill="${theme.titleHex}" text-anchor="middle">${escapeXml(instruction)}</text>
+  ${
+    isBilingual
+      ? `<text x="400" y="${ctaBaseY + 34}" font-family="sans-serif" font-weight="700" font-size="17" fill="${theme.subtitleHex}" text-anchor="middle">${escapeXml(theme.defaultInstructionTa)}</text>`
+      : `<text x="400" y="${ctaBaseY + 34}" font-family="sans-serif" font-weight="500" font-size="15" fill="${theme.subtitleHex}" text-anchor="middle">Point your phone camera at the QR code</text>`
+  }
 
-  <!-- Footer -->
-  <line x1="60" y1="${height - 72}" x2="${width - 60}" y2="${height - 72}" stroke="#E2E8F0" stroke-width="1.5" />
-  <text x="60" y="${height - 38}" class="foot">ServeMyFood Standee • Ref #${escapeXml(identity.numberHeading)} (${escapeXml(identity.tableName)})</text>
-  <text x="${width - 60}" y="${height - 38}" class="foot" text-anchor="end">Powered by ServeMyFood</text>
+  <rect x="16" y="1096" width="768" height="88" rx="0" fill="${theme.footerBgHex}" />
+  <text x="400" y="1130" font-family="sans-serif" font-weight="800" font-size="16" fill="${theme.footerTextHex}" text-anchor="middle">Powered by ServeMyFood</text>
+  <text x="400" y="1156" font-family="sans-serif" font-weight="600" font-size="12" fill="${theme.footerTextHex}" fill-opacity="0.82" text-anchor="middle">A Product of Fusion Engine Technology</text>
 </svg>`;
 
   const blob = new Blob([svgContent], { type: "image/svg+xml;charset=utf-8" });
