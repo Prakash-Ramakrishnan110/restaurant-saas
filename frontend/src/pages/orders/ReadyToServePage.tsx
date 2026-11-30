@@ -166,9 +166,16 @@ export const ReadyToServePage: React.FC = () => {
     return !secId || mySectionIds.includes(secId);
   });
 
+  const [nowMs, setNowMs] = useState<number>(() => Date.now());
+
+  useEffect(() => {
+    const t = setInterval(() => setNowMs(Date.now()), 5000);
+    return () => clearInterval(t);
+  }, []);
+
   const formatWaitTimer = (iso?: string) => {
     if (!iso) return { text: "00:00", mins: 0, isLate: false };
-    const secs = Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 1000));
+    const secs = Math.max(0, Math.floor((nowMs - Date.parse(iso)) / 1000));
     const mins = Math.floor(secs / 60);
     const rem = secs % 60;
     return {

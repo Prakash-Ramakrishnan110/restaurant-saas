@@ -1198,9 +1198,7 @@ class TopMenuItemsView(APIView):
             qs = qs.filter(order__branch_id=branch_uuid)
 
         rows = (
-            qs.values("menu_item_id")
-            .annotate(total_qty=Sum("quantity"))
-            .order_by("-total_qty")[:8]
+            qs.values("menu_item_id").annotate(total_qty=Sum("quantity")).order_by("-total_qty")[:8]
         )
         payload = [
             {"menu_item_id": str(r["menu_item_id"]), "count": int(r["total_qty"] or 0)}

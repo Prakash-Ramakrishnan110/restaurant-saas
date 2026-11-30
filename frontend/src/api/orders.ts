@@ -92,7 +92,9 @@ export function getOrderTableLabel(
 ): string | undefined {
   const raw = ord?.table_number || ord?.table_label;
   if (!raw) return undefined;
-  const cleaned = String(raw).replace(/^Table\s+/i, "").trim();
+  const cleaned = String(raw)
+    .replace(/^Table\s+/i, "")
+    .trim();
   return cleaned || undefined;
 }
 

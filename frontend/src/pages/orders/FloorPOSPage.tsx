@@ -1180,7 +1180,9 @@ export const FloorPOSPage: React.FC = () => {
                                       size="sm"
                                       variant="outline"
                                       onClick={() => {
-                                        setUpiQrLabel(`Table ${selectedTable.label} · Customer ${seat}`);
+                                        setUpiQrLabel(
+                                          `Table ${selectedTable.label} · Customer ${seat}`
+                                        );
                                         setUpiQrAmountPaise(seatInfo.subtotal_paise);
                                         setUpiQrOpen(true);
                                       }}
@@ -1243,7 +1245,10 @@ export const FloorPOSPage: React.FC = () => {
                               </div>
                               <div className="space-y-1">
                                 {(ord.items || []).map((it: any, iIdx: number) => (
-                                  <div key={it.id || iIdx} className="text-xs text-muted-foreground">
+                                  <div
+                                    key={it.id || iIdx}
+                                    className="text-xs text-muted-foreground"
+                                  >
                                     <span className="font-semibold text-foreground">
                                       {it.quantity}× {it.item_name}
                                     </span>

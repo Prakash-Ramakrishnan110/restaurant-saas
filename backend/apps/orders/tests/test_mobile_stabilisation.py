@@ -329,18 +329,24 @@ def test_s3_upi_permissions_reference_guard_audit_report_and_hourly_alert(stabil
     qr_res = waiter_client.get(f"/api/v1/table-sessions/{env['session'].id}/upi-qr/")
     assert qr_res.status_code == 200
     assert qr_res.json()["upi_uri"].startswith("upi://pay?")
-    assert waiter_client.post(
-        f"/api/v1/orders/billing/session/{env['session'].id}/settle/",
-        {"payment_method": "UPI", "payment_reference": "UTR9999"},
-        format="json",
-    ).status_code == 403
+    assert (
+        waiter_client.post(
+            f"/api/v1/orders/billing/session/{env['session'].id}/settle/",
+            {"payment_method": "UPI", "payment_reference": "UTR9999"},
+            format="json",
+        ).status_code
+        == 403
+    )
 
     # Cashier settling UPI without 4+ char reference is rejected (400)
-    assert cashier_client.post(
-        f"/api/v1/orders/billing/session/{env['session'].id}/settle/",
-        {"payment_method": "UPI", "payment_reference": "12"},
-        format="json",
-    ).status_code == 400
+    assert (
+        cashier_client.post(
+            f"/api/v1/orders/billing/session/{env['session'].id}/settle/",
+            {"payment_method": "UPI", "payment_reference": "12"},
+            format="json",
+        ).status_code
+        == 400
+    )
 
     # Cashier settling UPI with valid reference succeeds & logs audit
     ok_res = cashier_client.post(
@@ -349,9 +355,7 @@ def test_s3_upi_permissions_reference_guard_audit_report_and_hourly_alert(stabil
         format="json",
     )
     assert ok_res.status_code == 201
-    assert AuditLog.objects.filter(
-        tenant=env["tenant"], action="upi_manual_confirmed"
-    ).exists()
+    assert AuditLog.objects.filter(tenant=env["tenant"], action="upi_manual_confirmed").exists()
 
     # Branch manager & owner allowed to settle when require_upi_reference=False
     env["branch"].require_upi_reference = False
@@ -457,16 +461,22 @@ def test_s4_ws_ticket_isolation_single_use_and_payload_privacy(stabilisation_env
     assert code2 == 4401 and info2 is None
 
     # Cross-tenant & cross-branch ticket request rejected (403)
-    assert waiter_client.post(
-        "/api/v1/orders/ws-ticket/",
-        {"branch_id": str(env["other_branch"].id)},
-        format="json",
-    ).status_code == 403
-    assert waiter_client.post(
-        "/api/v1/orders/ws-ticket/",
-        {"branch_id": str(env["branch2"].id)},
-        format="json",
-    ).status_code == 403
+    assert (
+        waiter_client.post(
+            "/api/v1/orders/ws-ticket/",
+            {"branch_id": str(env["other_branch"].id)},
+            format="json",
+        ).status_code
+        == 403
+    )
+    assert (
+        waiter_client.post(
+            "/api/v1/orders/ws-ticket/",
+            {"branch_id": str(env["branch2"].id)},
+            format="json",
+        ).status_code
+        == 403
+    )
 
     # Deactivated user ticket fails consumption
     t_deact = issue_ws_ticket(env["waiter"].id, env["tenant"].id, env["branch"].id, "WAITER")

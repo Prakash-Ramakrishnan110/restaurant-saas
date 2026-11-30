@@ -162,9 +162,7 @@ if not _runtime_env:
         _runtime_env = "development"
     elif _dsm.endswith(".test"):
         _runtime_env = "test"
-_prod_hosts = env.list(
-    "PROD_HOSTS", default=["servemyfood.up.railway.app", "api.servemyfood.in"]
-)
+_prod_hosts = env.list("PROD_HOSTS", default=["servemyfood.up.railway.app", "api.servemyfood.in"])
 enforce_non_prod_db_guard(_runtime_env, str(DATABASES["default"].get("HOST", "")), _prod_hosts)
 
 # Redis & Channels Layer

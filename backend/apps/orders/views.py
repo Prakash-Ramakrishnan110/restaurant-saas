@@ -94,9 +94,7 @@ class WSTicketView(APIView):
             raise ValidationError({"branch_id": "branch_id is required."})
 
         membership = (
-            Membership.objects.filter(
-                tenant=tenant, user_id=request.user.pk, is_active=True
-            )
+            Membership.objects.filter(tenant=tenant, user_id=request.user.pk, is_active=True)
             .select_related("tenant")
             .first()
         )
@@ -523,12 +521,14 @@ class BillingViewSet(viewsets.ViewSet):
 
         for inv in qs:
             cashier_label = (
-                inv.settled_by.user.email
-                if inv.settled_by and inv.settled_by.user
-                else "unknown"
+                inv.settled_by.user.email if inv.settled_by and inv.settled_by.user else "unknown"
             )
             total_paise += int(inv.total_paise)
-            if not (inv.payment_reference or "").strip() and inv.settled_at and inv.settled_at >= one_hour_ago:
+            if (
+                not (inv.payment_reference or "").strip()
+                and inv.settled_at
+                and inv.settled_at >= one_hour_ago
+            ):
                 no_ref_last_hour[cashier_label] = no_ref_last_hour.get(cashier_label, 0) + 1
             rows.append(
                 {

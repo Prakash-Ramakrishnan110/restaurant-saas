@@ -524,7 +524,9 @@ class TableSessionViewSet(
             try:
                 seat_num = int(seat_raw)
             except ValueError:
-                raise ValidationError({"seat": "Seat must be an integer between 1 and 4."}) from None
+                raise ValidationError(
+                    {"seat": "Seat must be an integer between 1 and 4."}
+                ) from None
             if seat_num < 1 or seat_num > 4:
                 raise ValidationError({"seat": "Seat must be between 1 and 4."})
 

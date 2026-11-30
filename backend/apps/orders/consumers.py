@@ -2,13 +2,14 @@ from __future__ import annotations
 
 import asyncio
 import secrets
-from typing import Any
+from typing import Any, cast
 
 from asgiref.sync import async_to_sync, sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.layers import get_channel_layer
 from django.core.cache import cache
 from django.utils import timezone
+from rest_framework_simplejwt.tokens import AccessToken
 
 from apps.accounts.models import Membership, User
 from apps.core.context import reset_current_tenant, set_current_tenant
@@ -89,6 +90,50 @@ def issue_ws_ticket(user_id: Any, tenant_id: Any, branch_id: Any, role: str) -> 
     return ticket
 
 
+def _authenticate_branch_stream_sync(token_str: str, branch_id: str) -> tuple[int, str | None]:
+    """Validate JWT access token and verify tenant/branch access (helper for token validation tests)."""
+    if not token_str:
+        return 4401, None
+    try:
+        access = AccessToken(cast(Any, token_str))
+        user_id = access.get("user_id")
+        if not user_id:
+            return 4401, None
+        user = User.objects.filter(id=user_id, is_active=True).first()
+        if user is None:
+            return 4401, None
+    except Exception:
+        return 4401, None
+
+    branch = None
+    membership = None
+    for candidate_membership in Membership.objects.filter(
+        user=user,
+        is_active=True,
+    ).select_related("tenant"):
+        tok = set_current_tenant(candidate_membership.tenant)
+        try:
+            found_branch = Branch.objects.filter(id=branch_id, is_active=True).first()
+            if found_branch is not None:
+                branch = found_branch
+                membership = candidate_membership
+                break
+        finally:
+            reset_current_tenant(tok)
+
+    if branch is None or membership is None:
+        return 4403, None
+
+    if (
+        membership.role != "OWNER"
+        and membership.branches.exists()
+        and not membership.branches.filter(id=branch.id).exists()
+    ):
+        return 4403, None
+
+    return 200, f"branch_{branch.tenant_id}_{branch.id}"
+
+
 def _consume_ws_ticket_sync(
     ticket: str, requested_branch_id: str
 ) -> tuple[int, dict[str, str] | None]:
@@ -106,8 +151,11 @@ def _consume_ws_ticket_sync(
         return 4403, None
 
     user_id = record.get("user_id")
-    tenant_id = record.get("tenant_id")
-    user = User.objects.filter(id=user_id, is_active=True).first()
+    tenant_id_raw = record.get("tenant_id")
+    if not user_id or not tenant_id_raw:
+        return 4401, None
+    tenant_id = str(tenant_id_raw)
+    user = User.objects.filter(id=str(user_id), is_active=True).first()
     if user is None:
         return 4401, None
 

@@ -40,6 +40,7 @@ class SecurityHeadersMiddleware:
             response.setdefault("Strict-Transport-Security", hsts)
         return response
 
+
 PASSWORD_CHANGE_EXEMPT_PATHS = frozenset(
     {
         "/api/v1/auth/me",

@@ -116,9 +116,7 @@ class CreateOrderItemInputSerializer(serializers.Serializer):
         required=False, allow_null=True, min_value=1, max_value=4
     )
     is_fired = serializers.BooleanField(default=True)
-    notes = serializers.CharField(
-        required=False, allow_blank=True, default="", max_length=100
-    )
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=100)
 
 
 class CreateOrderSerializer(serializers.Serializer):
@@ -131,9 +129,7 @@ class CreateOrderSerializer(serializers.Serializer):
     idempotency_key = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=128
     )
-    notes = serializers.CharField(
-        required=False, allow_blank=True, default="", max_length=300
-    )
+    notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=300)
     items = CreateOrderItemInputSerializer(many=True)
 
 
