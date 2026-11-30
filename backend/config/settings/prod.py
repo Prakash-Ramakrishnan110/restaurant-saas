@@ -10,13 +10,23 @@ ALLOWED_HOSTS = env.list(
 
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS",
-    default=["https://servemyfood.up.railway.app", "https://app.servemyfood.in"],
+    default=[
+        "https://servemyfood.up.railway.app",
+        "https://app.servemyfood.in",
+        "https://localhost",
+        "capacitor://localhost",
+    ],
 )
 
 CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
-    default=["https://servemyfood.up.railway.app", "https://app.servemyfood.in"],
+    default=[
+        "https://servemyfood.up.railway.app",
+        "https://app.servemyfood.in",
+        "https://localhost",
+        "capacitor://localhost",
+    ],
 )
 
 COOKIE_SECURE = True
