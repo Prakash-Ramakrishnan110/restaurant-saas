@@ -300,8 +300,8 @@ export const PublicOrderTrackerPage: React.FC = () => {
     }
   };
 
-  const handleDownloadHtmlReceipt = () => {
-    if (!receipt) return;
+  const build80mmReceiptHtml = () => {
+    if (!receipt) return "";
     const esc = (s: string) =>
       s.replace(
         /[&<>"']/g,
@@ -317,11 +317,11 @@ export const PublicOrderTrackerPage: React.FC = () => {
     const rowsHtml = receipt.items
       .map(
         (it) =>
-          `<tr><td>${it.quantity} x ${esc(it.item_name)}${it.variant_name ? ` (${esc(it.variant_name)})` : ""}</td><td style="text-align:right">${esc(formatRupees(it.subtotal_paise))}</td></tr>`
+          `<tr><td class="item">${it.quantity} x ${esc(it.item_name)}${it.variant_name ? ` (${esc(it.variant_name)})` : ""}</td><td class="amt">${esc(formatRupees(it.subtotal_paise))}</td></tr>`
       )
       .join("");
     const logoHtml = receipt.logo_url
-      ? `<img src="${esc(receipt.logo_url)}" alt="" style="width:48px;height:48px;border-radius:8px;object-fit:cover;margin-bottom:6px;" />`
+      ? `<img src="${esc(receipt.logo_url)}" alt="" style="width:40px;height:40px;border-radius:6px;object-fit:cover;margin-bottom:4px;" />`
       : "";
     const metaLine = [
       receipt.branch_name ? esc(receipt.branch_name) : "",
@@ -330,12 +330,51 @@ export const PublicOrderTrackerPage: React.FC = () => {
     ]
       .filter(Boolean)
       .join(" • ");
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${esc(receipt.order_number)}</title><style>body{font-family:sans-serif;max-width:380px;margin:24px auto;padding:16px;border:1px solid #ddd;border-radius:12px}.demo{background:#FFF3E0;color:#0B1F3B;font-weight:800;font-size:11px;text-align:center;padding:6px;border-radius:6px;margin-bottom:10px;letter-spacing:.04em}table{width:100%;border-collapse:collapse;margin:12px 0}td{padding:6px 0;border-bottom:1px solid #eee;font-size:14px}.tot{font-weight:bold;font-size:16px;display:flex;justify-content:space-between;padding-top:8px}</style></head><body><div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div><div style="text-align:center">${logoHtml}<h2 style="margin:4px 0">${esc(receipt.display_name || "ServeMyFood")}</h2><div style="color:#666;font-size:12px">${metaLine}</div></div><table>${rowsHtml}</table><div class="tot"><span>Total</span><span>${esc(formatRupees(receipt.total_paise))}</span></div></body></html>`;
+    const payLine = receipt.payment_method
+      ? `<div class="meta">Paid via: ${esc(receipt.payment_method)}</div>`
+      : "";
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(receipt.order_number)}</title><style>@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}body{font-family:'Courier New',Courier,monospace;width:76mm;max-width:76mm;margin:0 auto;padding:4mm 2mm;color:#000;background:#fff;font-size:12px;line-height:1.35}.demo{border:1px dashed #000;font-weight:700;font-size:10px;text-align:center;padding:4px;margin-bottom:8px;letter-spacing:.03em}.hdr{text-align:center;padding-bottom:8px;border-bottom:1px dashed #000}.hdr h2{margin:2px 0;font-size:15px;font-weight:800}.meta{font-size:11px;color:#222;margin-top:2px}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 0;vertical-align:top;font-size:12px}td.item{padding-right:6px;word-break:break-word}td.amt{text-align:right;white-space:nowrap;font-weight:700}.tot{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;font-weight:800;font-size:14px;display:flex;justify-content:space-between}.ft{text-align:center;font-size:10px;margin-top:8px;color:#333}</style></head><body><div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div><div class="hdr">${logoHtml}<h2>${esc(receipt.display_name || "ServeMyFood")}</h2><div class="meta">${metaLine}</div>${payLine}</div><table>${rowsHtml}</table><div class="tot"><span>TOTAL</span><span>${esc(formatRupees(receipt.total_paise))}</span></div><div class="ft">Thank you for dining with us!</div></body></html>`;
+  };
+
+  const handlePrint80mmReceipt = () => {
+    const html = build80mmReceiptHtml();
+    if (!html) return;
+    try {
+      const iframe = document.createElement("iframe");
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      document.body.appendChild(iframe);
+      const doc = iframe.contentWindow?.document;
+      if (doc && iframe.contentWindow) {
+        doc.open();
+        doc.write(html);
+        doc.close();
+        iframe.contentWindow.focus();
+        iframe.contentWindow.print();
+        window.setTimeout(() => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        }, 1500);
+        return;
+      }
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+    } catch {
+      // Fallback to browser window.print()
+    }
+    window.print();
+  };
+
+  const handleDownloadHtmlReceipt = () => {
+    if (!receipt) return;
+    const html = build80mmReceiptHtml();
     const blob = new Blob([html], { type: "text/html;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `receipt-${receipt.invoice_number || receipt.order_number}.html`;
+    a.download = `receipt-80mm-${receipt.invoice_number || receipt.order_number}.html`;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
@@ -600,62 +639,22 @@ export const PublicOrderTrackerPage: React.FC = () => {
               <CustomerWaitHub lang={lang} isOrderReady={order.status === "READY"} />
             )}
 
-            {/* Official Printable Bill / Receipt (strictly post-payment via server receipt endpoint) */}
+            {/* Official Printable 80mm Thermal Bill / Receipt (strictly post-payment via server receipt endpoint) */}
             {order.show_bill && receipt ? (
-              <div
-                data-testid="customer-printable-bill"
-                className="rounded-2xl border border-border bg-card p-5 space-y-3 shadow-sm print:border-0 print:shadow-none"
-              >
-                <div className="rounded-lg bg-amber-100 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-700 px-3 py-2 text-center">
-                  <div className="text-xs font-extrabold tracking-wide text-[#0B1F3B] dark:text-amber-100">
-                    {receipt.demo_notice || copy.demoReceiptNotice}
-                  </div>
-                  {lang === "ta" && (
-                    <div className="text-[11px] font-semibold text-[#0B1F3B]/80 dark:text-amber-200 mt-0.5">
-                      {copy.demoReceiptNoticeTa}
-                    </div>
-                  )}
-                </div>
-
-                {(receipt.display_name || receipt.order_number) && (
-                  <div className="flex items-center gap-3 pb-3 border-b border-border">
-                    {receipt.logo_url && (
-                      <img
-                        src={receipt.logo_url}
-                        alt={receipt.display_name || "Restaurant logo"}
-                        className="w-10 h-10 rounded-lg object-cover bg-white shrink-0"
-                      />
-                    )}
-                    <div className="min-w-0">
-                      <div className="font-extrabold text-sm text-foreground break-words">
-                        {receipt.display_name || "ServeMyFood"}
-                      </div>
-                      <div className="text-xs text-muted-foreground break-words">
-                        {receipt.branch_name ? `${receipt.branch_name} • ` : ""}
-                        {receipt.invoice_number
-                          ? `${copy.invoiceNumberLabel} ${receipt.invoice_number}`
-                          : `#${receipt.order_number}`}
-                        {receipt.target_label ? ` • ${receipt.target_label}` : ""}
-                      </div>
-                      {receipt.payment_method && (
-                        <div className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 mt-0.5">
-                          {copy.paymentMethodLabel}: {receipt.payment_method}
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between gap-2 flex-wrap">
-                  <h2 className="text-sm font-bold text-foreground">{copy.officialReceiptTitle}</h2>
-                  <div className="print:hidden flex items-center gap-2 flex-wrap">
+              <div className="space-y-3">
+                {/* Action Bar (hidden on print) */}
+                <div className="print:hidden flex items-center justify-between gap-2 flex-wrap px-1">
+                  <h2 className="text-sm font-bold text-foreground">
+                    {copy.officialReceiptTitle} (80mm)
+                  </h2>
+                  <div className="flex items-center gap-2 flex-wrap">
                     <button
                       type="button"
-                      onClick={() => window.print()}
+                      onClick={handlePrint80mmReceipt}
                       className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg bg-[#FF6A00] text-[#0B1F3B] text-xs font-bold flex items-center gap-1.5"
                     >
                       <Printer className="h-3.5 w-3.5" />
-                      <span>{lang === "ta" ? "PDF / பில்" : "Save PDF / Print"}</span>
+                      <span>{lang === "ta" ? "80mm பில் / PDF" : "Print 80mm / PDF"}</span>
                     </button>
                     <button
                       type="button"
@@ -668,30 +667,80 @@ export const PublicOrderTrackerPage: React.FC = () => {
                   </div>
                 </div>
 
-                <ul className="divide-y divide-border">
-                  {receipt.items.map((it, idx) => (
-                    <li key={idx} className="py-2.5 flex items-start justify-between gap-3 text-sm">
-                      <div className="space-y-0.5 min-w-0">
-                        <div className="font-semibold text-foreground break-words">
-                          {it.quantity} × {it.item_name}
-                          {it.variant_name ? ` (${it.variant_name})` : ""}
-                        </div>
-                        {it.options && it.options.length > 0 && (
-                          <div className="text-xs text-muted-foreground">
-                            {it.options.map((o) => o.name).join(", ")}
-                          </div>
-                        )}
+                {/* Authentic 80mm Thermal Receipt Paper */}
+                <div
+                  data-testid="customer-printable-bill"
+                  className="customer-receipt-80mm w-full max-w-[80mm] mx-auto rounded-lg border-2 border-dashed border-gray-300 bg-white text-black p-4 font-mono text-xs space-y-2.5 shadow-sm print:border-0 print:shadow-none"
+                >
+                  <div className="border border-dashed border-gray-500 bg-amber-50 px-2 py-1.5 text-center">
+                    <div className="text-[10px] font-extrabold tracking-wide text-black">
+                      {receipt.demo_notice || copy.demoReceiptNotice}
+                    </div>
+                    {lang === "ta" && (
+                      <div className="text-[10px] font-semibold text-gray-800 mt-0.5">
+                        {copy.demoReceiptNoticeTa}
                       </div>
-                      <div className="font-semibold text-foreground whitespace-nowrap shrink-0">
-                        {formatRupees(it.subtotal_paise)}
-                      </div>
-                    </li>
-                  ))}
-                </ul>
+                    )}
+                  </div>
 
-                <div className="pt-3 border-t border-border flex items-center justify-between text-base font-extrabold">
-                  <span>{copy.totalLabel}</span>
-                  <span>{formatRupees(receipt.total_paise)}</span>
+                  {(receipt.display_name || receipt.order_number) && (
+                    <div className="text-center pb-2.5 border-b border-dashed border-gray-400 space-y-1">
+                      {receipt.logo_url && (
+                        <img
+                          src={receipt.logo_url}
+                          alt={receipt.display_name || "Restaurant logo"}
+                          className="w-10 h-10 rounded-md object-cover bg-white mx-auto"
+                        />
+                      )}
+                      <div className="font-extrabold text-sm text-black break-words">
+                        {receipt.display_name || "ServeMyFood"}
+                      </div>
+                      <div className="text-[11px] text-gray-700 break-words">
+                        {receipt.branch_name ? `${receipt.branch_name} • ` : ""}
+                        {receipt.invoice_number
+                          ? `${copy.invoiceNumberLabel} ${receipt.invoice_number}`
+                          : `#${receipt.order_number}`}
+                        {receipt.target_label ? ` • ${receipt.target_label}` : ""}
+                      </div>
+                      {receipt.payment_method && (
+                        <div className="text-[11px] font-bold text-black">
+                          {copy.paymentMethodLabel}: {receipt.payment_method}
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <ul className="divide-y divide-dashed divide-gray-300">
+                    {receipt.items.map((it, idx) => (
+                      <li key={idx} className="py-1.5 flex items-start justify-between gap-2">
+                        <div className="space-y-0.5 min-w-0">
+                          <div className="font-bold text-black break-words">
+                            {it.quantity} × {it.item_name}
+                            {it.variant_name ? ` (${it.variant_name})` : ""}
+                          </div>
+                          {it.options && it.options.length > 0 && (
+                            <div className="text-[10px] text-gray-600">
+                              {it.options.map((o) => o.name).join(", ")}
+                            </div>
+                          )}
+                        </div>
+                        <div className="font-bold text-black whitespace-nowrap shrink-0">
+                          {formatRupees(it.subtotal_paise)}
+                        </div>
+                      </li>
+                    ))}
+                  </ul>
+
+                  <div className="pt-2 pb-1 border-t border-b border-dashed border-gray-500 flex items-center justify-between text-sm font-extrabold text-black">
+                    <span>{copy.totalLabel}</span>
+                    <span>{formatRupees(receipt.total_paise)}</span>
+                  </div>
+
+                  <div className="text-center text-[10px] text-gray-600 pt-1">
+                    {lang === "ta"
+                      ? "வந்தமைக்கு நன்றி! மீண்டும் வருக."
+                      : "Thank you for dining with us!"}
+                  </div>
                 </div>
               </div>
             ) : (

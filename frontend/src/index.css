@@ -173,4 +173,14 @@
     break-inside: avoid !important;
     page-break-inside: avoid !important;
   }
+  .customer-receipt-80mm {
+    width: 80mm !important;
+    max-width: 80mm !important;
+    margin: 0 auto !important;
+    padding: 3mm !important;
+    border: none !important;
+    box-shadow: none !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
 }
