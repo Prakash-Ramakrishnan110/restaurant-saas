@@ -266,6 +266,39 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
 
 export const STANDEE_TEMPLATE_LIST: StandeeTemplateConfig[] = Object.values(STANDEE_TEMPLATES);
 
+/**
+ * Picks the best matching Hospitality QR Standee template automatically for a business type / target.
+ */
+export function getDefaultTemplateForBusiness(
+  businessType?: string | null,
+  venueProfile?: string | null,
+  targetType?: string | null
+): StandeeTemplateKey {
+  const tType = (targetType || "").toUpperCase();
+  if (tType === "ROOM") return "hotel_room";
+
+  const biz = (businessType || "").toUpperCase();
+  const profile = (venueProfile || "").toUpperCase();
+
+  if (biz === "TEA_SHOP") return "tea_shop";
+  if (biz === "BAKERY") return "bakery";
+  if (biz === "CAFE" || profile === "CAFE") return "cafe";
+  if (biz === "FOOD_COURT" || biz === "FOOD_TRUCK_COURT" || profile === "FOOD_COURT") {
+    return "food_court";
+  }
+  if (biz === "HOTEL" || biz === "HOTEL_RESTAURANT" || profile === "HOTEL_RESTAURANT") {
+    return "hotel_room";
+  }
+  if (biz === "FINE_DINING" || profile === "FINE_DINING") return "fine_dining";
+  if (biz === "BAR" || biz === "PUB_LOUNGE") return "bar";
+  if (biz === "CLOUD_KITCHEN") return "cloud_kitchen";
+  if (biz === "TAKEAWAY" || (tType === "COUNTER" && profile === "QUICK_SERVICE")) {
+    return "takeaway";
+  }
+  if (biz === "CASUAL_DINING" || profile === "CASUAL_DINING") return "casual_dining";
+  return "restaurant";
+}
+
 export interface StandeeCardOptions {
   publicUrl: string;
   businessName: string;

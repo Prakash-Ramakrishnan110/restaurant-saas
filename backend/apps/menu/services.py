@@ -357,17 +357,26 @@ def bulk_create_menu_items(
                 )
 
             if cat_name not in cat_cache:
-                cat = MenuCategory.objects.filter(
-                    tenant=tenant, name__iexact=cat_name.strip()
-                ).first()
+                clean_cat = str(cat_name).strip()
+                cat = MenuCategory.objects.filter(tenant=tenant, name__iexact=clean_cat).first()
                 if not cat:
+                    is_uuid_str = False
                     try:
                         import uuid
 
-                        cat_uuid = uuid.UUID(cat_name.strip())
+                        cat_uuid = uuid.UUID(clean_cat)
+                        is_uuid_str = True
                         cat = MenuCategory.objects.filter(tenant=tenant, id=cat_uuid).first()
                     except (ValueError, TypeError, AttributeError):
                         pass
+                    if not cat and not is_uuid_str:
+                        next_order = MenuCategory.objects.filter(tenant=tenant).count()
+                        cat = MenuCategory.objects.create(
+                            tenant=tenant,
+                            name=clean_cat[:120],
+                            is_active=True,
+                            sort_order=next_order,
+                        )
                 if not cat:
                     raise BusinessRuleError(
                         "CATEGORY_NOT_FOUND",

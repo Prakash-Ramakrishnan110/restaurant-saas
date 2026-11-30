@@ -53,6 +53,7 @@ import {
   resolveTableIdentity,
   resolveStandeeLogoUrl,
   resolveStandeeTheme,
+  getDefaultTemplateForBusiness,
   STANDEE_TEMPLATE_LIST,
   STANDEE_PRINT_DIMENSIONS,
   StandeeCardOptions,
@@ -281,11 +282,15 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           "#FF6A00"
       );
       setLogoLoadError(false);
-      setLogoUrl(
-        resolveStandeeLogoUrl(
-          bData.logo_url || bSettings.logo_url || bData.logo_128_url || bSettings.logo_128_url
-        )
+      const rawLogo = resolveStandeeLogoUrl(
+        bData.logo_url || bSettings.logo_url || bData.logo_128_url || bSettings.logo_128_url
       );
+      if (rawLogo && !rawLogo.startsWith("data:") && !rawLogo.startsWith("blob:")) {
+        const sep = rawLogo.includes("?") ? "&" : "?";
+        setLogoUrl(`${rawLogo}${sep}v=${Date.now()}`);
+      } else {
+        setLogoUrl(rawLogo);
+      }
       setSheetLanguage(bData.document_language || bSettings.document_language || "EN");
       setSheetData(sheetRes.data || []);
     } catch (err: unknown) {
@@ -453,7 +458,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
     }
   };
 
-  // Open Preview Modal with auto-populated Table Name and Table Number
+  // Open Preview Modal with auto-populated Table/Counter/Room identity & business-matched template
   const openPreview = (target: QRCodeItem | SheetDataItem) => {
     const details = getTargetDetails(target, window.location.origin);
     const identity = resolveTableIdentity({
@@ -461,6 +466,14 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
       areaName: details.area,
       targetType: details.targetType,
     });
+    setPreviewTemplate(
+      getDefaultTemplateForBusiness(
+        auth?.activeTenant?.business_type,
+        auth?.activeTenant?.venue_profile,
+        details.targetType
+      )
+    );
+    setPreviewInstruction("");
     setPreviewTableName(identity.tableName);
     const numOnly = details.label.replace(/^(T|Room\s*|Table\s*|Counter\s*)/i, "");
     setPreviewTableNumber(numOnly || details.label);
@@ -1183,25 +1196,45 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
 
                     <div>
                       <label className="font-bold text-foreground block mb-1">
-                        Table / Section Name
+                        {details.targetType === "ROOM"
+                          ? "Floor / Wing Name"
+                          : details.targetType === "COUNTER"
+                            ? "Counter / Area Name"
+                            : "Table / Section Name"}
                       </label>
                       <input
                         type="text"
                         value={previewTableName}
                         onChange={(e) => setPreviewTableName(e.target.value)}
-                        placeholder="e.g. Patio Open, Rooftop"
+                        placeholder={
+                          details.targetType === "ROOM"
+                            ? "e.g. 2nd Floor, Deluxe Wing"
+                            : details.targetType === "COUNTER"
+                              ? "e.g. Tea Counter, Pickup Desk"
+                              : "e.g. Patio Open, Main Dining"
+                        }
                         className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
                       />
                     </div>
                     <div>
                       <label className="font-bold text-foreground block mb-1">
-                        Table / Room Number
+                        {details.targetType === "ROOM"
+                          ? "Room Number"
+                          : details.targetType === "COUNTER"
+                            ? "Counter Number"
+                            : "Table Number"}
                       </label>
                       <input
                         type="text"
                         value={previewTableNumber}
                         onChange={(e) => setPreviewTableNumber(e.target.value)}
-                        placeholder="e.g. 30, T30, Room 101"
+                        placeholder={
+                          details.targetType === "ROOM"
+                            ? "e.g. 101, 204"
+                            : details.targetType === "COUNTER"
+                              ? "e.g. 1, C1"
+                              : "e.g. 12, T12"
+                        }
                         className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
                       />
                     </div>

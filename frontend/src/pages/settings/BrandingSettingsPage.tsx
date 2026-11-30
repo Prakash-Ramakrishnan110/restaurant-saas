@@ -188,8 +188,10 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
           headers: { "Content-Type": "multipart/form-data" },
         }
       );
-      setLogoUrl(res.data.logo_url);
-      setLogo128Url(res.data.logo_128_url);
+      const cacheBust = `?v=${Date.now()}`;
+      setLogoUrl(res.data.logo_url ? `${res.data.logo_url}${cacheBust}` : null);
+      setLogo128Url(res.data.logo_128_url ? `${res.data.logo_128_url}${cacheBust}` : null);
+      setQrRefreshKey((k) => k + 1);
     } catch (err: any) {
       setLogoError(err.error?.message || err.message || "Failed to upload logo.");
     } finally {
@@ -206,6 +208,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
       await apiClient.delete("/business/logo/");
       setLogoUrl(null);
       setLogo128Url(null);
+      setQrRefreshKey((k) => k + 1);
     } catch (err: any) {
       setLogoError(err.error?.message || err.message || "Failed to delete logo.");
     } finally {

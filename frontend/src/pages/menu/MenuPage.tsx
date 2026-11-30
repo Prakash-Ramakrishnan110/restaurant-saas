@@ -234,7 +234,12 @@ export const MenuPage: React.FC = () => {
       );
       await fetchData();
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Bulk import failed.");
+      setErrorMsg(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.message ||
+          err?.message ||
+          "Bulk import failed."
+      );
     } finally {
       setIsLoading(false);
     }
