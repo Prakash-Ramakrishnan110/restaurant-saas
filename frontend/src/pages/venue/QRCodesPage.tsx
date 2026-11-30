@@ -93,7 +93,7 @@ interface SheetDataItem {
 }
 
 // Client-side QR renderer guaranteeing error correction H, dark color, and logo overlay
-export const ClientQRCodeCanvas: React.FC<{
+const ClientQRCodeCanvas: React.FC<{
   value: string;
   size: number;
   logoUrl?: string | null;

@@ -112,9 +112,13 @@ class CreateOrderItemInputSerializer(serializers.Serializer):
     menu_item_id = serializers.UUIDField()
     quantity = serializers.IntegerField(min_value=1, default=1)
     course = serializers.ChoiceField(choices=CourseType.choices, default=CourseType.MAIN)
-    seat_number = serializers.IntegerField(required=False, allow_null=True, min_value=1)
+    seat_number = serializers.IntegerField(
+        required=False, allow_null=True, min_value=1, max_value=4
+    )
     is_fired = serializers.BooleanField(default=True)
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=100
+    )
 
 
 class CreateOrderSerializer(serializers.Serializer):
@@ -127,7 +131,9 @@ class CreateOrderSerializer(serializers.Serializer):
     idempotency_key = serializers.CharField(
         required=False, allow_blank=True, default="", max_length=128
     )
-    notes = serializers.CharField(required=False, allow_blank=True, default="")
+    notes = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=300
+    )
     items = CreateOrderItemInputSerializer(many=True)
 
 
@@ -398,6 +404,9 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
 class SettleBillSerializer(serializers.Serializer):
     payment_method = serializers.ChoiceField(
         choices=PaymentMethod.choices, default=PaymentMethod.CASH
+    )
+    payment_reference = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=64
     )
     amount_tendered_paise = serializers.IntegerField(required=False, min_value=0)
     discount_paise = serializers.IntegerField(required=False, default=0, min_value=0)

@@ -1,4 +1,5 @@
 param(
+    [ValidateSet("staging", "production")]
     [string]$EnvName = "production",
     [string]$ApiBaseUrl = ""
 )
@@ -25,6 +26,7 @@ Push-Location $FrontendDir
 try {
     $env:VITE_NATIVE = "1"
     $env:VITE_API_BASE_URL = $ApiBaseUrl
+    $env:NODE_OPTIONS = "--max-old-space-size=2048"
     npm.cmd run build
     if ($LASTEXITCODE -ne 0) { throw "Frontend native build failed" }
     npx.cmd cap sync android
@@ -33,17 +35,19 @@ try {
     Pop-Location
 }
 
+$gradleTask = if ($EnvName -eq "staging") { "assembleStagingRelease" } else { "assembleProductionRelease" }
 Push-Location $AndroidDir
 try {
-    .\gradlew.bat assembleRelease "-PappVersionCode=$verCode" "-PappVersionName=$verName"
-    if ($LASTEXITCODE -ne 0) { throw "Gradle assembleRelease failed" }
+    .\gradlew.bat $gradleTask "-PappVersionCode=$verCode" "-PappVersionName=$verName"
+    if ($LASTEXITCODE -ne 0) { throw "Gradle $gradleTask failed" }
 } finally {
     Pop-Location
 }
 
-$apkUnsigned = Join-Path $AndroidDir "app\build\outputs\apk\release\app-release-unsigned.apk"
-$apkSigned = Join-Path $AndroidDir "app\build\outputs\apk\release\app-release.apk"
-$apkPath = if (Test-Path $apkSigned) { $apkSigned } elseif (Test-Path $apkUnsigned) { $apkUnsigned } else { throw "Release APK not found" }
+$outDir = Join-Path $AndroidDir "app\build\outputs\apk\$EnvName\release"
+$apkSigned = Join-Path $outDir "app-$EnvName-release.apk"
+$apkUnsigned = Join-Path $outDir "app-$EnvName-release-unsigned.apk"
+$apkPath = if (Test-Path $apkSigned) { $apkSigned } elseif (Test-Path $apkUnsigned) { $apkUnsigned } else { throw "Release APK not found in $outDir" }
 
 $sizeBytes = (Get-Item $apkPath).Length
 $sha256 = (Get-FileHash $apkPath -Algorithm SHA256).Hash
@@ -58,5 +62,5 @@ Size (bytes): $sizeBytes
 Size (MB): $([math]::Round($sizeBytes / 1MB, 2))
 SHA-256: $sha256
 "@
-$report | Set-Content (Join-Path $EvidenceDir "release-apk-info.txt") -Encoding UTF8
+$report | Set-Content (Join-Path $EvidenceDir "release-$EnvName-apk-info.txt") -Encoding UTF8
 Write-Output $report

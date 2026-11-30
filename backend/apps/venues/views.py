@@ -500,6 +500,62 @@ class TableSessionViewSet(
             qs = qs.filter(status=status_filter)
         return qs
 
+    @action(detail=True, methods=["get"], url_path="bill")
+    def bill(self, request: Request, pk: str | None = None) -> Response:
+        """Server-computed session bill (whole paise), optionally grouped by seat (?by=seat)."""
+        from apps.orders.services import calculate_bill
+
+        session = self.get_object()
+        verify_tenant_and_branch_access(request.user, session)
+        by_seat = request.query_params.get("by") == "seat"
+        return Response(calculate_bill(session, by_seat=by_seat))
+
+    @action(detail=True, methods=["get"], url_path="upi-qr")
+    def upi_qr(self, request: Request, pk: str | None = None) -> Response:
+        """Build server-authoritative UPI payment URI for a table session (or seat)."""
+        from apps.orders.services import calculate_bill
+        from apps.orders.upi_utils import build_upi_payment_uri
+
+        session = self.get_object()
+        verify_tenant_and_branch_access(request.user, session)
+        seat_raw = request.query_params.get("seat")
+        seat_num: int | None = None
+        if seat_raw is not None and str(seat_raw).strip() != "":
+            try:
+                seat_num = int(seat_raw)
+            except ValueError:
+                raise ValidationError({"seat": "Seat must be an integer between 1 and 4."}) from None
+            if seat_num < 1 or seat_num > 4:
+                raise ValidationError({"seat": "Seat must be between 1 and 4."})
+
+        bill = calculate_bill(session, by_seat=(seat_num is not None))
+        if seat_num is not None:
+            seat_row = next(
+                (s for s in bill.get("seat_subtotals", []) if s["seat_number"] == seat_num),
+                None,
+            )
+            amount_paise = int(seat_row["subtotal_paise"]) if seat_row else 0
+            label = f"Table {bill['table_label']} C{seat_num}"
+        else:
+            amount_paise = int(bill["total_paise"])
+            label = f"Table {bill['table_label']}"
+
+        upi_uri = build_upi_payment_uri(
+            upi_id=session.branch.upi_id,
+            payee_name=session.branch.name,
+            amount_paise=amount_paise,
+            transaction_ref=f"{session.session_code}-{label}",
+        )
+        return Response(
+            {
+                "upi_uri": upi_uri,
+                "upi_id": session.branch.upi_id,
+                "amount_paise": amount_paise,
+                "label": label,
+                "require_upi_reference": bool(session.branch.require_upi_reference),
+            }
+        )
+
     @action(detail=False, methods=["post"], url_path="open")
     def open(self, request: Request) -> Response:
         serializer = OpenSessionSerializer(data=request.data)

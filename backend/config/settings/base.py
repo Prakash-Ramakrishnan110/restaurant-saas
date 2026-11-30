@@ -58,6 +58,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "apps.core.middleware.SecurityHeadersMiddleware",
     "corsheaders.middleware.CorsMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -125,16 +126,46 @@ if _db_url.startswith("${{"):
 if not _db_url:
     _pg_host = env.str("PGHOST", default="").strip() or env.str("DB_HOST", default="").strip()
     if _pg_host and not _pg_host.startswith("${{"):
-        _pg_user = env.str("PGUSER", default="postgres").strip()
-        _pg_pass = env.str("PGPASSWORD", default="postgres").strip()
-        _pg_port = env.int("PGPORT", default=5432)
-        _pg_name = env.str("PGDATABASE", default="railway").strip()
+        _pg_user = env.str("PGUSER", default=env.str("DB_USER", default="postgres")).strip()
+        _pg_pass = env.str("PGPASSWORD", default=env.str("DB_PASSWORD", default="postgres")).strip()
+        _pg_port = env.int("PGPORT", default=env.int("DB_PORT", default=5432))
+        _pg_name = env.str("PGDATABASE", default=env.str("DB_NAME", default="fusion_saas")).strip()
         _db_url = f"postgres://{_pg_user}:{_pg_pass}@{_pg_host}:{_pg_port}/{_pg_name}"
     else:
         POSTGRES_HOST_PORT = env.int("POSTGRES_HOST_PORT", default=5436)
         _db_url = f"postgres://{env.str('DB_USER', 'postgres')}:{env.str('DB_PASSWORD', 'postgres')}@{env.str('DB_HOST', '127.0.0.1')}:{env.int('DB_PORT', POSTGRES_HOST_PORT)}/{env.str('DB_NAME', 'fusion_saas')}"
 
 DATABASES = {"default": env.db_url_config(_db_url)}
+
+
+def enforce_non_prod_db_guard(
+    env_name: str, db_host: str, prod_hosts: list[str] | None = None
+) -> None:
+    """Refuse to start local/dev/test against Railway or configured PROD_HOSTS database hosts."""
+    clean_env = (env_name or "").strip().lower()
+    if clean_env not in ("local", "development", "dev", "test"):
+        return
+    host_l = (db_host or "").strip().lower()
+    if not host_l:
+        return
+    blocked = [h.strip().lower() for h in (prod_hosts or []) if h and h.strip()]
+    if "railway.app" in host_l or "rlwy.net" in host_l or any(b in host_l for b in blocked):
+        raise RuntimeError(
+            f"REFUSING TO START: ENV={clean_env!r} must not connect to production DB host {host_l!r}."
+        )
+
+
+_runtime_env = env.str("ENV", default="").strip().lower()
+if not _runtime_env:
+    _dsm = env.str("DJANGO_SETTINGS_MODULE", default="")
+    if _dsm.endswith(".dev"):
+        _runtime_env = "development"
+    elif _dsm.endswith(".test"):
+        _runtime_env = "test"
+_prod_hosts = env.list(
+    "PROD_HOSTS", default=["servemyfood.up.railway.app", "api.servemyfood.in"]
+)
+enforce_non_prod_db_guard(_runtime_env, str(DATABASES["default"].get("HOST", "")), _prod_hosts)
 
 # Redis & Channels Layer
 REDIS_URL = (

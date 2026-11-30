@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../docs/openapi.json -o src/types/api.ts",
     "lint": "eslint src",
+    "check:unused-exports": "node ../scripts/check_unused_exports.mjs",
     "format:check": "prettier --check \"src/**/*.{ts,tsx,css,json}\"",
     "format": "prettier --write \"src/**/*.{ts,tsx,css,json}\"",
     "typecheck": "tsc --noEmit",

@@ -163,6 +163,8 @@ export const FloorPOSPage: React.FC = () => {
   const [upiQrOpen, setUpiQrOpen] = useState<boolean>(false);
   const [upiQrAmountPaise, setUpiQrAmountPaise] = useState<number>(0);
   const [upiQrLabel, setUpiQrLabel] = useState<string>("");
+  const [upiQrUri, setUpiQrUri] = useState<string>("");
+  const [serverSessionBill, setServerSessionBill] = useState<BillCalculation | null>(null);
   const [seatSheetTable, setSeatSheetTable] = useState<DiningTableItem | null>(null);
   const [cleaningConfirmTable, setCleaningConfirmTable] = useState<DiningTableItem | null>(null);
   const [reservedInfoTable, setReservedInfoTable] = useState<DiningTableItem | null>(null);
@@ -467,7 +469,24 @@ export const FloorPOSPage: React.FC = () => {
 
   useLiveSync(() => {
     void fetchLiveFloor();
+    if (selectedSessionId) {
+      void ordersApi
+        .getTableSessionBill(selectedSessionId, true)
+        .then((res) => setServerSessionBill(res.data))
+        .catch(() => null);
+    }
   });
+
+  useEffect(() => {
+    if (!selectedSessionId) {
+      setServerSessionBill(null);
+      return;
+    }
+    void ordersApi
+      .getTableSessionBill(selectedSessionId, true)
+      .then((res) => setServerSessionBill(res.data))
+      .catch(() => setServerSessionBill(null));
+  }, [selectedSessionId, allOrdersList.length]);
 
   const handleSeatGuests = async () => {
     if (!selectedTable) return;
@@ -1063,33 +1082,10 @@ export const FloorPOSPage: React.FC = () => {
                         o.status !== "CANCELLED")
                     );
                   });
-                  const runningEstimate = tableOrders.reduce(
-                    (sum: number, o: any) => sum + Number(o.total_paise || 0),
-                    0
-                  );
-                  const estGstPaise = Math.round(runningEstimate * 0.05);
-                  const estWithTaxPaise = runningEstimate + estGstPaise;
+                  const runningEstimate = Number(serverSessionBill?.total_paise ?? 0);
                   const billTime = selectedSessionId ? billRequestedAtMap[selectedSessionId] : null;
-
-                  // Group items by customer/seat when multiple parties share the same table
-                  const customerTotals = new Map<number, { totalPaise: number; itemCount: number }>();
-                  tableOrders.forEach((ord: any) => {
-                    (ord.items || []).forEach((it: any) => {
-                      const seat = Number(it.seat_number || 0);
-                      if (seat > 0) {
-                        const prev = customerTotals.get(seat) || { totalPaise: 0, itemCount: 0 };
-                        const linePaise =
-                          Number(it.subtotal_paise || 0) ||
-                          Number(it.unit_price_paise || 0) * Number(it.quantity || 1);
-                        customerTotals.set(seat, {
-                          totalPaise: prev.totalPaise + linePaise,
-                          itemCount: prev.itemCount + Number(it.quantity || 1),
-                        });
-                      }
-                    });
-                  });
-                  const customerList = Array.from(customerTotals.entries()).sort(
-                    (a, b) => a[0] - b[0]
+                  const customerList = (serverSessionBill?.seat_subtotals || []).filter(
+                    (s) => s.seat_number !== null && s.seat_number > 0
                   );
 
                   return (
@@ -1103,11 +1099,9 @@ export const FloorPOSPage: React.FC = () => {
                             <p className="text-2xl font-extrabold text-foreground tabular-nums">
                               {formatRupees(runningEstimate)}
                             </p>
-                            {runningEstimate > 0 && (
-                              <p className="text-[11px] text-muted-foreground tabular-nums">
-                                Est. with 5% GST: {formatRupees(estWithTaxPaise)}
-                              </p>
-                            )}
+                            <p className="text-[11px] text-muted-foreground">
+                              DEMO RECEIPT - NOT A TAX INVOICE
+                            </p>
                           </div>
                           {billTime ? (
                             <span className="px-3 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">
@@ -1132,15 +1126,25 @@ export const FloorPOSPage: React.FC = () => {
                           <Button
                             type="button"
                             variant="outline"
-                            onClick={() => {
-                              setUpiQrLabel(`Table ${selectedTable.label}`);
-                              setUpiQrAmountPaise(estWithTaxPaise);
-                              setUpiQrOpen(true);
+                            onClick={async () => {
+                              if (!selectedSessionId) return;
+                              try {
+                                const res = await ordersApi.getTableSessionUpiQr(selectedSessionId);
+                                setUpiQrUri(res.data.upi_uri);
+                                setUpiQrLabel(res.data.label);
+                                setUpiQrAmountPaise(res.data.amount_paise);
+                                setUpiQrOpen(true);
+                              } catch {
+                                setUpiQrUri("");
+                                setUpiQrLabel(`Table ${selectedTable.label}`);
+                                setUpiQrAmountPaise(runningEstimate);
+                                setUpiQrOpen(true);
+                              }
                             }}
                             className="w-full min-h-[44px] rounded-xl font-bold text-xs gap-2 border-dashed"
                           >
                             <QrCode className="h-4 w-4 text-[#FF6A00]" />
-                            Show UPI QR ({formatRupees(estWithTaxPaise)})
+                            Show UPI QR ({formatRupees(runningEstimate)})
                           </Button>
                         )}
                       </div>
@@ -1154,8 +1158,8 @@ export const FloorPOSPage: React.FC = () => {
                             </h3>
                           </div>
                           <div className="space-y-2">
-                            {customerList.map(([seat, info]) => {
-                              const custWithTax = info.totalPaise + Math.round(info.totalPaise * 0.05);
+                            {customerList.map((seatInfo) => {
+                              const seat = Number(seatInfo.seat_number);
                               return (
                                 <div
                                   key={seat}
@@ -1163,10 +1167,11 @@ export const FloorPOSPage: React.FC = () => {
                                 >
                                   <div>
                                     <p className="text-sm font-extrabold text-foreground">
-                                      Customer {seat}
+                                      {seatInfo.label}
                                     </p>
                                     <p className="text-xs text-muted-foreground tabular-nums">
-                                      {info.itemCount} items · {formatRupees(info.totalPaise)}
+                                      {seatInfo.items_count} items ·{" "}
+                                      {formatRupees(seatInfo.subtotal_paise)}
                                     </p>
                                   </div>
                                   <div className="flex items-center gap-1.5">
@@ -1176,7 +1181,7 @@ export const FloorPOSPage: React.FC = () => {
                                       variant="outline"
                                       onClick={() => {
                                         setUpiQrLabel(`Table ${selectedTable.label} · Customer ${seat}`);
-                                        setUpiQrAmountPaise(custWithTax);
+                                        setUpiQrAmountPaise(seatInfo.subtotal_paise);
                                         setUpiQrOpen(true);
                                       }}
                                       className="h-9 px-2.5 rounded-lg text-xs font-bold gap-1"
@@ -1364,355 +1369,7 @@ export const FloorPOSPage: React.FC = () => {
                 venueName={activeTenant?.tenant_name || "ServeMyFood"}
                 label={upiQrLabel || `Table ${selectedTable.label}`}
                 amountPaise={upiQrAmountPaise}
-              />
-            </div>
-          ) : nativeStep === "TABLE_DETAIL" && selectedTable ? (
-            /* Stage 2.2: Table Detail */
-            <div className="flex-1 flex flex-col min-h-0 pb-28" data-testid="native-table-detail">
-              <div className="bg-[#0B1F3B] text-white px-3.5 py-2.5 flex items-center justify-between gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNativeStep("TABLES")}
-                  className="flex items-center gap-2 min-h-[44px] text-sm font-bold"
-                >
-                  <ArrowLeft className="h-4 w-4" />
-                  <span>
-                    {selectedTable.label} · {guestCount} guests
-                  </span>
-                </button>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    aria-label="Refresh table"
-                    onClick={() => void handleManualRefresh()}
-                    className="p-2 rounded bg-white/10 text-white"
-                  >
-                    <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setTransferModalOpen(true)}
-                    className="text-xs font-bold text-[#FF6A00] px-2.5 py-1.5 rounded bg-white/10"
-                  >
-                    Transfer
-                  </button>
-                </div>
-              </div>
-
-              <div className="p-4 space-y-4 overflow-y-auto">
-                {(() => {
-                  const tableOrders = allOrdersList.filter((o: any) => {
-                    const ordSessionId = o.table_session_id || o.table_session;
-                    const ordTableLabel = getOrderTableLabel(o);
-                    return (
-                      (selectedSessionId && ordSessionId === selectedSessionId) ||
-                      (selectedTable.label &&
-                        ordTableLabel === selectedTable.label &&
-                        o.status !== "BILLED" &&
-                        o.status !== "CANCELLED")
-                    );
-                  });
-                  const runningEstimate = tableOrders.reduce(
-                    (sum: number, o: any) => sum + Number(o.total_paise || 0),
-                    0
-                  );
-                  const estGstPaise = Math.round(runningEstimate * 0.05);
-                  const estWithTaxPaise = runningEstimate + estGstPaise;
-                  const billTime = selectedSessionId ? billRequestedAtMap[selectedSessionId] : null;
-
-                  // Group items by customer/seat when multiple parties share the same table
-                  const customerTotals = new Map<number, { totalPaise: number; itemCount: number }>();
-                  tableOrders.forEach((ord: any) => {
-                    (ord.items || []).forEach((it: any) => {
-                      const seat = Number(it.seat_number || 0);
-                      if (seat > 0) {
-                        const prev = customerTotals.get(seat) || { totalPaise: 0, itemCount: 0 };
-                        const linePaise =
-                          Number(it.subtotal_paise || 0) ||
-                          Number(it.unit_price_paise || 0) * Number(it.quantity || 1);
-                        customerTotals.set(seat, {
-                          totalPaise: prev.totalPaise + linePaise,
-                          itemCount: prev.itemCount + Number(it.quantity || 1),
-                        });
-                      }
-                    });
-                  });
-                  const customerList = Array.from(customerTotals.entries()).sort(
-                    (a, b) => a[0] - b[0]
-                  );
-
-                  return (
-                    <>
-                      <div className="rounded-2xl border border-border bg-card p-4 space-y-3">
-                        <div className="flex items-start justify-between gap-3">
-                          <div>
-                            <p className="text-xs font-semibold text-muted-foreground">
-                              Running total (estimate)
-                            </p>
-                            <p className="text-2xl font-extrabold text-foreground tabular-nums">
-                              {formatRupees(runningEstimate)}
-                            </p>
-                            {runningEstimate > 0 && (
-                              <p className="text-[11px] text-muted-foreground tabular-nums">
-                                Est. with 5% GST: {formatRupees(estWithTaxPaise)}
-                              </p>
-                            )}
-                          </div>
-                          {billTime ? (
-                            <span className="px-3 py-2 rounded-xl bg-blue-50 text-blue-900 border border-blue-200 text-xs font-bold">
-                              Bill requested {billTime}
-                            </span>
-                          ) : (
-                            <Button
-                              type="button"
-                              variant="outline"
-                              onClick={() => {
-                                setBillRequestSeat(null);
-                                setRequestBillConfirmOpen(true);
-                              }}
-                              className="min-h-[48px] px-3.5 rounded-xl font-bold text-sm gap-1.5"
-                            >
-                              <Receipt className="h-4 w-4" />
-                              Request bill
-                            </Button>
-                          )}
-                        </div>
-                        {runningEstimate > 0 && (
-                          <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() => {
-                              setUpiQrLabel(`Table ${selectedTable.label}`);
-                              setUpiQrAmountPaise(estWithTaxPaise);
-                              setUpiQrOpen(true);
-                            }}
-                            className="w-full min-h-[44px] rounded-xl font-bold text-xs gap-2 border-dashed"
-                          >
-                            <QrCode className="h-4 w-4 text-[#FF6A00]" />
-                            Show UPI QR ({formatRupees(estWithTaxPaise)})
-                          </Button>
-                        )}
-                      </div>
-
-                      {customerList.length > 0 && (
-                        <div className="rounded-2xl border border-border bg-card p-3.5 space-y-2.5">
-                          <div className="flex items-center justify-between">
-                            <h3 className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground flex items-center gap-1.5">
-                              <Users className="h-3.5 w-3.5 text-[#FF6A00]" />
-                              Split by Customer ({customerList.length})
-                            </h3>
-                          </div>
-                          <div className="space-y-2">
-                            {customerList.map(([seat, info]) => {
-                              const custWithTax = info.totalPaise + Math.round(info.totalPaise * 0.05);
-                              return (
-                                <div
-                                  key={seat}
-                                  className="flex items-center justify-between gap-2 rounded-xl bg-muted/40 px-3 py-2"
-                                >
-                                  <div>
-                                    <p className="text-sm font-extrabold text-foreground">
-                                      Customer {seat}
-                                    </p>
-                                    <p className="text-xs text-muted-foreground tabular-nums">
-                                      {info.itemCount} items · {formatRupees(info.totalPaise)}
-                                    </p>
-                                  </div>
-                                  <div className="flex items-center gap-1.5">
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        setUpiQrLabel(`Table ${selectedTable.label} · Customer ${seat}`);
-                                        setUpiQrAmountPaise(custWithTax);
-                                        setUpiQrOpen(true);
-                                      }}
-                                      className="h-9 px-2.5 rounded-lg text-xs font-bold gap-1"
-                                    >
-                                      <QrCode className="h-3.5 w-3.5 text-[#FF6A00]" />
-                                      UPI
-                                    </Button>
-                                    <Button
-                                      type="button"
-                                      size="sm"
-                                      variant="outline"
-                                      onClick={() => {
-                                        setBillRequestSeat(seat);
-                                        setRequestBillConfirmOpen(true);
-                                      }}
-                                      className="h-9 px-2.5 rounded-lg text-xs font-bold gap-1"
-                                    >
-                                      <Receipt className="h-3.5 w-3.5" />
-                                      Bill
-                                    </Button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        </div>
-                      )}
-
-                      <Button
-                        type="button"
-                        onClick={() => setNativeStep("TAKE_ORDER")}
-                        className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base gap-2"
-                      >
-                        <Plus className="h-5 w-5" />
-                        Add items
-                      </Button>
-
-                      <div className="space-y-2.5">
-                        <h3 className="text-sm font-extrabold text-foreground">
-                          Rounds ({tableOrders.length})
-                        </h3>
-                        {tableOrders.length === 0 ? (
-                          <div className="rounded-2xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">
-                            No dishes ordered yet. Tap Add items above.
-                          </div>
-                        ) : (
-                          tableOrders.map((ord: any, idx: number) => (
-                            <div
-                              key={ord.id}
-                              className="rounded-2xl border border-border bg-card p-3.5 space-y-2"
-                            >
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="text-sm font-extrabold">
-                                  Round {idx + 1} · {ord.order_number}
-                                </span>
-                                <Badge variant="outline" className="text-xs font-bold">
-                                  {ord.status}
-                                </Badge>
-                              </div>
-                              <div className="space-y-1">
-                                {(ord.items || []).map((it: any, iIdx: number) => (
-                                  <div key={it.id || iIdx} className="text-xs text-muted-foreground">
-                                    <span className="font-semibold text-foreground">
-                                      {it.quantity}× {it.item_name}
-                                    </span>
-                                    {it.seat_number ? (
-                                      <span className="ml-1.5 px-1.5 py-0.5 rounded bg-blue-50 text-blue-800 dark:bg-blue-950/40 dark:text-blue-300 text-[10px] font-bold">
-                                        Customer {it.seat_number}
-                                      </span>
-                                    ) : null}
-                                    {it.notes ? (
-                                      <span className="block text-[11px] text-amber-700 dark:text-amber-400 font-medium pl-2">
-                                        Note: {it.notes}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                ))}
-                              </div>
-                              {ord.notes ? (
-                                <p className="text-[11px] font-semibold text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1 rounded-lg">
-                                  Kitchen note: {ord.notes}
-                                </p>
-                              ) : null}
-                            </div>
-                          ))
-                        )}
-                      </div>
-                    </>
-                  );
-                })()}
-              </div>
-
-              <BottomSheet
-                open={requestBillConfirmOpen}
-                onClose={() => setRequestBillConfirmOpen(false)}
-                title={
-                  billRequestSeat
-                    ? `Request bill · ${selectedTable.label} (Customer ${billRequestSeat})`
-                    : `Request bill for ${selectedTable.label}?`
-                }
-              >
-                <div className="space-y-4">
-                  <p className="text-sm text-muted-foreground">
-                    {billRequestSeat
-                      ? `Notifies the cashier to split and print Customer ${billRequestSeat}'s bill while other guests stay seated.`
-                      : "Notifies the cashier to prepare and print the guest bill."}
-                  </p>
-                  <div className="space-y-1.5">
-                    <p className="text-xs font-bold text-muted-foreground">
-                      Guest payment preference
-                    </p>
-                    <div className="grid grid-cols-4 gap-2">
-                      {(["UPI", "CASH", "CARD", "SPLIT"] as const).map((pref) => (
-                        <button
-                          key={pref}
-                          type="button"
-                          onClick={() => setBillPaymentHint(pref)}
-                          className={`min-h-[44px] rounded-xl text-xs font-extrabold border transition-all ${
-                            billPaymentHint === pref
-                              ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                              : "bg-card text-foreground border-border"
-                          }`}
-                        >
-                          {pref === "CASH"
-                            ? "Cash"
-                            : pref === "CARD"
-                              ? "Card"
-                              : pref === "SPLIT"
-                                ? "Split"
-                                : "UPI"}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-3 pt-1">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setRequestBillConfirmOpen(false)}
-                      className="flex-1 min-h-[52px] rounded-xl font-bold text-sm"
-                    >
-                      Cancel
-                    </Button>
-                    <Button
-                      type="button"
-                      disabled={submitting}
-                      onClick={async () => {
-                        setSubmitting(true);
-                        try {
-                          await ordersApi.requestServiceCall(selectedTable.id, "BILL");
-                          const nowStr = new Date().toLocaleTimeString([], {
-                            hour: "2-digit",
-                            minute: "2-digit",
-                          });
-                          if (selectedSessionId && !billRequestSeat) {
-                            setBillRequestedAtMap((prev) => ({
-                              ...prev,
-                              [selectedSessionId]: nowStr,
-                            }));
-                          }
-                          setRequestBillConfirmOpen(false);
-                          setSuccessToast(
-                            billRequestSeat
-                              ? `Bill requested for ${selectedTable.label} · Customer ${billRequestSeat} (${billPaymentHint})`
-                              : `Bill requested for ${selectedTable.label} (${billPaymentHint})`
-                          );
-                          triggerLiveSync({ type: "table.updated" });
-                        } catch {
-                          setErrorToast("Could not send bill request.");
-                        } finally {
-                          setSubmitting(false);
-                        }
-                      }}
-                      className="flex-1 min-h-[52px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm"
-                    >
-                      {submitting ? "Sending..." : "Request bill"}
-                    </Button>
-                  </div>
-                </div>
-              </BottomSheet>
-
-              <UpiQrSheet
-                open={upiQrOpen}
-                onClose={() => setUpiQrOpen(false)}
-                venueName={activeTenant?.tenant_name || "ServeMyFood"}
-                label={upiQrLabel || `Table ${selectedTable.label}`}
-                amountPaise={upiQrAmountPaise}
+                upiUri={upiQrUri}
               />
             </div>
           ) : (
@@ -2011,6 +1668,7 @@ export const FloorPOSPage: React.FC = () => {
                         </div>
                         <Input
                           value={line.notes || ""}
+                          maxLength={100}
                           onChange={(e) => updateItemNotes(line.menu_item_id, e.target.value)}
                           placeholder="Custom prep note (e.g. no peanuts, less oil)"
                           className="h-10 rounded-lg text-xs"
@@ -2023,6 +1681,7 @@ export const FloorPOSPage: React.FC = () => {
                       </label>
                       <Input
                         value={orderNotes}
+                        maxLength={300}
                         onChange={(e) => setOrderNotes(e.target.value)}
                         placeholder="e.g. Serve starters first, birthday cake later"
                         className="h-10 rounded-lg text-xs"

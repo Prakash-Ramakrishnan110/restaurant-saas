@@ -81,6 +81,8 @@ class Branch(TenantOwnedModel):
     phone = models.CharField(max_length=32, blank=True)
     is_active = models.BooleanField(default=True)
     operating_hours = models.JSONField(default=dict, blank=True)
+    upi_id = models.CharField(max_length=60, blank=True, default="")
+    require_upi_reference = models.BooleanField(default=True)
 
     class Meta:
         ordering = ["name"]

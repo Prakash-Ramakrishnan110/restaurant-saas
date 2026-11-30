@@ -753,8 +753,9 @@ def calculate_bill(
     table_session: TableSession,
     discount_paise: int = 0,
     is_hotel_room: bool | None = None,
+    by_seat: bool = False,
 ) -> dict[str, Any]:
-    """Calculates authoritative bill breakdown for an active table/room session including GST."""
+    """Calculates authoritative bill breakdown for an active table/room session in whole paise."""
     from apps.tenants.models import BusinessSettings
 
     prev_tenant = get_current_tenant()
@@ -774,6 +775,7 @@ def calculate_bill(
         ).prefetch_related("items")
 
         items_summary: list[dict[str, Any]] = []
+        seat_buckets: dict[int | None, dict[str, int]] = {}
         subtotal_paise = 0
         has_room_service_order = False
 
@@ -790,9 +792,15 @@ def calculate_bill(
                         "unit_price_paise": it.unit_price_paise,
                         "subtotal_paise": it.subtotal_paise,
                         "course": it.course,
+                        "seat_number": it.seat_number,
                     }
                 )
                 subtotal_paise += it.subtotal_paise
+                bucket = seat_buckets.setdefault(
+                    it.seat_number, {"items_count": 0, "subtotal_paise": 0}
+                )
+                bucket["items_count"] += int(it.quantity)
+                bucket["subtotal_paise"] += int(it.subtotal_paise)
 
         if is_hotel_room is None:
             table_type = (
@@ -811,7 +819,7 @@ def calculate_bill(
         clean_discount = min(subtotal_paise, max(0, int(discount_paise)))
         tax_info = _compute_tax_breakdown(subtotal_paise - clean_discount, gst_rate, tax_mode)
 
-        return {
+        result: dict[str, Any] = {
             "table_label": (table_session.table.label if table_session.table else "N/A"),
             "session_code": table_session.session_code,
             "is_hotel_room": bool(is_hotel_room),
@@ -827,6 +835,21 @@ def calculate_bill(
             "tax_paise": tax_info["tax_paise"],
             "total_paise": tax_info["total_paise"],
         }
+        if by_seat:
+            ordered_keys = sorted(
+                seat_buckets.keys(),
+                key=lambda k: (1, 0) if k is None else (0, k),
+            )
+            result["seat_subtotals"] = [
+                {
+                    "seat_number": seat_key,
+                    "label": f"Customer {seat_key}" if seat_key is not None else "Table",
+                    "items_count": seat_buckets[seat_key]["items_count"],
+                    "subtotal_paise": seat_buckets[seat_key]["subtotal_paise"],
+                }
+                for seat_key in ordered_keys
+            ]
+        return result
     finally:
         if token is not None:
             reset_current_tenant(token)
@@ -842,6 +865,7 @@ def settle_bill(
     notes: str = "",
     customer_id: Any = None,
     redeem_loyalty_points: int = 0,
+    payment_reference: str = "",
 ) -> BillInvoice:
     """Settles an active table bill, processes guest loyalty points, generates invoice, and frees the table."""
     from apps.orders.models import Customer
@@ -894,6 +918,21 @@ def settle_bill(
             is_hotel_room=(True if payment_method == PaymentMethod.ROOM_FOLIO else None),
         )
         total_paise = final_calc["total_paise"]
+
+        clean_ref = (payment_reference or "").strip()
+        if (
+            payment_method == PaymentMethod.UPI
+            and getattr(table_session.branch, "require_upi_reference", True)
+            and len(clean_ref) < 4
+        ):
+            raise ValidationError(
+                {
+                    "payment_reference": (
+                        "UPI bank transaction reference (at least 4 characters) is required "
+                        "before confirming payment."
+                    )
+                }
+            )
 
         if amount_tendered_paise is not None and amount_tendered_paise < total_paise:
             raise ValidationError(
@@ -950,6 +989,7 @@ def settle_bill(
             total_paise=total_paise,
             snapshot_lines=snapshot_lines,
             payment_method=payment_method,
+            payment_reference=clean_ref,
             amount_tendered_paise=amount_tendered_paise,
             change_due_paise=change_due_paise,
             is_settled=True,
@@ -1027,6 +1067,7 @@ def settle_order_bill(
     user_membership: Membership | None = None,
     discount_paise: int = 0,
     notes: str = "",
+    payment_reference: str = "",
 ) -> BillInvoice:
     """Settles a direct counter / takeaway order without table session."""
     prev_tenant = get_current_tenant()
@@ -1037,6 +1078,21 @@ def settle_order_bill(
             raise ValidationError({"order": "Order is already settled and completed."})
 
         total_paise = max(0, order.total_paise - discount_paise)
+        clean_ref = (payment_reference or "").strip()
+        if (
+            payment_method == PaymentMethod.UPI
+            and getattr(order.branch, "require_upi_reference", True)
+            and len(clean_ref) < 4
+        ):
+            raise ValidationError(
+                {
+                    "payment_reference": (
+                        "UPI bank transaction reference (at least 4 characters) is required "
+                        "before confirming payment."
+                    )
+                }
+            )
+
         if amount_tendered_paise is not None and amount_tendered_paise < total_paise:
             raise ValidationError(
                 {
@@ -1078,6 +1134,7 @@ def settle_order_bill(
             total_paise=total_paise,
             snapshot_lines=snapshot_lines,
             payment_method=payment_method,
+            payment_reference=clean_ref,
             amount_tendered_paise=amount_tendered_paise,
             change_due_paise=change_due_paise,
             is_settled=True,

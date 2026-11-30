@@ -16,6 +16,26 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    buildFeatures {
+        buildConfig true
+    }
+    flavorDimensions = ["env"]
+    productFlavors {
+        staging {
+            dimension "env"
+            applicationIdSuffix ".staging"
+            versionNameSuffix "-staging"
+            resValue "string", "app_name", "ServeMyFood STAGING"
+            resValue "string", "title_activity_main", "ServeMyFood STAGING"
+            buildConfigField "String", "API_BASE_URL", '"https://staging-api.servemyfood.in"'
+        }
+        production {
+            dimension "env"
+            resValue "string", "app_name", "ServeMyFood Staff"
+            resValue "string", "title_activity_main", "ServeMyFood Staff"
+            buildConfigField "String", "API_BASE_URL", '"https://servemyfood.up.railway.app"'
+        }
+    }
     signingConfigs {
         release {
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")

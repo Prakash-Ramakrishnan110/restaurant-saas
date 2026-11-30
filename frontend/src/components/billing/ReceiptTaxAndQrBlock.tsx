@@ -17,17 +17,8 @@ interface TaxBreakdownProps {
 export const ReceiptTaxBreakdown: React.FC<TaxBreakdownProps> = ({
   subtotalPaise,
   discountPaise = 0,
-  taxablePaise = 0,
-  cgstPaise = 0,
-  sgstPaise = 0,
-  taxPaise = 0,
-  taxRatePercent = 0,
-  taxMode = "INCLUSIVE",
   totalPaise,
 }) => {
-  const rateNum = Number(taxRatePercent || 0);
-  const halfRate = (rateNum / 2).toFixed(rateNum % 2 === 0 ? 1 : 2);
-
   return (
     <div className="py-1 text-xs space-y-0.5">
       <div className="flex justify-between">
@@ -39,22 +30,6 @@ export const ReceiptTaxBreakdown: React.FC<TaxBreakdownProps> = ({
           <span>Discount:</span>
           <span>-{formatRupees(discountPaise)}</span>
         </div>
-      )}
-      {taxPaise > 0 && (
-        <>
-          <div className="flex justify-between text-gray-600">
-            <span>Taxable Amt ({taxMode === "INCLUSIVE" ? "Incl." : "Excl."}):</span>
-            <span>{formatRupees(taxablePaise)}</span>
-          </div>
-          <div className="flex justify-between text-gray-600">
-            <span>CGST ({halfRate}%):</span>
-            <span>{formatRupees(cgstPaise)}</span>
-          </div>
-          <div className="flex justify-between text-gray-600">
-            <span>SGST ({halfRate}%):</span>
-            <span>{formatRupees(sgstPaise)}</span>
-          </div>
-        </>
       )}
       <div className="flex justify-between font-black text-sm pt-1 border-t border-black">
         <span>NET TOTAL:</span>

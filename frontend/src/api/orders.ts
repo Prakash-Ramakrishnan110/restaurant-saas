@@ -108,6 +108,14 @@ export interface BillItemSummary {
   unit_price_paise: number;
   subtotal_paise: number;
   course: string;
+  seat_number?: number | null;
+}
+
+export interface SeatSubtotal {
+  seat_number: number | null;
+  label: string;
+  items_count: number;
+  subtotal_paise: number;
 }
 
 export interface BillCalculation {
@@ -125,6 +133,7 @@ export interface BillCalculation {
   sgst_paise?: number;
   tax_paise?: number;
   total_paise: number;
+  seat_subtotals?: SeatSubtotal[];
 }
 
 export interface InvoiceRefundRecord {
@@ -263,6 +272,7 @@ export interface BillInvoice {
 
 export interface SettleBillPayload {
   payment_method: "CASH" | "UPI" | "CARD" | "ROOM_FOLIO";
+  payment_reference?: string;
   amount_tendered_paise?: number;
   discount_paise?: number;
   customer_id?: string | null;
@@ -359,8 +369,26 @@ export const ordersApi = {
   bumpKDSTicket: (orderId: string) =>
     apiClient.post<{ order_id: string; status: string }>(`/orders/kds/${orderId}/bump/`),
 
-  getSessionBill: (sessionId: string) =>
-    apiClient.get<BillCalculation>(`/orders/billing/session/${sessionId}/`),
+  getSessionBill: (sessionId: string, bySeat = false) =>
+    apiClient.get<BillCalculation>(`/orders/billing/session/${sessionId}/`, {
+      params: bySeat ? { by: "seat" } : undefined,
+    }),
+
+  getTableSessionBill: (sessionId: string, bySeat = true) =>
+    apiClient.get<BillCalculation>(`/table-sessions/${sessionId}/bill/`, {
+      params: bySeat ? { by: "seat" } : undefined,
+    }),
+
+  getTableSessionUpiQr: (sessionId: string, seat?: number | null) =>
+    apiClient.get<{
+      upi_uri: string;
+      upi_id: string;
+      amount_paise: number;
+      label: string;
+      require_upi_reference: boolean;
+    }>(`/table-sessions/${sessionId}/upi-qr/`, {
+      params: seat ? { seat } : undefined,
+    }),
 
   settleBill: (sessionId: string, data: SettleBillPayload) =>
     apiClient.post<BillInvoice>(`/orders/billing/session/${sessionId}/settle/`, data),

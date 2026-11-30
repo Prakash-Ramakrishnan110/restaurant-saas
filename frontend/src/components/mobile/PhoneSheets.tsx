@@ -216,31 +216,3 @@ export const DishRow: React.FC<{
     )}
   </div>
 );
-
-export const CartBar: React.FC<{
-  itemCount: number;
-  totalText: string;
-  onReview: () => void;
-}> = ({ itemCount, totalText, onReview }) => {
-  if (itemCount <= 0) return null;
-  return (
-    <div
-      className="fixed left-3 right-3 z-30 flex items-center justify-between gap-3 rounded-2xl bg-[#0B1F3B] text-white px-4 py-2.5 shadow-xl border border-white/10"
-      style={{ bottom: "calc(72px + env(safe-area-inset-bottom))" }}
-    >
-      <div className="min-w-0">
-        <p className="text-base font-extrabold tabular-nums">
-          {itemCount} items · {totalText}
-        </p>
-        <p className="text-xs text-white/80">estimate</p>
-      </div>
-      <button
-        type="button"
-        onClick={onReview}
-        className="min-h-[56px] px-5 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base shrink-0"
-      >
-        Review
-      </button>
-    </div>
-  );
-};

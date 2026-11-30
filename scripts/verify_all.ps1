@@ -213,6 +213,7 @@ Run-Gate -Id 12 `
     -OutputFile "frontend-typecheck.txt" `
     -WorkingDir (Join-Path $RepoRoot "frontend") `
     -Action {
+        $env:NODE_OPTIONS = "--max-old-space-size=2048"
         npm.cmd run typecheck
     }
 

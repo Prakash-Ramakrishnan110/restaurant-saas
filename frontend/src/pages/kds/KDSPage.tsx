@@ -446,6 +446,14 @@ export const KDSPage: React.FC = () => {
                             <span className="font-semibold text-sm text-foreground">
                               {line.item_name}
                             </span>
+                            {line.seat_number ? (
+                              <Badge
+                                variant="outline"
+                                className="text-[10px] px-1.5 py-0 font-bold shrink-0"
+                              >
+                                Customer {line.seat_number}
+                              </Badge>
+                            ) : null}
                           </div>
                           <Badge
                             variant="secondary"

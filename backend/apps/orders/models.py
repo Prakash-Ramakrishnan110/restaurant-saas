@@ -292,6 +292,7 @@ class BillInvoice(BranchOwnedModel):
         choices=PaymentMethod.choices,
         default=PaymentMethod.CASH,
     )
+    payment_reference = models.CharField(max_length=64, blank=True, default="")
     amount_tendered_paise = models.BigIntegerField(default=0)
     change_due_paise = models.BigIntegerField(default=0)
     is_settled = models.BooleanField(default=False, db_index=True)

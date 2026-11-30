@@ -587,7 +587,9 @@ export const InvoicesHistoryPage: React.FC = () => {
                     GSTIN: {reprintInvoice.gstin}
                   </div>
                 )}
-                <div className="text-xs text-gray-700 font-sans font-bold">TAX INVOICE</div>
+                <div className="text-xs text-gray-700 font-sans font-bold">
+                  DEMO RECEIPT - NOT A TAX INVOICE
+                </div>
                 <div className="text-[10px] text-gray-500">{reprintInvoice?.invoice_number}</div>
                 <div className="text-[10px] text-gray-500">
                   {reprintInvoice?.created_at &&
@@ -613,7 +615,7 @@ export const InvoicesHistoryPage: React.FC = () => {
                 ))}
               </div>
 
-              {/* Authoritative Total & GST */}
+              {/* Authoritative Total */}
               <div className="space-y-1 border-b border-gray-300 pb-3">
                 <ReceiptTaxBreakdown
                   subtotalPaise={reprintInvoice?.subtotal_paise || 0}

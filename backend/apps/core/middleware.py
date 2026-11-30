@@ -2,10 +2,43 @@ import uuid
 from collections.abc import Callable
 from typing import Any, cast
 
+from django.conf import settings
 from django.http import HttpRequest, HttpResponse
 from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.core.context import reset_current_tenant, set_current_tenant
+
+CSP_REPORT_ONLY_POLICY = (
+    "default-src 'self'; "
+    "img-src 'self' data: blob: https:; "
+    "style-src 'self' 'unsafe-inline'; "
+    "script-src 'self'; "
+    "connect-src 'self' wss: https:; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+
+
+class SecurityHeadersMiddleware:
+    """Apply baseline security headers across API, /health/, public QR, and TV responses."""
+
+    def __init__(self, get_response: Callable[[HttpRequest], HttpResponse]) -> None:
+        self.get_response = get_response
+
+    def __call__(self, request: HttpRequest) -> HttpResponse:
+        response = self.get_response(request)
+        response.setdefault("X-Content-Type-Options", "nosniff")
+        response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.setdefault("X-Frame-Options", "DENY")
+        response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.setdefault("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY_POLICY)
+        if not settings.DEBUG or request.is_secure():
+            hsts = "max-age=31536000"
+            if getattr(settings, "SECURE_HSTS_INCLUDE_SUBDOMAINS", False):
+                hsts += "; includeSubDomains"
+            response.setdefault("Strict-Transport-Security", hsts)
+        return response
 
 PASSWORD_CHANGE_EXEMPT_PATHS = frozenset(
     {

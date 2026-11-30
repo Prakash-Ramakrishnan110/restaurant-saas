@@ -203,7 +203,6 @@ export const RoomChargesPage: React.FC = () => {
                 <th className="px-4 py-3">Room / Suite</th>
                 <th className="px-4 py-3">Guest Name / Folio</th>
                 <th className="px-4 py-3">Front Desk Check</th>
-                <th className="px-4 py-3 text-right">GST (CGST+SGST)</th>
                 <th className="px-4 py-3 text-right">Charged Amount</th>
                 <th className="px-4 py-3 text-right">Receipt</th>
               </tr>
@@ -242,18 +241,13 @@ export const RoomChargesPage: React.FC = () => {
                         Signed & Verified
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-xs text-muted-foreground text-right font-mono">
-                      {inv.tax_paise
-                        ? `${formatRupees(inv.tax_paise)} (${inv.tax_rate_percent || 0}%)`
-                        : "—"}
-                    </td>
                     <td className="px-4 py-3 font-bold text-foreground text-right">
                       {formatRupees(inv.total_paise)}
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button size="sm" variant="outline" onClick={() => setSelectedReceipt(inv)}>
                         <Printer className="w-3.5 h-3.5 mr-1" />
-                        Tax Receipt
+                        Receipt
                       </Button>
                     </td>
                   </tr>
@@ -265,14 +259,14 @@ export const RoomChargesPage: React.FC = () => {
       </div>
 
       <div className="p-3 bg-muted/40 rounded-lg text-xs text-muted-foreground text-center">
-        HOTEL FOLIO SUMMARY | Server-verified rupee and paisa amounts with GST (CGST + SGST) and
-        exact rounding.
+        HOTEL FOLIO SUMMARY | Server-verified rupee and paisa amounts. DEMO RECEIPT - NOT A TAX
+        INVOICE.
       </div>
 
       <Dialog open={!!selectedReceipt} onOpenChange={(open) => !open && setSelectedReceipt(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Hotel Folio Tax Invoice — {selectedReceipt?.invoice_number}</DialogTitle>
+            <DialogTitle>Hotel Folio Receipt — {selectedReceipt?.invoice_number}</DialogTitle>
           </DialogHeader>
           {selectedReceipt && (
             <div className="p-4 bg-white text-black font-mono text-xs rounded-lg border space-y-2">
@@ -283,7 +277,7 @@ export const RoomChargesPage: React.FC = () => {
                 {selectedReceipt.gstin && (
                   <p className="text-[11px] font-semibold">GSTIN: {selectedReceipt.gstin}</p>
                 )}
-                <p className="text-xs font-bold">HOTEL FOLIO TAX INVOICE</p>
+                <p className="text-xs font-bold">DEMO RECEIPT - NOT A TAX INVOICE</p>
                 <p className="text-xs text-gray-600">
                   {selectedReceipt.table_label || "Room Service"} • {selectedReceipt.invoice_number}
                 </p>

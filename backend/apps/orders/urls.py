@@ -10,6 +10,7 @@ from apps.orders.views import (
     OrderViewSet,
     ServiceRequestViewSet,
     ShiftCloseoutViewSet,
+    WSTicketView,
 )
 
 router = DefaultRouter()
@@ -23,5 +24,6 @@ router.register(r"shifts", ShiftCloseoutViewSet, basename="shifts")
 router.register(r"", OrderViewSet, basename="orders")
 
 urlpatterns = [
+    path("ws-ticket/", WSTicketView.as_view(), name="orders-ws-ticket"),
     path("", include(router.urls)),
 ]

@@ -80,6 +80,61 @@ from apps.tenants.models import Branch
 from apps.venues.models import BranchCapabilities, DiningTable, TableSession
 
 
+class WSTicketView(APIView):
+    """Issues a short-lived, single-use opaque ticket for WebSocket stream authentication."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        from apps.orders.consumers import WS_TICKET_TTL_SECONDS, issue_ws_ticket
+
+        tenant = getattr(request, "tenant", None)
+        branch_id = str(request.data.get("branch_id") or "").strip()
+        if not branch_id:
+            raise ValidationError({"branch_id": "branch_id is required."})
+
+        membership = (
+            Membership.objects.filter(
+                tenant=tenant, user_id=request.user.pk, is_active=True
+            )
+            .select_related("tenant")
+            .first()
+        )
+        if membership is None:
+            return Response(
+                {"detail": "Active tenant membership required."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        branch = Branch.objects.filter(tenant=tenant, id=branch_id, is_active=True).first()
+        if branch is None:
+            return Response(
+                {"detail": "Branch not found in active tenant."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        if (
+            membership.role != "OWNER"
+            and membership.branches.exists()
+            and not membership.branches.filter(id=branch.id).exists()
+        ):
+            return Response(
+                {"detail": "Not authorized for this branch."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        ticket = issue_ws_ticket(
+            user_id=request.user.pk,
+            tenant_id=branch.tenant_id,
+            branch_id=branch.id,
+            role=membership.role,
+        )
+        return Response(
+            {"ticket": ticket, "expires_in": WS_TICKET_TTL_SECONDS},
+            status=status.HTTP_201_CREATED,
+        )
+
+
 class OrderViewSet(viewsets.ModelViewSet):
     """Production ViewSet for placing, tracking, serving, and cancelling orders."""
 
@@ -376,7 +431,8 @@ class BillingViewSet(viewsets.ViewSet):
         )
         if not session:
             raise NotFound("Active table session not found.")
-        bill = calculate_bill(session)
+        by_seat = request.query_params.get("by") == "seat"
+        bill = calculate_bill(session, by_seat=by_seat)
         return Response(bill)
 
     @action(detail=False, methods=["post"], url_path="session/(?P<session_id>[^/.]+)/settle")
@@ -407,10 +463,123 @@ class BillingViewSet(viewsets.ViewSet):
             notes=data.get("notes", ""),
             customer_id=data.get("customer_id"),
             redeem_loyalty_points=data.get("redeem_loyalty_points", 0),
+            payment_reference=data.get("payment_reference", ""),
         )
+        if invoice.payment_method == PaymentMethod.UPI:
+            log_audit_event(
+                action="upi_manual_confirmed",
+                entity_type="BillInvoice",
+                entity_id=str(invoice.id),
+                actor=request.user,
+                tenant=tenant,
+                after_state={
+                    "invoice_number": invoice.invoice_number,
+                    "amount_paise": invoice.total_paise,
+                    "payment_reference": invoice.payment_reference,
+                },
+                request=request,
+            )
 
         out_serializer = BillInvoiceSerializer(invoice)
         return Response(out_serializer.data, status=status.HTTP_201_CREATED)
+
+    @action(detail=False, methods=["get"], url_path="upi-manual-report")
+    def upi_manual_report(self, request: Request) -> Any:
+        """Daily 'UPI confirmed by hand' report + manager alert (>10/hr without reference) + safe CSV."""
+        import csv
+        from datetime import timedelta
+        from io import StringIO
+
+        from django.http import HttpResponse
+
+        from apps.orders.upi_utils import neutralize_csv_cell
+
+        tenant = getattr(request, "tenant", None)
+        date_str = request.query_params.get("date")
+        now = timezone.now()
+        target_date = now.date()
+        if date_str:
+            try:
+                from datetime import date as _date
+
+                target_date = _date.fromisoformat(date_str)
+            except ValueError:
+                raise ValidationError({"date": "Use YYYY-MM-DD format."}) from None
+
+        qs = (
+            BillInvoice.objects.filter(
+                tenant=tenant,
+                is_settled=True,
+                payment_method=PaymentMethod.UPI,
+                settled_at__date=target_date,
+            )
+            .select_related("settled_by__user", "branch")
+            .order_by("settled_at")
+        )
+        rows = []
+        total_paise = 0
+        one_hour_ago = now - timedelta(hours=1)
+        no_ref_last_hour: dict[str, int] = {}
+
+        for inv in qs:
+            cashier_label = (
+                inv.settled_by.user.email
+                if inv.settled_by and inv.settled_by.user
+                else "unknown"
+            )
+            total_paise += int(inv.total_paise)
+            if not (inv.payment_reference or "").strip() and inv.settled_at and inv.settled_at >= one_hour_ago:
+                no_ref_last_hour[cashier_label] = no_ref_last_hour.get(cashier_label, 0) + 1
+            rows.append(
+                {
+                    "time": inv.settled_at.isoformat() if inv.settled_at else "",
+                    "invoice_number": inv.invoice_number,
+                    "cashier": cashier_label,
+                    "amount_paise": int(inv.total_paise),
+                    "reference": inv.payment_reference or "",
+                }
+            )
+
+        alerts = [
+            {
+                "cashier": cashier,
+                "unreferenced_count_last_hour": count,
+                "message": (
+                    f"{cashier} confirmed {count} UPI payments in the last hour without references."
+                ),
+            }
+            for cashier, count in no_ref_last_hour.items()
+            if count > 10
+        ]
+
+        if request.query_params.get("export") == "csv":
+            buf = StringIO()
+            writer = csv.writer(buf)
+            writer.writerow(["Time", "Invoice", "Cashier", "Amount (paise)", "Reference"])
+            for r in rows:
+                writer.writerow(
+                    [
+                        neutralize_csv_cell(r["time"]),
+                        neutralize_csv_cell(r["invoice_number"]),
+                        neutralize_csv_cell(r["cashier"]),
+                        neutralize_csv_cell(r["amount_paise"]),
+                        neutralize_csv_cell(r["reference"]),
+                    ]
+                )
+            resp = HttpResponse(buf.getvalue(), content_type="text/csv; charset=utf-8")
+            resp["Content-Disposition"] = f'attachment; filename="upi-manual-{target_date}.csv"'
+            return resp
+
+        return Response(
+            {
+                "title": "UPI confirmed by hand",
+                "date": target_date.isoformat(),
+                "count": len(rows),
+                "total_paise": total_paise,
+                "items": rows,
+                "manager_alerts": alerts,
+            }
+        )
 
     @action(detail=False, methods=["post"], url_path="order/(?P<order_id>[^/.]+)/settle")
     def settle_order(self, request: Request, order_id: str | None = None) -> Response:

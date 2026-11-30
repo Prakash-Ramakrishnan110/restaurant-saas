@@ -410,6 +410,8 @@ class BranchSerializer(serializers.ModelSerializer):
             "venue_profile",
             "is_active",
             "operating_hours",
+            "upi_id",
+            "require_upi_reference",
             "created_at",
             "updated_at",
         )
@@ -423,6 +425,13 @@ class BranchCreateUpdateSerializer(serializers.Serializer):
     venue_profile = serializers.CharField(required=False, allow_blank=True, default="")
     is_active = serializers.BooleanField(default=True)
     operating_hours = serializers.DictField(required=False, default=dict)
+    upi_id = serializers.CharField(max_length=60, required=False, allow_blank=True)
+    require_upi_reference = serializers.BooleanField(required=False)
+
+    def validate_upi_id(self, value: str) -> str:
+        from apps.orders.upi_utils import validate_upi_id as _validate_upi_id
+
+        return _validate_upi_id(value)
 
 
 class OnboardingStatusSerializer(serializers.Serializer):

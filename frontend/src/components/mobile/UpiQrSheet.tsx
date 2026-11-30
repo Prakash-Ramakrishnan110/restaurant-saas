@@ -1,8 +1,9 @@
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
-import { QrCode, CheckCircle2 } from "lucide-react";
+import { QrCode, CheckCircle2, AlertTriangle } from "lucide-react";
 import { BottomSheet } from "./PhoneSheets";
 import { Button } from "../ui/button";
+import { Input } from "../ui/input";
 import { formatRupees } from "../../utils/currency";
 
 interface UpiQrSheetProps {
@@ -11,9 +12,10 @@ interface UpiQrSheetProps {
   venueName: string;
   label: string;
   amountPaise: number;
-  upiId?: string;
+  upiUri?: string;
+  requireReference?: boolean;
   readOnlyNotice?: string;
-  onConfirmPaid?: () => void;
+  onConfirmPaid?: (paymentReference: string) => void;
   busy?: boolean;
 }
 
@@ -23,24 +25,30 @@ export const UpiQrSheet: React.FC<UpiQrSheetProps> = ({
   venueName,
   label,
   amountPaise,
-  upiId,
+  upiUri,
+  requireReference = true,
   readOnlyNotice,
   onConfirmPaid,
   busy = false,
 }) => {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [paymentRef, setPaymentRef] = useState<string>("");
 
   useEffect(() => {
-    if (!open) return;
-    const rupees = (Math.max(0, amountPaise) / 100).toFixed(2);
-    const pa = (upiId || "").trim() || "servemyfood@upi";
-    const pn = encodeURIComponent((venueName || "ServeMyFood").slice(0, 40));
-    const tn = encodeURIComponent(`${label || "Bill"}`.slice(0, 40));
-    const upiUri = `upi://pay?pa=${encodeURIComponent(pa)}&pn=${pn}&am=${rupees}&cu=INR&tn=${tn}`;
+    if (!open) {
+      setPaymentRef("");
+      return;
+    }
+    if (!upiUri) {
+      setQrDataUrl("");
+      return;
+    }
     void QRCode.toDataURL(upiUri, { width: 240, margin: 1 })
       .then((url) => setQrDataUrl(url))
       .catch(() => setQrDataUrl(""));
-  }, [open, venueName, label, amountPaise, upiId]);
+  }, [open, upiUri]);
+
+  const refValid = !requireReference || paymentRef.trim().length >= 4;
 
   return (
     <BottomSheet open={open} onClose={onClose} title={`UPI QR · ${label}`}>
@@ -49,6 +57,9 @@ export const UpiQrSheet: React.FC<UpiQrSheetProps> = ({
           <p className="text-xs font-semibold text-muted-foreground">{venueName || "Restaurant"}</p>
           <p className="text-3xl font-extrabold text-foreground tabular-nums mt-0.5">
             {formatRupees(amountPaise)}
+          </p>
+          <p className="text-[11px] font-semibold text-muted-foreground">
+            DEMO RECEIPT - NOT A TAX INVOICE
           </p>
         </div>
 
@@ -60,14 +71,40 @@ export const UpiQrSheet: React.FC<UpiQrSheetProps> = ({
               className="w-full h-full object-contain"
             />
           ) : (
-            <QrCode className="h-16 w-16 text-muted-foreground" />
+            <div className="text-center space-y-2 px-2">
+              <QrCode className="h-12 w-12 text-muted-foreground mx-auto" />
+              <p className="text-xs text-muted-foreground">
+                Branch UPI ID not configured. Ask the owner to set it in Branch Settings.
+              </p>
+            </div>
           )}
         </div>
 
-        <p className="text-xs text-muted-foreground leading-relaxed px-2">
-          {readOnlyNotice ||
-            "Ask the guest to scan with Google Pay, PhonePe, or Paytm. Cashier confirms Paid at counter."}
-        </p>
+        {onConfirmPaid ? (
+          <div className="space-y-2.5 text-left">
+            <div className="rounded-xl border border-amber-300 bg-amber-50 dark:bg-amber-950/30 p-3 flex items-start gap-2 text-xs font-bold text-amber-900 dark:text-amber-200">
+              <AlertTriangle className="h-4 w-4 shrink-0 mt-0.5" />
+              <span>Confirm only after you see the money in your bank app.</span>
+            </div>
+            <div className="space-y-1">
+              <label className="text-xs font-bold text-muted-foreground">
+                Bank transaction reference {requireReference ? "(min 4 chars)" : "(optional)"}
+              </label>
+              <Input
+                value={paymentRef}
+                onChange={(e) => setPaymentRef(e.target.value)}
+                placeholder="Last 4+ digits of UTR / bank ref"
+                maxLength={64}
+                className="h-11 rounded-xl text-sm font-mono"
+              />
+            </div>
+          </div>
+        ) : (
+          <p className="text-xs text-muted-foreground leading-relaxed px-2">
+            {readOnlyNotice ||
+              "Confirm only after you see the money in your bank app. Cashier confirms Paid at counter."}
+          </p>
+        )}
 
         <div className="flex items-center gap-3 pt-1">
           <Button
@@ -81,8 +118,8 @@ export const UpiQrSheet: React.FC<UpiQrSheetProps> = ({
           {onConfirmPaid && (
             <Button
               type="button"
-              disabled={busy}
-              onClick={onConfirmPaid}
+              disabled={busy || !refValid}
+              onClick={() => onConfirmPaid(paymentRef.trim())}
               className="flex-1 min-h-[52px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm gap-1.5"
             >
               <CheckCircle2 className="h-4 w-4" />

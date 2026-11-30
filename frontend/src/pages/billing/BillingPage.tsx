@@ -40,7 +40,6 @@ import { unwrapList, ListResponse } from "../../api/pagination";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
 import { computeEqualSplitShares } from "../../utils/thermalPrint";
-import { BottomSheet } from "../../components/mobile/PhoneSheets";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 
@@ -108,7 +107,8 @@ export const BillingPage: React.FC = () => {
   const [splitMode, setSplitMode] = useState<"EQUAL" | "ITEMS">("EQUAL");
   const [splitShares, setSplitShares] = useState<number>(2);
   const [nativeUpiQrOpen, setNativeUpiQrOpen] = useState<boolean>(false);
-  const [nativeSplitOpen, setNativeSplitOpen] = useState<boolean>(false);
+  const [nativeUpiUri, setNativeUpiUri] = useState<string>("");
+  const [nativeRequireUpiRef, setNativeRequireUpiRef] = useState<boolean>(true);
   const [nativeRefreshing, setNativeRefreshing] = useState<boolean>(false);
   const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
   const [mergeTargetSessionId, setMergeTargetSessionId] = useState<string>("");
@@ -257,15 +257,7 @@ export const BillingPage: React.FC = () => {
       : 0;
   const totalDiscountPaise = discountPaise + loyaltyDiscountPaise;
   const discountedBasePaise = Math.max(0, (billData?.subtotal_paise || 0) - totalDiscountPaise);
-  const previewRate = Number(billData?.tax_rate_percent || 0);
-  const previewTaxPaise =
-    billData?.tax_mode === "EXCLUSIVE"
-      ? Math.round((discountedBasePaise * previewRate) / 100)
-      : Math.round((discountedBasePaise * previewRate) / (100 + previewRate));
-  const grandTotalPaise =
-    billData?.tax_mode === "EXCLUSIVE"
-      ? discountedBasePaise + previewTaxPaise
-      : discountedBasePaise;
+  const grandTotalPaise = discountedBasePaise;
   const tenderedPaise = parseRupees(amountTendered) || grandTotalPaise;
   const changeDuePaise = Math.max(0, tenderedPaise - grandTotalPaise);
 
@@ -356,7 +348,7 @@ export const BillingPage: React.FC = () => {
                 type="button"
                 variant="outline"
                 onClick={async () => {
-                  const text = `${activeTenant?.tenant_name || "ServeMyFood"} Receipt\nInvoice: ${settledInvoice.invoice_number}\nPaid: ${formatRupees(settledInvoice.total_paise)} (${settledInvoice.payment_method})\nThank you for dining with us!`;
+                  const text = `DEMO RECEIPT - NOT A TAX INVOICE\n${activeTenant?.tenant_name || "ServeMyFood"}\nInvoice: ${settledInvoice.invoice_number}\nPaid: ${formatRupees(settledInvoice.total_paise)} (${settledInvoice.payment_method})\nThank you for dining with us!`;
                   try {
                     if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
                       await navigator.share({ title: "Receipt", text });
@@ -397,19 +389,6 @@ export const BillingPage: React.FC = () => {
               <span className="text-base font-extrabold text-foreground">
                 {billData.table_label || "Bill"}
               </span>
-              <Button
-                type="button"
-                size="sm"
-                variant="outline"
-                onClick={() => {
-                  setSelectedItemIndices([]);
-                  setNativeSplitOpen(true);
-                }}
-                className="h-9 px-2.5 rounded-lg text-xs font-bold gap-1"
-              >
-                <Split className="h-3.5 w-3.5 text-[#FF6A00]" />
-                Split
-              </Button>
             </div>
 
             <div className="rounded-2xl border border-border bg-card p-4 space-y-2.5">
@@ -426,25 +405,33 @@ export const BillingPage: React.FC = () => {
                   <span>Subtotal</span>
                   <span className="tabular-nums">{formatRupees(billData.subtotal_paise)}</span>
                 </div>
-                {previewRate > 0 && (
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>GST ({previewRate}%)</span>
-                    <span className="tabular-nums">{formatRupees(previewTaxPaise)}</span>
-                  </div>
-                )}
                 <div className="pt-1 flex items-center justify-between">
                   <span className="text-base font-extrabold text-foreground">Total</span>
                   <span className="text-xl font-extrabold tabular-nums text-foreground">
                     {formatRupees(grandTotalPaise)}
                   </span>
                 </div>
+                <p className="text-[11px] font-semibold text-muted-foreground pt-1">
+                  DEMO RECEIPT - NOT A TAX INVOICE
+                </p>
               </div>
             </div>
 
             <Button
               type="button"
               variant="outline"
-              onClick={() => setNativeUpiQrOpen(true)}
+              onClick={async () => {
+                if (!selectedSessionId) return;
+                try {
+                  const res = await ordersApi.getTableSessionUpiQr(selectedSessionId);
+                  setNativeUpiUri(res.data.upi_uri);
+                  setNativeRequireUpiRef(res.data.require_upi_reference);
+                } catch {
+                  setNativeUpiUri("");
+                  setNativeRequireUpiRef(true);
+                }
+                setNativeUpiQrOpen(true);
+              }}
               className="w-full min-h-[48px] rounded-xl font-bold text-sm gap-2 border-dashed"
             >
               <QrCode className="h-4 w-4 text-[#FF6A00]" />
@@ -512,15 +499,17 @@ export const BillingPage: React.FC = () => {
               venueName={activeTenant?.tenant_name || "ServeMyFood"}
               label={billData.table_label || "Bill"}
               amountPaise={grandTotalPaise}
-              readOnlyNotice="Ask the guest to scan with any UPI app, then tap Mark UPI Paid once confirmed."
+              upiUri={nativeUpiUri}
+              requireReference={nativeRequireUpiRef}
               busy={settling}
-              onConfirmPaid={async () => {
+              onConfirmPaid={async (paymentReference) => {
                 setPaymentMethod("UPI");
                 setSettling(true);
                 setErrorMessage(null);
                 try {
                   const res = await ordersApi.settleBill(selectedSessionId, {
                     payment_method: "UPI",
+                    payment_reference: paymentReference,
                     amount_tendered_paise: grandTotalPaise,
                     discount_paise: 0,
                     customer_id: null,
@@ -540,121 +529,6 @@ export const BillingPage: React.FC = () => {
                 }
               }}
             />
-
-            <BottomSheet
-              open={nativeSplitOpen}
-              onClose={() => setNativeSplitOpen(false)}
-              title={`Split Bill · ${billData.table_label || "Table"}`}
-            >
-              <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setSplitMode("EQUAL")}
-                    className={`min-h-[44px] rounded-xl text-xs font-extrabold border ${
-                      splitMode === "EQUAL"
-                        ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                        : "bg-card text-foreground border-border"
-                    }`}
-                  >
-                    Equal Split
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setSplitMode("ITEMS")}
-                    className={`min-h-[44px] rounded-xl text-xs font-extrabold border ${
-                      splitMode === "ITEMS"
-                        ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                        : "bg-card text-foreground border-border"
-                    }`}
-                  >
-                    By Items / Customer
-                  </button>
-                </div>
-
-                {splitMode === "EQUAL" ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      {[2, 3, 4].map((n) => (
-                        <button
-                          key={n}
-                          type="button"
-                          onClick={() => setSplitShares(n)}
-                          className={`flex-1 min-h-[44px] rounded-xl text-sm font-extrabold border ${
-                            splitShares === n
-                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
-                              : "bg-muted/40 text-foreground border-border"
-                          }`}
-                        >
-                          {n} ways
-                        </button>
-                      ))}
-                    </div>
-                    <div className="space-y-1.5 rounded-xl bg-muted/40 p-3">
-                      {computeEqualSplitShares(grandTotalPaise, splitShares).map((sh) => (
-                        <div key={sh.share_index} className="flex justify-between text-sm font-bold">
-                          <span>Customer {sh.share_index}</span>
-                          <span className="tabular-nums">{formatRupees(sh.amount_paise)}</span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="space-y-2.5">
-                    <p className="text-xs text-muted-foreground">
-                      Tap items for Customer 1 to see each customer&apos;s share:
-                    </p>
-                    <div className="max-h-48 overflow-y-auto space-y-1.5">
-                      {(billData.items || []).map((it, idx) => {
-                        const checked = selectedItemIndices.includes(idx);
-                        return (
-                          <button
-                            key={idx}
-                            type="button"
-                            onClick={() =>
-                              setSelectedItemIndices((prev) =>
-                                prev.includes(idx) ? prev.filter((i) => i !== idx) : [...prev, idx]
-                              )
-                            }
-                            className={`w-full flex items-center justify-between px-3 py-2.5 rounded-xl border text-left text-xs font-bold ${
-                              checked
-                                ? "bg-orange-50 border-[#FF6A00] text-foreground dark:bg-orange-950/30"
-                                : "bg-card border-border text-foreground"
-                            }`}
-                          >
-                            <span>
-                              {checked ? "✓ " : ""}
-                              {it.quantity}× {it.item_name}
-                            </span>
-                            <span className="tabular-nums">{formatRupees(it.subtotal_paise)}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {(() => {
-                      const itemsArr = billData.items || [];
-                      const subA = selectedItemIndices.reduce(
-                        (s, i) => s + Number(itemsArr[i]?.subtotal_paise || 0),
-                        0
-                      );
-                      const subB = Math.max(0, (billData.subtotal_paise || 0) - subA);
-                      return (
-                        <div className="rounded-xl bg-muted/40 p-3 space-y-1 text-sm font-extrabold">
-                          <div className="flex justify-between">
-                            <span>Customer 1 (Selected)</span>
-                            <span className="tabular-nums">{formatRupees(subA)}</span>
-                          </div>
-                          <div className="flex justify-between text-muted-foreground">
-                            <span>Customer 2 (Remaining)</span>
-                            <span className="tabular-nums">{formatRupees(subB)}</span>
-                          </div>
-                        </div>
-                      );
-                    })()}
-                  </div>
-                )}
-              </div>
-            </BottomSheet>
           </div>
         ) : (
           <div className="space-y-4">
@@ -1031,32 +905,15 @@ export const BillingPage: React.FC = () => {
                       <span className="font-mono">-{formatRupees(totalDiscountPaise)}</span>
                     </div>
                   )}
-                  {previewRate > 0 && (
-                    <>
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>
-                          CGST ({(previewRate / 2).toFixed(previewRate % 2 === 0 ? 1 : 2)}%):
-                        </span>
-                        <span className="font-mono">
-                          {formatRupees(Math.floor(previewTaxPaise / 2))}
-                        </span>
-                      </div>
-                      <div className="flex justify-between text-muted-foreground">
-                        <span>
-                          SGST ({(previewRate / 2).toFixed(previewRate % 2 === 0 ? 1 : 2)}%):
-                        </span>
-                        <span className="font-mono">
-                          {formatRupees(previewTaxPaise - Math.floor(previewTaxPaise / 2))}
-                        </span>
-                      </div>
-                    </>
-                  )}
                   <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-border">
                     <span>Grand Total:</span>
                     <span className="font-mono text-xl text-foreground">
                       {formatRupees(grandTotalPaise)}
                     </span>
                   </div>
+                  <p className="text-[11px] font-semibold text-muted-foreground">
+                    DEMO RECEIPT - NOT A TAX INVOICE
+                  </p>
                 </div>
               </div>
 
@@ -1232,7 +1089,7 @@ export const BillingPage: React.FC = () => {
                   GSTIN: {settledInvoice.gstin}
                 </p>
               )}
-              <p className="text-xs text-gray-700 font-bold">TAX INVOICE</p>
+              <p className="text-xs text-gray-700 font-bold">DEMO RECEIPT - NOT A TAX INVOICE</p>
               <p className="text-xs text-gray-600">Invoice: {settledInvoice?.invoice_number}</p>
               <p className="text-xs text-gray-600">
                 {usesTables ? `Table: ${settledInvoice?.table_label}` : "Counter Order"} •{" "}

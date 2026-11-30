@@ -38,7 +38,7 @@ import { SaveStatusIndicator, SaveStatus } from "../../components/app/SaveStatus
 import { apiClient } from "../../api/client";
 import { useTranslation } from "react-i18next";
 
-export const WIZARD_STEPS: StepItem[] = [
+const WIZARD_STEPS: StepItem[] = [
   { id: "business", title: "Business" },
   { id: "branch", title: "Branch" },
   { id: "style", title: "Service Style" },

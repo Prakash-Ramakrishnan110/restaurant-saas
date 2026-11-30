@@ -600,51 +600,6 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                   />
                 </div>
 
-                {/* Tax Rates & Mode (Bills + Hotel Rooms) */}
-                <div className="pt-2 border-t border-border/60 space-y-3">
-                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-foreground">Tax Mode</label>
-                      <select
-                        value={taxMode}
-                        onChange={(e) => setTaxMode(e.target.value as "INCLUSIVE" | "EXCLUSIVE")}
-                        className="w-full h-11 rounded-md border border-input bg-card px-3 text-sm text-foreground shadow-sm focus:ring-2 focus:ring-[#FF6A00]"
-                      >
-                        <option value="INCLUSIVE">Tax Inclusive</option>
-                        <option value="EXCLUSIVE">Tax Exclusive</option>
-                      </select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-foreground">
-                        Restaurant GST %
-                      </label>
-                      <Input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        max="28"
-                        value={foodGstPercent}
-                        onChange={(e) => setFoodGstPercent(e.target.value)}
-                        className="min-h-[44px]"
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <label className="text-xs font-semibold text-foreground">
-                        Hotel / Room GST %
-                      </label>
-                      <Input
-                        type="number"
-                        step="0.5"
-                        min="0"
-                        max="28"
-                        value={hotelGstPercent}
-                        onChange={(e) => setHotelGstPercent(e.target.value)}
-                        className="min-h-[44px]"
-                      />
-                    </div>
-                  </div>
-                </div>
-
                 {/* Review QR Settings */}
                 <div className="pt-2 border-t border-border/60 space-y-3">
                   <div className="flex items-start justify-between gap-4">
