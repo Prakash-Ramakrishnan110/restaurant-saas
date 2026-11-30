@@ -171,9 +171,75 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-tv-marquee {
-    animation: none;
+  .animate-tv-marquee,
+  .animate-qr-scanline,
+  .animate-tv-token-pop,
+  .animate-tv-shimmer,
+  .animate-tv-float {
+    animation: none !important;
   }
+}
+
+@keyframes qr-scanline {
+  0%,
+  100% {
+    top: 8%;
+    opacity: 0.9;
+  }
+  50% {
+    top: 88%;
+    opacity: 1;
+  }
+}
+
+.animate-qr-scanline {
+  animation: qr-scanline 2.6s ease-in-out infinite;
+}
+
+@keyframes tv-token-pop {
+  0% {
+    transform: scale(0.92);
+    opacity: 0.7;
+  }
+  65% {
+    transform: scale(1.03);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+.animate-tv-token-pop {
+  animation: tv-token-pop 0.45s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes tv-shimmer {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
+}
+
+.animate-tv-shimmer {
+  animation: tv-shimmer 2.4s ease-in-out infinite;
+}
+
+@keyframes tv-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-4px);
+  }
+}
+
+.animate-tv-float {
+  animation: tv-float 3s ease-in-out infinite;
 }
 
 @media print {

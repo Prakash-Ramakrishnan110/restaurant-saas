@@ -58,7 +58,7 @@ export const PublicTokenTVPage: React.FC = () => {
   const [data, setData] = useState<PublicTokenTVResponse | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [lang, setLang] = useState<"EN" | "TA">("EN");
-  const [darkMode, setDarkMode] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
   const [soundActive, setSoundActive] = useState(true);
   const [voiceActive, setVoiceActive] = useState(true);
   const [isFullscreen, setIsFullscreen] = useState(false);
@@ -212,7 +212,7 @@ export const PublicTokenTVPage: React.FC = () => {
 
   return (
     <div
-      className={`min-h-screen w-full overflow-x-hidden ${
+      className={`min-h-screen w-full flex flex-col overflow-x-hidden ${
         darkMode ? "bg-[#071426] text-white" : "bg-[#F8FAFC] text-[#0B1F3B]"
       }`}
       data-testid="token-tv-page"
@@ -354,7 +354,7 @@ export const PublicTokenTVPage: React.FC = () => {
         </div>
       </header>
 
-      <main className="p-4 sm:p-8 max-w-7xl mx-auto space-y-6">
+      <main className="flex-1 w-full px-4 sm:px-6 lg:px-8 py-5 flex flex-col gap-5">
         {showSoundOffBar && (
           <div
             role="alert"
@@ -408,38 +408,61 @@ export const PublicTokenTVPage: React.FC = () => {
         )}
 
         {/* SPLIT BOARD: READY vs PREPARING */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           {/* READY COLUMN */}
           <section
-            className={`rounded-3xl p-5 sm:p-7 border ${
+            className={`rounded-3xl p-5 sm:p-7 border transition-colors ${
               darkMode
                 ? "bg-[#0B1F3B] border-emerald-500/40"
-                : "bg-white border-emerald-300 shadow-sm"
+                : "bg-white border-emerald-200 shadow-md"
             }`}
             data-testid="tv-ready-section"
           >
-            <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-emerald-500/30">
-              <h2 className="text-xl sm:text-3xl font-black text-emerald-500">{t.readyTitle}</h2>
-              <span className="px-3 py-1 rounded-full text-sm font-black bg-emerald-500/20 text-emerald-400">
+            <div className="flex items-center justify-between gap-2 pb-4 mb-4 border-b border-emerald-500/25">
+              <h2 className="text-xl sm:text-3xl font-black text-emerald-600 dark:text-emerald-400 flex items-center gap-3">
+                <span className="relative flex h-3.5 w-3.5 shrink-0">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
+                  <span className="relative inline-flex rounded-full h-3.5 w-3.5 bg-emerald-500" />
+                </span>
+                <span>{t.readyTitle}</span>
+              </h2>
+              <span
+                className={`px-3.5 py-1 rounded-full text-sm font-black ${
+                  darkMode
+                    ? "bg-emerald-500/20 text-emerald-300"
+                    : "bg-emerald-100 text-emerald-700"
+                }`}
+              >
                 {data?.ready_tokens.length || 0}
               </span>
             </div>
 
             {!data || data.ready_tokens.length === 0 ? (
-              <div
-                className={`py-14 text-center text-base font-semibold ${
-                  darkMode ? "text-slate-400" : "text-slate-500"
-                }`}
-              >
-                {t.noneReady}
+              <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+                <div
+                  className={`animate-tv-float w-14 h-14 rounded-2xl flex items-center justify-center ${
+                    darkMode
+                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                      : "bg-emerald-50 text-emerald-600 border border-emerald-200"
+                  }`}
+                >
+                  <Bell className="h-7 w-7" />
+                </div>
+                <p
+                  className={`text-base sm:text-lg font-bold ${
+                    darkMode ? "text-slate-300" : "text-slate-600"
+                  }`}
+                >
+                  {t.noneReady}
+                </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 {data.ready_tokens.map((tok) => (
                   <div
                     key={tok.order_number}
                     data-testid={`tv-ready-token-${tok.token_number}`}
-                    className="rounded-2xl bg-emerald-600 text-white p-5 text-center shadow-lg"
+                    className="animate-tv-token-pop rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-white p-5 text-center shadow-lg shadow-emerald-600/25 ring-2 ring-emerald-400/40"
                   >
                     <div className="text-4xl sm:text-5xl font-black font-mono">
                       #{tok.token_number}
@@ -457,43 +480,60 @@ export const PublicTokenTVPage: React.FC = () => {
 
           {/* PREPARING COLUMN */}
           <section
-            className={`rounded-3xl p-5 sm:p-7 border ${
-              darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-sm"
+            className={`rounded-3xl p-5 sm:p-7 border transition-colors ${
+              darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-md"
             }`}
             data-testid="tv-preparing-section"
           >
-            <div
-              className={`flex items-center justify-between gap-2 pb-4 mb-4 border-b ${
-                darkMode ? "border-white/15" : "border-slate-200"
-              }`}
-            >
-              <h2
-                className={`text-xl sm:text-3xl font-black flex items-center gap-2 ${
-                  darkMode ? "text-white" : "text-[#0B1F3B]"
+            <div className="pb-4 mb-4 space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2
+                  className={`text-xl sm:text-3xl font-black flex items-center gap-2.5 ${
+                    darkMode ? "text-white" : "text-[#0B1F3B]"
+                  }`}
+                >
+                  <Clock className="h-6 w-6 text-[#FF6A00]" />
+                  <span>{t.preparingTitle}</span>
+                </h2>
+                <span
+                  className={`px-3.5 py-1 rounded-full text-sm font-black ${
+                    darkMode ? "bg-white/10 text-slate-200" : "bg-amber-100 text-[#0B1F3B]"
+                  }`}
+                >
+                  {data?.preparing_tokens.length || 0}
+                </span>
+              </div>
+              {/* Animated cooking progress shimmer bar */}
+              <div
+                className={`h-1 w-full rounded-full overflow-hidden ${
+                  darkMode ? "bg-white/10" : "bg-amber-100"
                 }`}
               >
-                <Clock className={`h-6 w-6 ${darkMode ? "text-amber-400" : "text-amber-700"}`} />
-                <span>{t.preparingTitle}</span>
-              </h2>
-              <span
-                className={`px-3 py-1 rounded-full text-sm font-black ${
-                  darkMode ? "bg-white/10 text-slate-200" : "bg-slate-100 text-slate-700"
-                }`}
-              >
-                {data?.preparing_tokens.length || 0}
-              </span>
+                <div className="animate-tv-shimmer h-full w-1/3 rounded-full bg-gradient-to-r from-transparent via-[#FF6A00] to-transparent" />
+              </div>
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div
-                className={`py-14 text-center text-base font-semibold ${
-                  darkMode ? "text-slate-400" : "text-slate-500"
-                }`}
-              >
-                {t.nonePrep}
+              <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
+                <div
+                  className={`animate-tv-float w-14 h-14 rounded-2xl flex items-center justify-center ${
+                    darkMode
+                      ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
+                      : "bg-amber-50 text-[#FF6A00] border border-amber-200"
+                  }`}
+                >
+                  <UtensilsCrossed className="h-7 w-7" />
+                </div>
+                <p
+                  className={`text-base sm:text-lg font-bold ${
+                    darkMode ? "text-slate-300" : "text-slate-600"
+                  }`}
+                >
+                  {t.nonePrep}
+                </p>
               </div>
             ) : (
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 {data.preparing_tokens.map((tok) => (
                   <div
                     key={tok.order_number}
@@ -501,7 +541,7 @@ export const PublicTokenTVPage: React.FC = () => {
                     className={`rounded-2xl p-5 text-center border ${
                       darkMode
                         ? "bg-white/5 border-white/15 text-white"
-                        : "bg-slate-100 border-slate-300 text-[#0B1F3B]"
+                        : "bg-slate-50 border-slate-200 text-[#0B1F3B] shadow-sm"
                     }`}
                   >
                     <div className="text-3xl sm:text-4xl font-black font-mono">
@@ -644,36 +684,57 @@ export const PublicTokenTVPage: React.FC = () => {
                 )}
               </section>
 
-              {/* Scan to Order & Skip the Line QR Card */}
+              {/* Animated Scan Me & Skip the Line QR Card */}
               <aside
                 data-testid="tv-scan-qr-card"
-                className="lg:col-span-3 rounded-3xl p-5 border-2 border-[#FF6A00] bg-gradient-to-b from-[#0B1F3B] to-[#071426] text-white flex flex-col items-center justify-center text-center space-y-3 shadow-lg"
+                className={`lg:col-span-3 rounded-3xl p-5 border-2 border-[#FF6A00] flex flex-col items-center justify-center text-center space-y-3 shadow-lg ${
+                  darkMode
+                    ? "bg-gradient-to-b from-[#0B1F3B] to-[#071426] text-white"
+                    : "bg-white text-[#0B1F3B]"
+                }`}
               >
-                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-xs font-black uppercase tracking-wider">
+                <div className="inline-flex items-center gap-1.5 px-3.5 py-1 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-xs font-black uppercase tracking-wider shadow-sm">
                   <QrCode className="h-3.5 w-3.5" />
-                  <span>{lang === "TA" ? "வரிசையை தவிர்க்க" : "Skip the Line"}</span>
+                  <span>
+                    {lang === "TA" ? "வரிசையை தவிர்க்க · ஸ்கேன்" : "Skip the Line · Scan Me"}
+                  </span>
                 </div>
-                {qrDataUrl ? (
-                  <div className="p-2.5 rounded-2xl bg-white shadow-md">
+
+                {/* QR Container with Corner Viewfinder Brackets + Animated Laser Scan Line */}
+                <div className="relative p-3 rounded-2xl bg-white shadow-md border border-slate-200">
+                  <span className="pointer-events-none absolute top-1.5 left-1.5 w-4 h-4 border-t-[3px] border-l-[3px] border-[#FF6A00] rounded-tl-md" />
+                  <span className="pointer-events-none absolute top-1.5 right-1.5 w-4 h-4 border-t-[3px] border-r-[3px] border-[#FF6A00] rounded-tr-md" />
+                  <span className="pointer-events-none absolute bottom-1.5 left-1.5 w-4 h-4 border-b-[3px] border-l-[3px] border-[#FF6A00] rounded-bl-md" />
+                  <span className="pointer-events-none absolute bottom-1.5 right-1.5 w-4 h-4 border-b-[3px] border-r-[3px] border-[#FF6A00] rounded-br-md" />
+                  {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
                       alt="Scan QR to Order"
-                      className="w-36 h-36 object-contain"
+                      className="w-36 h-36 object-contain block"
                     />
-                  </div>
-                ) : (
-                  <div className="w-36 h-36 rounded-2xl bg-white/10 flex items-center justify-center">
-                    <QrCode className="h-14 w-14 text-[#FF6A00]" />
-                  </div>
-                )}
-                <div className="space-y-0.5">
+                  ) : (
+                    <div className="w-36 h-36 rounded-xl bg-slate-100 flex items-center justify-center">
+                      <QrCode className="h-14 w-14 text-[#FF6A00]" />
+                    </div>
+                  )}
+                  <div
+                    aria-hidden="true"
+                    className="animate-qr-scanline pointer-events-none absolute left-3 right-3 h-0.5 rounded-full bg-[#FF6A00] shadow-[0_0_8px_2px_rgba(255,106,0,0.65)]"
+                  />
+                </div>
+
+                <div className="space-y-0.5 px-1">
                   <div className="text-base font-black">
                     {lang === "TA" ? "ஸ்கேன் செய்து ஆர்டர் செய்" : "Scan to Order"}
                   </div>
-                  <div className="text-xs text-slate-300">
+                  <div
+                    className={`text-xs leading-snug ${
+                      darkMode ? "text-slate-300" : "text-slate-600"
+                    }`}
+                  >
                     {lang === "TA"
                       ? "உங்கள் போனில் உடனே மெனு பார்க்கலாம்"
-                      : "Browse menu & order directly from your phone"}
+                      : "Order directly from your phone"}
                   </div>
                 </div>
               </aside>
