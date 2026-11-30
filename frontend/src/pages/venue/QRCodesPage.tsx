@@ -269,7 +269,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         apiClient.get<SheetDataItem[]>("/qr-codes/sheet-data/"),
       ]);
 
-      setQrCodes(qrRes.data.results || []);
+      setQrCodes((qrRes.data.results || []).filter((q) => q.is_active !== false));
       const bData = bizRes.data;
       const bSettings = bData.business_settings || {};
       setBusinessName(
@@ -446,9 +446,12 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const handleDeactivate = async () => {
     if (!deactivateTarget) return;
     setActionLoading(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
     try {
       await apiClient.delete(`/qr-codes/${deactivateTarget.id}/`);
       await fetchQrCodes();
+      setSuccessMessage("QR code deactivated and removed.");
     } catch (err: unknown) {
       const apiErr = err as { error?: { message?: string }; message?: string };
       setErrorMessage(apiErr.error?.message || apiErr.message || "Failed to deactivate QR token.");

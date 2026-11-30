@@ -181,6 +181,23 @@ class ServiceAreaViewSet(viewsets.ModelViewSet):
             request=self.request,
         )
 
+    def perform_destroy(self, instance: Any) -> None:
+        tenant = getattr(self.request, "tenant", None) or instance.tenant
+        verify_tenant_and_branch_access(self.request.user, instance.branch)
+        QRCode.objects.filter(service_area=instance, is_active=True).update(is_active=False)
+        area_id = str(instance.id)
+        area_name = instance.name
+        instance.delete()
+        log_audit_event(
+            action="service_area.delete",
+            entity_type="ServiceArea",
+            entity_id=area_id,
+            actor=self.request.user,
+            tenant=tenant,
+            after_state={"deleted": True, "name": area_name},
+            request=self.request,
+        )
+
 
 class SectionViewSet(viewsets.ModelViewSet):
     http_method_names = ["get", "post", "patch", "delete", "head", "options"]
@@ -744,6 +761,8 @@ class QRCodeViewSet(
 
     def get_queryset(self) -> Any:
         qs = QRCode.objects.all().select_related("branch", "table", "service_area")
+        if self.action == "list" and self.request.query_params.get("include_inactive") != "true":
+            qs = qs.filter(is_active=True)
         branch_id = self.request.query_params.get("branch_id")
         table_id = self.request.query_params.get("table_id")
         service_area_id = self.request.query_params.get("service_area_id")

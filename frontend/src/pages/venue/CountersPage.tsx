@@ -1,5 +1,16 @@
 import React, { useState, useEffect } from "react";
-import { Zap, Plus, Edit2, Power, Bell, CheckCircle2, Clock, Sparkles, Tv } from "lucide-react";
+import {
+  Zap,
+  Plus,
+  Edit2,
+  Power,
+  Trash2,
+  Bell,
+  CheckCircle2,
+  Clock,
+  Sparkles,
+  Tv,
+} from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -47,6 +58,7 @@ export const CountersPage: React.FC = () => {
   const [isEditOpen, setIsEditOpen] = useState<boolean>(false);
   const [editTarget, setEditTarget] = useState<CounterItem | null>(null);
   const [deactivateTarget, setDeactivateTarget] = useState<CounterItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CounterItem | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
 
   // Forms
@@ -118,7 +130,7 @@ export const CountersPage: React.FC = () => {
     try {
       await apiClient.post("/service-areas/", {
         name: counterName.trim(),
-        area_type: "TAKEOUT",
+        area_type: "COUNTER",
         branch: activeBranchId,
         sort_order: counters.length + 1,
       });
@@ -142,6 +154,21 @@ export const CountersPage: React.FC = () => {
       });
       setIsEditOpen(false);
       setEditTarget(null);
+      await fetchData();
+    } catch (err: any) {
+      setErrorMessage(mapBackendErrorCode(err));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const handleDeleteCounter = async () => {
+    if (!deleteTarget) return;
+    setActionLoading(true);
+    setErrorMessage(null);
+    try {
+      await apiClient.delete(`/service-areas/${deleteTarget.id}/`);
+      setDeleteTarget(null);
       await fetchData();
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
@@ -394,10 +421,20 @@ export const CountersPage: React.FC = () => {
                       variant="ghost"
                       size="sm"
                       onClick={() => setDeactivateTarget(counter)}
-                      className="min-h-[40px] text-xs font-semibold text-destructive hover:bg-destructive/10"
+                      className="min-h-[40px] text-xs font-semibold text-muted-foreground hover:bg-muted"
                     >
                       <Power className="w-3.5 h-3.5 mr-1.5" />
                       {counter.is_active ? t("counters.deactivateCounter") : "Activate"}
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setDeleteTarget(counter)}
+                      className="min-h-[40px] text-xs font-semibold text-destructive hover:bg-destructive/10"
+                      title="Delete Counter & Linked QR"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 mr-1" />
+                      Delete
                     </Button>
                   </CardContent>
                 )}
@@ -486,6 +523,18 @@ export const CountersPage: React.FC = () => {
         variant="destructive"
         isLoading={actionLoading}
         onConfirm={handleDeactivate}
+      />
+
+      {/* Delete Counter Confirm Dialog */}
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title={`Delete "${deleteTarget?.name || "Counter"}"?`}
+        description="This permanently removes the counter and deactivates any QR codes linked to it."
+        confirmLabel="Delete Counter"
+        variant="destructive"
+        isLoading={actionLoading}
+        onConfirm={handleDeleteCounter}
       />
     </div>
   );
