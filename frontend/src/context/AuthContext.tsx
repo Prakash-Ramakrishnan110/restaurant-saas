@@ -73,24 +73,51 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         permissions?: string[];
         must_change_password?: boolean;
       }>("/auth/me/");
-      setUser(response.data.user);
-      setMemberships(response.data.memberships || []);
-      setActiveRole(response.data.active_role || null);
-      setPermissions(response.data.permissions || []);
-      setMustChangePassword(
-        Boolean(response.data.must_change_password ?? response.data.user?.must_change_password)
-      );
+      let data = response.data;
+      setUser(data.user);
+      setMemberships(data.memberships || []);
+      setMustChangePassword(Boolean(data.must_change_password ?? data.user?.must_change_password));
 
-      // Select first membership by default if none selected
-      if (response.data.memberships && response.data.memberships.length > 0) {
+      // Select first membership by default if none selected or saved tenant no longer matches
+      if (data.memberships && data.memberships.length > 0) {
         const savedTenantId = localStorage.getItem("servemyfood_tenant_id");
         const found =
-          response.data.memberships.find((m) => m.tenant_id === savedTenantId) ||
-          response.data.memberships[0];
+          data.memberships.find((m) => m.tenant_id === savedTenantId) || data.memberships[0];
         setActiveTenant(found);
         setActiveTenantId(found.tenant_id);
+
+        // If the initial /auth/me/ ran without X-Tenant-ID (e.g. fresh login after logout)
+        // or with a different tenant header, re-fetch /auth/me/ with the active tenant header
+        // so server-authoritative active_role & permissions are loaded immediately.
+        const missingPerms = !data.permissions || data.permissions.length === 0;
+        if (missingPerms || savedTenantId !== found.tenant_id) {
+          try {
+            const scopedRes = await apiClient.get<{
+              user: UserProfile & { must_change_password?: boolean };
+              memberships: TenantMembership[];
+              active_role?: string;
+              permissions?: string[];
+              must_change_password?: boolean;
+            }>("/auth/me/", {
+              headers: { "X-Tenant-ID": found.tenant_id },
+            });
+            data = scopedRes.data;
+          } catch {
+            // Fall back to membership role/permissions if scoped re-fetch fails
+          }
+        }
+
+        setActiveRole(data.active_role || found.role || null);
+        setPermissions(
+          data.permissions && data.permissions.length > 0
+            ? data.permissions
+            : found.permissions || []
+        );
+      } else {
+        setActiveRole(data.active_role || null);
+        setPermissions(data.permissions || []);
       }
-      return response.data;
+      return data;
     } catch {
       setUser(null);
       setMemberships([]);
