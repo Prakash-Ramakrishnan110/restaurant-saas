@@ -10,7 +10,6 @@ import {
   AlertCircle,
   Ban,
   Banknote,
-  Printer,
   Download,
   Volume2,
   VolumeX,
@@ -336,37 +335,6 @@ export const PublicOrderTrackerPage: React.FC = () => {
     return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(receipt.order_number)}</title><style>@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}body{font-family:'Courier New',Courier,monospace;width:76mm;max-width:76mm;margin:0 auto;padding:4mm 2mm;color:#000;background:#fff;font-size:12px;line-height:1.35}.demo{border:1px dashed #000;font-weight:700;font-size:10px;text-align:center;padding:4px;margin-bottom:8px;letter-spacing:.03em}.hdr{text-align:center;padding-bottom:8px;border-bottom:1px dashed #000}.hdr h2{margin:2px 0;font-size:15px;font-weight:800}.meta{font-size:11px;color:#222;margin-top:2px}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 0;vertical-align:top;font-size:12px}td.item{padding-right:6px;word-break:break-word}td.amt{text-align:right;white-space:nowrap;font-weight:700}.tot{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;font-weight:800;font-size:14px;display:flex;justify-content:space-between}.ft{text-align:center;font-size:10px;margin-top:8px;color:#333}</style></head><body><div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div><div class="hdr">${logoHtml}<h2>${esc(receipt.display_name || "ServeMyFood")}</h2><div class="meta">${metaLine}</div>${payLine}</div><table>${rowsHtml}</table><div class="tot"><span>TOTAL</span><span>${esc(formatRupees(receipt.total_paise))}</span></div><div class="ft">Thank you for dining with us!</div></body></html>`;
   };
 
-  const handlePrint80mmReceipt = () => {
-    const html = build80mmReceiptHtml();
-    if (!html) return;
-    try {
-      const iframe = document.createElement("iframe");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      document.body.appendChild(iframe);
-      const doc = iframe.contentWindow?.document;
-      if (doc && iframe.contentWindow) {
-        doc.open();
-        doc.write(html);
-        doc.close();
-        iframe.contentWindow.focus();
-        iframe.contentWindow.print();
-        window.setTimeout(() => {
-          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-        }, 1500);
-        return;
-      }
-      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
-    } catch {
-      // Fallback to browser window.print()
-    }
-    window.print();
-  };
-
   const handleDownloadHtmlReceipt = () => {
     if (!receipt) return;
     const html = build80mmReceiptHtml();
@@ -639,34 +607,9 @@ export const PublicOrderTrackerPage: React.FC = () => {
               <CustomerWaitHub lang={lang} isOrderReady={order.status === "READY"} />
             )}
 
-            {/* Official Printable 80mm Thermal Bill / Receipt (strictly post-payment via server receipt endpoint) */}
+            {/* Official 80mm Thermal Bill Preview (strictly post-payment via server receipt endpoint) */}
             {order.show_bill && receipt ? (
               <div className="space-y-3">
-                {/* Action Bar (hidden on print) */}
-                <div className="print:hidden flex items-center justify-between gap-2 flex-wrap px-1">
-                  <h2 className="text-sm font-bold text-foreground">
-                    {copy.officialReceiptTitle} (80mm)
-                  </h2>
-                  <div className="flex items-center gap-2 flex-wrap">
-                    <button
-                      type="button"
-                      onClick={handlePrint80mmReceipt}
-                      className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg bg-[#FF6A00] text-[#0B1F3B] text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Printer className="h-3.5 w-3.5" />
-                      <span>{lang === "ta" ? "80mm பில் / PDF" : "Print 80mm / PDF"}</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={handleDownloadHtmlReceipt}
-                      className="min-h-[44px] sm:min-h-[36px] px-3 rounded-lg border border-border bg-background hover:bg-muted text-xs font-bold flex items-center gap-1.5"
-                    >
-                      <Download className="h-3.5 w-3.5" />
-                      <span>{lang === "ta" ? "HTML பதிவிறக்கு" : "Download HTML"}</span>
-                    </button>
-                  </div>
-                </div>
-
                 {/* Authentic 80mm Thermal Receipt Paper */}
                 <div
                   data-testid="customer-printable-bill"
@@ -741,6 +684,18 @@ export const PublicOrderTrackerPage: React.FC = () => {
                       ? "வந்தமைக்கு நன்றி! மீண்டும் வருக."
                       : "Thank you for dining with us!"}
                   </div>
+                </div>
+
+                {/* Single Optional Download Button below the 80mm preview */}
+                <div className="print:hidden flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleDownloadHtmlReceipt}
+                    className="min-h-[44px] px-4 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold inline-flex items-center gap-1.5"
+                  >
+                    <Download className="h-4 w-4" />
+                    <span>{lang === "ta" ? "பில் பதிவிறக்கு" : "Download Bill"}</span>
+                  </button>
                 </div>
               </div>
             ) : (
