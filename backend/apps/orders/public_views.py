@@ -149,10 +149,15 @@ class PublicQRMenuView(APIView):
 
         try:
             capabilities = getattr(qr.branch, "capabilities", None)
+            qr_ordering_paused = bool(capabilities and not capabilities.allows_qr_ordering)
             ordering_mode = (
-                capabilities.qr_ordering_mode
-                if capabilities
-                else QROrderingMode.ORDER_WITH_APPROVAL
+                QROrderingMode.BROWSE_ONLY
+                if qr_ordering_paused
+                else (
+                    capabilities.qr_ordering_mode
+                    if capabilities
+                    else QROrderingMode.ORDER_WITH_APPROVAL
+                )
             )
             payment_timing = (
                 capabilities.payment_timing if capabilities else PaymentTiming.PAY_LATER
@@ -350,6 +355,7 @@ class PublicQRMenuView(APIView):
                 "target_type": target_type,
                 "target_label": target_label,
                 "ordering_mode": ordering_mode,
+                "qr_ordering_paused": qr_ordering_paused,
                 "payment_timing": payment_timing,
                 "session_policy": session_policy,
                 "active_session_open": active_session is not None,
@@ -390,10 +396,15 @@ class PublicQROrderCreateView(APIView):
 
         try:
             capabilities = getattr(qr.branch, "capabilities", None)
+            qr_ordering_paused = bool(capabilities and not capabilities.allows_qr_ordering)
             ordering_mode = (
-                capabilities.qr_ordering_mode
-                if capabilities
-                else QROrderingMode.ORDER_WITH_APPROVAL
+                QROrderingMode.BROWSE_ONLY
+                if qr_ordering_paused
+                else (
+                    capabilities.qr_ordering_mode
+                    if capabilities
+                    else QROrderingMode.ORDER_WITH_APPROVAL
+                )
             )
             payment_timing = (
                 capabilities.payment_timing if capabilities else PaymentTiming.PAY_LATER
@@ -403,6 +414,13 @@ class PublicQROrderCreateView(APIView):
                 if capabilities
                 else QRSessionPolicy.CUSTOMER_CAN_OPEN
             )
+
+            if capabilities and not capabilities.allows_qr_ordering:
+                raise BusinessRuleError(
+                    "QR_ORDERING_PAUSED",
+                    "QR ordering is currently paused. Please ask our staff for assistance.",
+                    status_code=403,
+                )
 
             if ordering_mode in (QROrderingMode.DISABLED, QROrderingMode.BROWSE_ONLY):
                 raise BusinessRuleError(
@@ -1164,6 +1182,12 @@ class PublicQRServiceRequestView(APIView):
         ctx_token = set_current_tenant(tenant)
         try:
             capabilities = getattr(qr.branch, "capabilities", None)
+            if capabilities and not capabilities.allows_qr_ordering:
+                raise BusinessRuleError(
+                    "QR_ORDERING_PAUSED",
+                    "QR ordering is currently paused. Please ask our staff for assistance.",
+                    status_code=403,
+                )
             if capabilities and (
                 not capabilities.allows_service_requests
                 or capabilities.qr_ordering_mode

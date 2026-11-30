@@ -73,6 +73,7 @@ export interface PublicQRMenuResponse {
   target_type: "TABLE" | "COUNTER" | "ROOM" | string;
   target_label: string;
   ordering_mode: QROrderingMode;
+  qr_ordering_paused?: boolean;
   payment_timing: PaymentTiming;
   session_policy: "CUSTOMER_CAN_OPEN" | "STAFF_ONLY" | string;
   active_session_open: boolean;

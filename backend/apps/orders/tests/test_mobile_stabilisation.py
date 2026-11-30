@@ -499,3 +499,54 @@ def test_s4_ws_ticket_isolation_single_use_and_payload_privacy(stabilisation_env
         }
     )
     assert cleaned == {"order_id": "ord-1", "table_label": "T4"}
+
+
+@pytest.mark.django_db
+def test_qr_kill_switch_pauses_public_ordering_and_service_requests(stabilisation_env):
+    from apps.venues.models import BranchCapabilities, QRCode
+
+    env = stabilisation_env
+    caps, _ = BranchCapabilities.objects.get_or_create(branch=env["branch"])
+    caps.allows_qr_ordering = False
+    caps.save(update_fields=["allows_qr_ordering"])
+
+    qr = QRCode.objects.create(
+        tenant=env["tenant"],
+        branch=env["branch"],
+        target_type="TABLE",
+        table=env["table"],
+        is_active=True,
+    )
+    anon = APIClient()
+
+    # 1. Public menu forces BROWSE_ONLY and sets qr_ordering_paused=True
+    menu_res = anon.get(f"/api/v1/public/qr/{qr.public_token}/menu/")
+    assert menu_res.status_code == 200
+    menu_data = menu_res.json()
+    assert menu_data["qr_ordering_paused"] is True
+    assert menu_data["ordering_mode"] == "BROWSE_ONLY"
+
+    # 2. Public order creation blocked with 403 QR_ORDERING_PAUSED
+    order_res = anon.post(
+        f"/api/v1/public/qr/{qr.public_token}/orders/",
+        {"items": [{"menu_item_id": str(env["dosa"].id), "quantity": 1}]},
+        format="json",
+    )
+    assert order_res.status_code == 403
+    assert order_res.json()["error"]["code"] == "QR_ORDERING_PAUSED"
+
+    # 3. Public service request blocked with 403 QR_ORDERING_PAUSED
+    svc_res = anon.post(
+        f"/api/v1/public/qr/{qr.public_token}/service-requests/",
+        {"request_type": "CALL_WAITER"},
+        format="json",
+    )
+    assert svc_res.status_code == 403
+    assert svc_res.json()["error"]["code"] == "QR_ORDERING_PAUSED"
+
+    # 4. Resuming allows_qr_ordering restores normal menu flag
+    caps.allows_qr_ordering = True
+    caps.save(update_fields=["allows_qr_ordering"])
+    menu_res_resumed = anon.get(f"/api/v1/public/qr/{qr.public_token}/menu/")
+    assert menu_res_resumed.status_code == 200
+    assert menu_res_resumed.json()["qr_ordering_paused"] is False

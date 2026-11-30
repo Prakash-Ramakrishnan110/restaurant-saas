@@ -1,10 +1,23 @@
-import React, { useState } from "react";
+import React, { useContext, useEffect, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { Globe, LogOut, Moon, Smartphone, Sun, Volume2, VolumeX, X } from "lucide-react";
+import {
+  Globe,
+  LogOut,
+  Moon,
+  PauseCircle,
+  PlayCircle,
+  Smartphone,
+  Sun,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { NavGroup } from "../../app/navigation";
 import { Button } from "../ui/button";
 import { speakText, testSoundAlert } from "../../utils/soundAlerts";
+import { apiClient } from "../../api/client";
+import { AuthContext } from "../../context/AuthContext";
 
 interface MobileMoreSheetProps {
   open: boolean;
@@ -35,8 +48,66 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
 }) => {
   const { i18n } = useTranslation();
   const isTa = i18n.language.startsWith("ta");
+  const auth = useContext(AuthContext);
+  const effectiveRole = (auth?.activeRole || auth?.activeTenant?.role || "").toUpperCase();
+  const canToggleQrKillSwitch = effectiveRole === "OWNER" || effectiveRole === "BRANCH_MANAGER";
   const [keepAwake, setKeepAwake] = useState<boolean>(false);
   const [voiceStatus, setVoiceStatus] = useState<string | null>(null);
+  const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
+  const [qrOrderingEnabled, setQrOrderingEnabled] = useState<boolean>(true);
+  const [qrKillSwitchBusy, setQrKillSwitchBusy] = useState<boolean>(false);
+
+  useEffect(() => {
+    if (!open || !canToggleQrKillSwitch) return;
+    let cancelled = false;
+    const loadCapabilities = async () => {
+      try {
+        let branchId = auth?.activeTenant?.branch_ids?.[0] || null;
+        if (!branchId) {
+          const branchRes = await apiClient.get<
+            { results?: Array<{ id: string }> } | Array<{ id: string }>
+          >("/branches/");
+          const list = Array.isArray(branchRes.data)
+            ? branchRes.data
+            : branchRes.data?.results || [];
+          branchId = list[0]?.id || null;
+        }
+        if (!branchId || cancelled) return;
+        setActiveBranchId(branchId);
+        const capRes = await apiClient.get<{ allows_qr_ordering?: boolean }>(
+          `/branches/${branchId}/capabilities/`
+        );
+        if (!cancelled && typeof capRes.data?.allows_qr_ordering === "boolean") {
+          setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+        }
+      } catch {
+        // Non-blocking
+      }
+    };
+    loadCapabilities();
+    return () => {
+      cancelled = true;
+    };
+  }, [open, canToggleQrKillSwitch, auth?.activeTenant?.branch_ids]);
+
+  const handleToggleQrKillSwitch = async () => {
+    if (!activeBranchId || qrKillSwitchBusy) return;
+    const nextValue = !qrOrderingEnabled;
+    setQrKillSwitchBusy(true);
+    try {
+      const res = await apiClient.patch<{ allows_qr_ordering?: boolean }>(
+        `/branches/${activeBranchId}/capabilities/`,
+        { allows_qr_ordering: nextValue }
+      );
+      setQrOrderingEnabled(
+        typeof res.data?.allows_qr_ordering === "boolean" ? res.data.allows_qr_ordering : nextValue
+      );
+    } catch {
+      // Keep previous state on error
+    } finally {
+      setQrKillSwitchBusy(false);
+    }
+  };
 
   if (!open) return null;
 
@@ -108,6 +179,35 @@ export const MobileMoreSheet: React.FC<MobileMoreSheetProps> = ({
           <span>{isDark ? (isTa ? "வெளிச்சம்" : "Light") : isTa ? "இருள்" : "Dark"}</span>
         </button>
       </div>
+
+      {/* Manager/Owner 1-Tap QR Ordering Kill Switch */}
+      {canToggleQrKillSwitch && activeBranchId && (
+        <div className="px-4 py-2.5 border-b border-border bg-card shrink-0">
+          <button
+            type="button"
+            data-testid="mobile-qr-kill-switch-btn"
+            disabled={qrKillSwitchBusy}
+            onClick={handleToggleQrKillSwitch}
+            className={`w-full min-h-[48px] px-4 rounded-xl border text-sm font-bold flex items-center justify-center gap-2 transition-colors ${
+              qrOrderingEnabled
+                ? "border-red-300 bg-red-50/70 text-red-700 hover:bg-red-100 dark:border-red-800 dark:bg-red-950/40 dark:text-red-300"
+                : "border-emerald-600 bg-emerald-600 text-white hover:bg-emerald-700"
+            }`}
+          >
+            {qrOrderingEnabled ? (
+              <>
+                <PauseCircle className="h-5 w-5" />
+                <span>{isTa ? "அனைத்து QR ஆர்டரையும் நிறுத்து" : "Pause All QR Ordering"}</span>
+              </>
+            ) : (
+              <>
+                <PlayCircle className="h-5 w-5" />
+                <span>{isTa ? "QR ஆர்டரை மீண்டும் தொடங்கு" : "Resume QR Ordering"}</span>
+              </>
+            )}
+          </button>
+        </div>
+      )}
 
       {/* Sound & Screen Quick Utilities */}
       <div className="px-4 py-2 border-b border-border bg-card flex flex-wrap items-center gap-2">

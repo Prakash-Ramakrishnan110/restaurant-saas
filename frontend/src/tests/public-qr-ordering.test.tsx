@@ -421,4 +421,33 @@ describe("Customer Phone QR Ordering", () => {
 
     vi.unstubAllGlobals();
   });
+
+  it("shows paused banner (EN/TA) and hides Add and service request controls when qr_ordering_paused is true", async () => {
+    vi.mocked(publicQrApi.getMenu).mockResolvedValueOnce({
+      data: {
+        ...SAMPLE_MENU,
+        ordering_mode: "BROWSE_ONLY",
+        qr_ordering_paused: true,
+        allows_service_requests: true,
+      },
+    } as any);
+
+    const view = renderQRPage("paused-token");
+    await waitFor(() => {
+      expect(screen.getByTestId("qr-ordering-paused-banner")).toBeInTheDocument();
+    });
+    expect(screen.getByText(/QR ordering is currently paused/i)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Add/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Call waiter/i })).not.toBeInTheDocument();
+
+    // Switch to Tamil and confirm localized paused message
+    fireEvent.click(screen.getByRole("button", { name: "தமிழ்" }));
+    expect(screen.getByText(/QR ஆர்டர் தற்காலிகமாக நிறுத்தப்பட்டுள்ளது/i)).toBeInTheDocument();
+
+    const results = await axe(view.container);
+    expect(
+      results.violations.filter((v) => v.impact === "serious" || v.impact === "critical")
+    ).toEqual([]);
+    view.unmount();
+  });
 });

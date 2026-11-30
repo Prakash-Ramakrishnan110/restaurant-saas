@@ -732,7 +732,21 @@ export const PublicQRPage: React.FC = () => {
           </div>
         )}
 
-        {isBrowseOnly && (
+        {menu.qr_ordering_paused && (
+          <div
+            role="status"
+            data-testid="qr-ordering-paused-banner"
+            className="rounded-xl border border-amber-400 bg-amber-50 dark:bg-amber-950/40 px-3.5 py-3 text-sm font-semibold text-amber-950 dark:text-amber-100 text-center space-y-1"
+          >
+            <div>
+              {lang === "ta"
+                ? "QR ஆர்டர் தற்காலிகமாக நிறுத்தப்பட்டுள்ளது. மெனுவை பார்க்கலாம் — ஆர்டர் செய்ய எங்கள் பணியாளரை அழைக்கவும்."
+                : "QR ordering is currently paused. You can browse the menu — please ask our staff to place your order."}
+            </div>
+          </div>
+        )}
+
+        {isBrowseOnly && !menu.qr_ordering_paused && (
           <div
             role="status"
             className="rounded-xl border border-border bg-muted/60 px-3.5 py-3 text-sm font-semibold text-foreground text-center"
@@ -752,7 +766,7 @@ export const PublicQRPage: React.FC = () => {
         )}
 
         {/* Quick Service Requests */}
-        {menu.allows_service_requests !== false && (
+        {!menu.qr_ordering_paused && menu.allows_service_requests !== false && (
           <div className="rounded-xl border border-border bg-card p-3 space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
               <Bell className="h-3.5 w-3.5 text-[#FF6A00]" />

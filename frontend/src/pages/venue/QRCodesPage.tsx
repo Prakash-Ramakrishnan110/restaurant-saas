@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from "react";
+import React, { useState, useEffect, useRef, useMemo, useContext } from "react";
 import QRCode from "qrcode";
 import {
   Printer,
@@ -17,6 +17,8 @@ import {
   Eye,
   Store,
   CheckCircle2,
+  PauseCircle,
+  PlayCircle,
 } from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import {
@@ -43,6 +45,7 @@ import {
   DropdownMenuSeparator,
 } from "../../components/ui/dropdown-menu";
 import { apiClient } from "../../api/client";
+import { AuthContext } from "../../context/AuthContext";
 import { evaluateBrandColor } from "../../lib/colorUtils";
 import {
   downloadStandeeCardPNG,
@@ -199,6 +202,9 @@ interface QRCodesPageProps {
 
 export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) => {
   const { t } = useTranslation();
+  const auth = useContext(AuthContext);
+  const effectiveRole = (auth?.activeRole || auth?.activeTenant?.role || "").toUpperCase();
+  const canToggleQrKillSwitch = effectiveRole === "OWNER" || effectiveRole === "BRANCH_MANAGER";
 
   const [qrCodes, setQrCodes] = useState<QRCodeItem[]>([]);
   const [sheetData, setSheetData] = useState<SheetDataItem[]>([]);
@@ -207,6 +213,9 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [batchDownloading, setBatchDownloading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+  const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
+  const [qrOrderingEnabled, setQrOrderingEnabled] = useState<boolean>(true);
+  const [qrKillSwitchLoading, setQrKillSwitchLoading] = useState<boolean>(false);
 
   // Business branding for sheet
   const [businessName, setBusinessName] = useState("ServeMyFood Venue");
@@ -274,6 +283,68 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   useEffect(() => {
     fetchQrCodes();
   }, []);
+
+  useEffect(() => {
+    if (!canToggleQrKillSwitch) return;
+    let cancelled = false;
+    const loadCapabilities = async () => {
+      try {
+        let branchId = auth?.activeTenant?.branch_ids?.[0] || null;
+        if (!branchId) {
+          const branchRes = await apiClient.get<
+            { results?: Array<{ id: string }> } | Array<{ id: string }>
+          >("/branches/");
+          const list = Array.isArray(branchRes.data)
+            ? branchRes.data
+            : branchRes.data?.results || [];
+          branchId = list[0]?.id || null;
+        }
+        if (!branchId || cancelled) return;
+        setActiveBranchId(branchId);
+        const capRes = await apiClient.get<{ allows_qr_ordering?: boolean }>(
+          `/branches/${branchId}/capabilities/`
+        );
+        if (!cancelled && typeof capRes.data?.allows_qr_ordering === "boolean") {
+          setQrOrderingEnabled(capRes.data.allows_qr_ordering);
+        }
+      } catch {
+        // Non-blocking: kill switch falls back to default enabled state if fetch fails
+      }
+    };
+    loadCapabilities();
+    return () => {
+      cancelled = true;
+    };
+  }, [canToggleQrKillSwitch, auth?.activeTenant?.branch_ids]);
+
+  const handleToggleQrKillSwitch = async () => {
+    if (!activeBranchId || qrKillSwitchLoading) return;
+    const nextValue = !qrOrderingEnabled;
+    setQrKillSwitchLoading(true);
+    setErrorMessage(null);
+    setSuccessMessage(null);
+    try {
+      const res = await apiClient.patch<{ allows_qr_ordering?: boolean }>(
+        `/branches/${activeBranchId}/capabilities/`,
+        { allows_qr_ordering: nextValue }
+      );
+      const updated =
+        typeof res.data?.allows_qr_ordering === "boolean" ? res.data.allows_qr_ordering : nextValue;
+      setQrOrderingEnabled(updated);
+      setSuccessMessage(
+        updated
+          ? "QR ordering resumed for all tables & counters."
+          : "All QR ordering is now paused. Guests can still browse the menu; staff ordering continues normally."
+      );
+    } catch (err: unknown) {
+      const apiErr = err as { error?: { message?: string }; message?: string };
+      setErrorMessage(
+        apiErr.error?.message || apiErr.message || "Failed to update QR ordering status."
+      );
+    } finally {
+      setQrKillSwitchLoading(false);
+    }
+  };
 
   const handleRotate = async () => {
     if (!rotateTarget) return;
@@ -421,7 +492,33 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
               <h2 className="text-lg font-bold text-foreground">{t("qr.title")}</h2>
               <p className="text-xs text-muted-foreground">{t("qr.subtitle")}</p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              {canToggleQrKillSwitch && activeBranchId && (
+                <Button
+                  type="button"
+                  data-testid="qr-kill-switch-btn"
+                  variant={qrOrderingEnabled ? "outline" : "default"}
+                  onClick={handleToggleQrKillSwitch}
+                  disabled={qrKillSwitchLoading}
+                  className={
+                    qrOrderingEnabled
+                      ? "min-h-[44px] border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40 font-semibold"
+                      : "min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                  }
+                >
+                  {qrOrderingEnabled ? (
+                    <>
+                      <PauseCircle className="w-4 h-4 mr-2" />
+                      Pause All QR Ordering
+                    </>
+                  ) : (
+                    <>
+                      <PlayCircle className="w-4 h-4 mr-2" />
+                      Resume QR Ordering
+                    </>
+                  )}
+                </Button>
+              )}
               <Button
                 variant="outline"
                 onClick={fetchQrCodes}
@@ -447,7 +544,33 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
             description={t("qr.subtitle")}
             breadcrumbs={[{ label: "Dashboard", href: "/dashboard" }, { label: "QR Codes" }]}
             actions={
-              <div className="flex items-center gap-3">
+              <div className="flex flex-wrap items-center gap-3">
+                {canToggleQrKillSwitch && activeBranchId && (
+                  <Button
+                    type="button"
+                    data-testid="qr-kill-switch-btn"
+                    variant={qrOrderingEnabled ? "outline" : "default"}
+                    onClick={handleToggleQrKillSwitch}
+                    disabled={qrKillSwitchLoading}
+                    className={
+                      qrOrderingEnabled
+                        ? "min-h-[44px] border-red-300 text-red-700 hover:bg-red-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950/40 font-semibold"
+                        : "min-h-[44px] bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+                    }
+                  >
+                    {qrOrderingEnabled ? (
+                      <>
+                        <PauseCircle className="w-4 h-4 mr-2" />
+                        Pause All QR Ordering
+                      </>
+                    ) : (
+                      <>
+                        <PlayCircle className="w-4 h-4 mr-2" />
+                        Resume QR Ordering
+                      </>
+                    )}
+                  </Button>
+                )}
                 <Button
                   variant="outline"
                   onClick={fetchQrCodes}
@@ -470,6 +593,35 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           />
         )}
       </div>
+
+      {canToggleQrKillSwitch && !qrOrderingEnabled && (
+        <div
+          data-testid="qr-kill-switch-paused-alert"
+          role="status"
+          className="no-print p-4 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-300 dark:border-amber-800 text-amber-950 dark:text-amber-100 text-sm flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+        >
+          <div className="flex items-start gap-2.5">
+            <PauseCircle className="w-5 h-5 text-amber-600 flex-shrink-0 mt-0.5" />
+            <div>
+              <div className="font-bold">All QR Ordering is Paused</div>
+              <div className="text-xs opacity-90">
+                Table &amp; Counter QR codes are in read-only menu mode. Staff POS &amp; Waiter apps
+                continue working normally.
+              </div>
+            </div>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            onClick={handleToggleQrKillSwitch}
+            disabled={qrKillSwitchLoading}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold min-h-[40px] shrink-0"
+          >
+            <PlayCircle className="w-4 h-4 mr-1.5" />
+            Resume QR Ordering
+          </Button>
+        </div>
+      )}
 
       {errorMessage && (
         <div className="no-print p-4 rounded-xl bg-destructive/10 border border-destructive/20 text-destructive text-sm flex items-start gap-3">
