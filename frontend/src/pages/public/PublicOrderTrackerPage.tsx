@@ -332,7 +332,26 @@ export const PublicOrderTrackerPage: React.FC = () => {
     const payLine = receipt.payment_method
       ? `<div class="meta">Paid via: ${esc(receipt.payment_method)}</div>`
       : "";
-    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(receipt.order_number)}</title><style>@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}body{font-family:'Courier New',Courier,monospace;width:76mm;max-width:76mm;margin:0 auto;padding:4mm 2mm;color:#000;background:#fff;font-size:12px;line-height:1.35}.demo{border:1px dashed #000;font-weight:700;font-size:10px;text-align:center;padding:4px;margin-bottom:8px;letter-spacing:.03em}.hdr{text-align:center;padding-bottom:8px;border-bottom:1px dashed #000}.hdr h2{margin:2px 0;font-size:15px;font-weight:800}.meta{font-size:11px;color:#222;margin-top:2px}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 0;vertical-align:top;font-size:12px}td.item{padding-right:6px;word-break:break-word}td.amt{text-align:right;white-space:nowrap;font-weight:700}.tot{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;font-weight:800;font-size:14px;display:flex;justify-content:space-between}.ft{text-align:center;font-size:10px;margin-top:8px;color:#333}</style></head><body><div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div><div class="hdr">${logoHtml}<h2>${esc(receipt.display_name || "ServeMyFood")}</h2><div class="meta">${metaLine}</div>${payLine}</div><table>${rowsHtml}</table><div class="tot"><span>TOTAL</span><span>${esc(formatRupees(receipt.total_paise))}</span></div><div class="ft">Thank you for dining with us!</div></body></html>`;
+    const isTaxInv = Boolean(
+      receipt.is_tax_invoice && receipt.gstin && (receipt.tax_paise || 0) > 0
+    );
+    const gstRateNum = Number(receipt.tax_rate_percent) || 0;
+    const halfRate = gstRateNum > 0 ? +(gstRateNum / 2).toFixed(2) : 0;
+    const headerBadge = isTaxInv
+      ? `<div class="demo">TAX INVOICE</div>`
+      : `<div class="demo">${esc(receipt.demo_notice || "DEMO RECEIPT - NOT A TAX INVOICE")}</div>`;
+    const gstinLine =
+      isTaxInv && receipt.gstin
+        ? `<div class="meta" style="font-weight:700;color:#000">GSTIN: ${esc(receipt.gstin)}</div>`
+        : "";
+    const addrLine =
+      isTaxInv && receipt.registered_address
+        ? `<div class="meta">${esc(receipt.registered_address)}</div>`
+        : "";
+    const taxRowsHtml = isTaxInv
+      ? `<div class="tax"><div><span>Taxable Value</span><span>${esc(formatRupees(receipt.taxable_paise || receipt.subtotal_paise))}</span></div><div><span>CGST${halfRate > 0 ? ` (${halfRate}%)` : ""}</span><span>${esc(formatRupees(receipt.cgst_paise || 0))}</span></div><div><span>SGST${halfRate > 0 ? ` (${halfRate}%)` : ""}</span><span>${esc(formatRupees(receipt.sgst_paise || 0))}</span></div><div style="font-weight:700"><span>Total GST${gstRateNum > 0 ? ` (${gstRateNum}%)` : ""}</span><span>${esc(formatRupees(receipt.tax_paise || 0))}</span></div></div>`
+      : "";
+    return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(receipt.order_number)}</title><style>@page{size:80mm auto;margin:2mm}*{box-sizing:border-box}body{font-family:'Courier New',Courier,monospace;width:76mm;max-width:76mm;margin:0 auto;padding:4mm 2mm;color:#000;background:#fff;font-size:12px;line-height:1.35}.demo{border:1px dashed #000;font-weight:700;font-size:10px;text-align:center;padding:4px;margin-bottom:8px;letter-spacing:.03em}.hdr{text-align:center;padding-bottom:8px;border-bottom:1px dashed #000}.hdr h2{margin:2px 0;font-size:15px;font-weight:800}.meta{font-size:11px;color:#222;margin-top:2px}table{width:100%;border-collapse:collapse;margin:8px 0}td{padding:4px 0;vertical-align:top;font-size:12px}td.item{padding-right:6px;word-break:break-word}td.amt{text-align:right;white-space:nowrap;font-weight:700}.tax{border-top:1px dashed #000;padding:6px 0;font-size:11px}.tax div{display:flex;justify-content:space-between;padding:1px 0}.tot{border-top:1px dashed #000;border-bottom:1px dashed #000;padding:6px 0;font-weight:800;font-size:14px;display:flex;justify-content:space-between}.ft{text-align:center;font-size:10px;margin-top:8px;color:#333}</style></head><body>${headerBadge}<div class="hdr">${logoHtml}<h2>${esc(receipt.legal_name || receipt.display_name || "ServeMyFood")}</h2>${gstinLine}${addrLine}<div class="meta">${metaLine}</div>${payLine}</div><table>${rowsHtml}</table>${taxRowsHtml}<div class="tot"><span>TOTAL</span><span>${esc(formatRupees(receipt.total_paise))}</span></div><div class="ft">Thank you for dining with us!</div></body></html>`;
   };
 
   const handleDownloadHtmlReceipt = () => {
@@ -609,95 +628,149 @@ export const PublicOrderTrackerPage: React.FC = () => {
 
             {/* Official 80mm Thermal Bill Preview (strictly post-payment via server receipt endpoint) */}
             {order.show_bill && receipt ? (
-              <div className="space-y-3">
-                {/* Authentic 80mm Thermal Receipt Paper */}
-                <div
-                  data-testid="customer-printable-bill"
-                  className="customer-receipt-80mm w-full max-w-[80mm] mx-auto rounded-lg border-2 border-dashed border-gray-300 bg-white text-black p-4 font-mono text-xs space-y-2.5 shadow-sm print:border-0 print:shadow-none"
-                >
-                  <div className="border border-dashed border-gray-500 bg-amber-50 px-2 py-1.5 text-center">
-                    <div className="text-[10px] font-extrabold tracking-wide text-black">
-                      {receipt.demo_notice || copy.demoReceiptNotice}
-                    </div>
-                    {lang === "ta" && (
-                      <div className="text-[10px] font-semibold text-gray-800 mt-0.5">
-                        {copy.demoReceiptNoticeTa}
-                      </div>
-                    )}
-                  </div>
-
-                  {(receipt.display_name || receipt.order_number) && (
-                    <div className="text-center pb-2.5 border-b border-dashed border-gray-400 space-y-1">
-                      {receipt.logo_url && (
-                        <img
-                          src={receipt.logo_url}
-                          alt={receipt.display_name || "Restaurant logo"}
-                          className="w-10 h-10 rounded-md object-cover bg-white mx-auto"
-                        />
-                      )}
-                      <div className="font-extrabold text-sm text-black break-words">
-                        {receipt.display_name || "ServeMyFood"}
-                      </div>
-                      <div className="text-[11px] text-gray-700 break-words">
-                        {receipt.branch_name ? `${receipt.branch_name} • ` : ""}
-                        {receipt.invoice_number
-                          ? `${copy.invoiceNumberLabel} ${receipt.invoice_number}`
-                          : `#${receipt.order_number}`}
-                        {receipt.target_label ? ` • ${receipt.target_label}` : ""}
-                      </div>
-                      {receipt.payment_method && (
-                        <div className="text-[11px] font-bold text-black">
-                          {copy.paymentMethodLabel}: {receipt.payment_method}
+              (() => {
+                const isTaxInv = Boolean(
+                  receipt.is_tax_invoice && receipt.gstin && (receipt.tax_paise || 0) > 0
+                );
+                const gstRateNum = Number(receipt.tax_rate_percent) || 0;
+                const halfRate = gstRateNum > 0 ? +(gstRateNum / 2).toFixed(2) : 0;
+                return (
+                  <div className="space-y-3">
+                    {/* Authentic 80mm Thermal Receipt Paper */}
+                    <div
+                      data-testid="customer-printable-bill"
+                      className="customer-receipt-80mm w-full max-w-[80mm] mx-auto rounded-lg border-2 border-dashed border-gray-300 bg-white text-black p-4 font-mono text-xs space-y-2.5 shadow-sm print:border-0 print:shadow-none"
+                    >
+                      <div
+                        className={`border border-dashed px-2 py-1.5 text-center ${
+                          isTaxInv ? "border-black bg-gray-50" : "border-gray-500 bg-amber-50"
+                        }`}
+                      >
+                        <div className="text-[10px] font-extrabold tracking-wide text-black">
+                          {isTaxInv ? "TAX INVOICE" : receipt.demo_notice || copy.demoReceiptNotice}
                         </div>
-                      )}
-                    </div>
-                  )}
-
-                  <ul className="divide-y divide-dashed divide-gray-300">
-                    {receipt.items.map((it, idx) => (
-                      <li key={idx} className="py-1.5 flex items-start justify-between gap-2">
-                        <div className="space-y-0.5 min-w-0">
-                          <div className="font-bold text-black break-words">
-                            {it.quantity} × {it.item_name}
-                            {it.variant_name ? ` (${it.variant_name})` : ""}
+                        {!isTaxInv && lang === "ta" && (
+                          <div className="text-[10px] font-semibold text-gray-800 mt-0.5">
+                            {copy.demoReceiptNoticeTa}
                           </div>
-                          {it.options && it.options.length > 0 && (
-                            <div className="text-[10px] text-gray-600">
-                              {it.options.map((o) => o.name).join(", ")}
+                        )}
+                      </div>
+
+                      {(receipt.display_name || receipt.order_number) && (
+                        <div className="text-center pb-2.5 border-b border-dashed border-gray-400 space-y-1">
+                          {receipt.logo_url && (
+                            <img
+                              src={receipt.logo_url}
+                              alt={receipt.display_name || "Restaurant logo"}
+                              className="w-10 h-10 rounded-md object-cover bg-white mx-auto"
+                            />
+                          )}
+                          <div className="font-extrabold text-sm text-black break-words">
+                            {receipt.legal_name || receipt.display_name || "ServeMyFood"}
+                          </div>
+                          {isTaxInv && receipt.gstin && (
+                            <div
+                              data-testid="customer-receipt-gstin"
+                              className="text-[11px] font-bold text-black"
+                            >
+                              GSTIN: {receipt.gstin}
+                            </div>
+                          )}
+                          {isTaxInv && receipt.registered_address && (
+                            <div className="text-[10px] text-gray-700 break-words">
+                              {receipt.registered_address}
+                            </div>
+                          )}
+                          <div className="text-[11px] text-gray-700 break-words">
+                            {receipt.branch_name ? `${receipt.branch_name} • ` : ""}
+                            {receipt.invoice_number
+                              ? `${copy.invoiceNumberLabel} ${receipt.invoice_number}`
+                              : `#${receipt.order_number}`}
+                            {receipt.target_label ? ` • ${receipt.target_label}` : ""}
+                          </div>
+                          {receipt.payment_method && (
+                            <div className="text-[11px] font-bold text-black">
+                              {copy.paymentMethodLabel}: {receipt.payment_method}
                             </div>
                           )}
                         </div>
-                        <div className="font-bold text-black whitespace-nowrap shrink-0">
-                          {formatRupees(it.subtotal_paise)}
+                      )}
+
+                      <ul className="divide-y divide-dashed divide-gray-300">
+                        {receipt.items.map((it, idx) => (
+                          <li key={idx} className="py-1.5 flex items-start justify-between gap-2">
+                            <div className="space-y-0.5 min-w-0">
+                              <div className="font-bold text-black break-words">
+                                {it.quantity} × {it.item_name}
+                                {it.variant_name ? ` (${it.variant_name})` : ""}
+                              </div>
+                              {it.options && it.options.length > 0 && (
+                                <div className="text-[10px] text-gray-600">
+                                  {it.options.map((o) => o.name).join(", ")}
+                                </div>
+                              )}
+                            </div>
+                            <div className="font-bold text-black whitespace-nowrap shrink-0">
+                              {formatRupees(it.subtotal_paise)}
+                            </div>
+                          </li>
+                        ))}
+                      </ul>
+
+                      {isTaxInv && (
+                        <div
+                          data-testid="customer-receipt-gst-breakdown"
+                          className="pt-2 border-t border-dashed border-gray-400 space-y-1 text-[11px] text-gray-800"
+                        >
+                          <div className="flex items-center justify-between">
+                            <span>
+                              Taxable Value ({receipt.tax_mode === "EXCLUSIVE" ? "Excl." : "Incl."})
+                            </span>
+                            <span>
+                              {formatRupees(receipt.taxable_paise || receipt.subtotal_paise)}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>CGST{halfRate > 0 ? ` (${halfRate}%)` : ""}</span>
+                            <span>{formatRupees(receipt.cgst_paise || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span>SGST{halfRate > 0 ? ` (${halfRate}%)` : ""}</span>
+                            <span>{formatRupees(receipt.sgst_paise || 0)}</span>
+                          </div>
+                          <div className="flex items-center justify-between font-bold text-black">
+                            <span>Total GST{gstRateNum > 0 ? ` (${gstRateNum}%)` : ""}</span>
+                            <span>{formatRupees(receipt.tax_paise || 0)}</span>
+                          </div>
                         </div>
-                      </li>
-                    ))}
-                  </ul>
+                      )}
 
-                  <div className="pt-2 pb-1 border-t border-b border-dashed border-gray-500 flex items-center justify-between text-sm font-extrabold text-black">
-                    <span>{copy.totalLabel}</span>
-                    <span>{formatRupees(receipt.total_paise)}</span>
+                      <div className="pt-2 pb-1 border-t border-b border-dashed border-gray-500 flex items-center justify-between text-sm font-extrabold text-black">
+                        <span>{copy.totalLabel}</span>
+                        <span>{formatRupees(receipt.total_paise)}</span>
+                      </div>
+
+                      <div className="text-center text-[10px] text-gray-600 pt-1">
+                        {lang === "ta"
+                          ? "வந்தமைக்கு நன்றி! மீண்டும் வருக."
+                          : "Thank you for dining with us!"}
+                      </div>
+                    </div>
+
+                    {/* Single Optional Download Button below the 80mm preview */}
+                    <div className="print:hidden flex justify-center">
+                      <button
+                        type="button"
+                        onClick={handleDownloadHtmlReceipt}
+                        className="min-h-[44px] px-4 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold inline-flex items-center gap-1.5"
+                      >
+                        <Download className="h-4 w-4" />
+                        <span>{lang === "ta" ? "பில் பதிவிறக்கு" : "Download Bill"}</span>
+                      </button>
+                    </div>
                   </div>
-
-                  <div className="text-center text-[10px] text-gray-600 pt-1">
-                    {lang === "ta"
-                      ? "வந்தமைக்கு நன்றி! மீண்டும் வருக."
-                      : "Thank you for dining with us!"}
-                  </div>
-                </div>
-
-                {/* Single Optional Download Button below the 80mm preview */}
-                <div className="print:hidden flex justify-center">
-                  <button
-                    type="button"
-                    onClick={handleDownloadHtmlReceipt}
-                    className="min-h-[44px] px-4 rounded-xl border border-border bg-card hover:bg-muted text-foreground text-xs font-bold inline-flex items-center gap-1.5"
-                  >
-                    <Download className="h-4 w-4" />
-                    <span>{lang === "ta" ? "பில் பதிவிறக்கு" : "Download Bill"}</span>
-                  </button>
-                </div>
-              </div>
+                );
+              })()
             ) : (
               /* Unpaid Order Summary (No printable receipt/download before payment) */
               <div

@@ -152,8 +152,12 @@ export interface PublicOrderReceiptItem {
 }
 
 export interface PublicOrderReceiptResponse {
+  is_tax_invoice?: boolean;
   demo_notice: string;
   display_name?: string;
+  legal_name?: string;
+  gstin?: string;
+  registered_address?: string;
   logo_url?: string;
   branch_name?: string;
   order_number: string;
@@ -165,6 +169,12 @@ export interface PublicOrderReceiptResponse {
   settled_at: string | null;
   subtotal_paise: number;
   discount_paise: number;
+  tax_mode?: "INCLUSIVE" | "EXCLUSIVE" | string;
+  tax_rate_percent?: string | number;
+  taxable_paise?: number;
+  cgst_paise?: number;
+  sgst_paise?: number;
+  tax_paise?: number;
   total_paise: number;
   items: PublicOrderReceiptItem[];
 }

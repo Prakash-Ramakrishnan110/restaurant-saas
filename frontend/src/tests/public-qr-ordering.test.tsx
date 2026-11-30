@@ -450,4 +450,91 @@ describe("Customer Phone QR Ordering", () => {
     ).toEqual([]);
     view.unmount();
   });
+
+  it("renders 80mm TAX INVOICE with GSTIN, Taxable Value, CGST, SGST, and Total GST when configured", async () => {
+    vi.mocked(publicQrApi.trackOrder).mockResolvedValueOnce({
+      data: {
+        order_number: "ORD-505",
+        status: "COMPLETED",
+        status_key: "COMPLETED",
+        payment_status: "PAID",
+        payment_timing: "PAY_LATER",
+        target_label: "Table T5",
+        token_number: null,
+        rejected_reason: "",
+        total_paise: 105000,
+        show_bill: true,
+        placed_at: new Date().toISOString(),
+        ready_at: null,
+        served_at: null,
+        completed_at: new Date().toISOString(),
+        cancelled_at: null,
+        items: [
+          {
+            item_name: "Paneer Tikka",
+            variant_name: "",
+            options: [],
+            quantity: 2,
+            notes: "",
+            unit_price_paise: 50000,
+            subtotal_paise: 100000,
+          },
+        ],
+      },
+    } as any);
+
+    vi.mocked(publicQrApi.getReceipt).mockResolvedValueOnce({
+      data: {
+        is_tax_invoice: true,
+        demo_notice: "",
+        display_name: "Spice Garden",
+        legal_name: "Spice Garden Hospitality Pvt Ltd",
+        gstin: "33AAAAA0000A1Z5",
+        registered_address: "100 Feet Road, Indiranagar, Bengaluru",
+        branch_name: "Indiranagar",
+        order_number: "ORD-505",
+        invoice_number: "INV-505",
+        target_label: "Table T5",
+        token_number: null,
+        payment_status: "PAID",
+        payment_method: "UPI",
+        settled_at: new Date().toISOString(),
+        subtotal_paise: 100000,
+        discount_paise: 0,
+        tax_mode: "EXCLUSIVE",
+        tax_rate_percent: "5.00",
+        taxable_paise: 100000,
+        cgst_paise: 2500,
+        sgst_paise: 2500,
+        tax_paise: 5000,
+        total_paise: 105000,
+        items: [
+          {
+            item_name: "Paneer Tikka",
+            variant_name: "",
+            options: [],
+            quantity: 2,
+            unit_price_paise: 50000,
+            subtotal_paise: 100000,
+          },
+        ],
+      },
+    } as any);
+
+    const view = renderTrackerPage("tok-gst", "trk-gst");
+    await waitFor(() => {
+      expect(screen.getByTestId("customer-printable-bill")).toBeInTheDocument();
+      expect(screen.getByText("TAX INVOICE")).toBeInTheDocument();
+      expect(screen.getByTestId("customer-receipt-gstin")).toHaveTextContent(
+        "GSTIN: 33AAAAA0000A1Z5"
+      );
+      expect(screen.getByTestId("customer-receipt-gst-breakdown")).toHaveTextContent("CGST (2.5%)");
+      expect(screen.getByTestId("customer-receipt-gst-breakdown")).toHaveTextContent("SGST (2.5%)");
+      expect(screen.getByTestId("customer-receipt-gst-breakdown")).toHaveTextContent(
+        "Total GST (5%)"
+      );
+    });
+    expect(screen.queryByText("DEMO RECEIPT - NOT A TAX INVOICE")).not.toBeInTheDocument();
+    view.unmount();
+  });
 });

@@ -925,11 +925,65 @@ class PublicOrderReceiptView(APIView):
             else (order.completed_at.isoformat() if order.completed_at else None)
         )
 
+        from decimal import Decimal
+
+        from apps.orders.services import _compute_tax_breakdown
+        from apps.tenants.models import BusinessSettings
+
+        biz_settings = BusinessSettings.objects.filter(tenant=order.tenant).first()
+        gstin = (biz_settings.gstin or "").strip() if biz_settings else ""
+        legal_name = (biz_settings.legal_name or "").strip() if biz_settings else ""
+        registered_address = (biz_settings.registered_address or "").strip() if biz_settings else ""
+
+        if invoice:
+            inv_subtotal = invoice.subtotal_paise
+            discount_paise = invoice.discount_paise
+            taxable_paise = invoice.taxable_paise
+            cgst_paise = invoice.cgst_paise
+            sgst_paise = invoice.sgst_paise
+            tax_paise = invoice.tax_paise
+            total_paise = invoice.total_paise
+            tax_mode = invoice.tax_mode
+            tax_rate_percent = str(invoice.tax_rate_percent)
+        elif biz_settings and gstin and biz_settings.food_gst_percent > Decimal("0.00"):
+            tax_info = _compute_tax_breakdown(
+                subtotal_paise, biz_settings.food_gst_percent, biz_settings.tax_mode
+            )
+            inv_subtotal = subtotal_paise
+            discount_paise = 0
+            taxable_paise = tax_info["taxable_paise"]
+            cgst_paise = tax_info["cgst_paise"]
+            sgst_paise = tax_info["sgst_paise"]
+            tax_paise = tax_info["tax_paise"]
+            total_paise = tax_info["total_paise"]
+            tax_mode = tax_info["tax_mode"]
+            tax_rate_percent = str(tax_info["tax_rate_percent"])
+        else:
+            inv_subtotal = subtotal_paise
+            discount_paise = 0
+            taxable_paise = subtotal_paise
+            cgst_paise = 0
+            sgst_paise = 0
+            tax_paise = 0
+            total_paise = subtotal_paise
+            tax_mode = biz_settings.tax_mode if biz_settings else "INCLUSIVE"
+            tax_rate_percent = "0.00"
+
+        is_tax_invoice = bool(gstin and tax_paise > 0)
+        if not is_tax_invoice:
+            cgst_paise = 0
+            sgst_paise = 0
+            tax_paise = 0
+
         # Strip notes, customer names, phone numbers, and staff data per public endpoint rules.
         return Response(
             {
-                "demo_notice": "DEMO RECEIPT - NOT A TAX INVOICE",
+                "is_tax_invoice": is_tax_invoice,
+                "demo_notice": "" if is_tax_invoice else "DEMO RECEIPT - NOT A TAX INVOICE",
                 "display_name": display_name,
+                "legal_name": legal_name,
+                "gstin": gstin if is_tax_invoice else "",
+                "registered_address": registered_address if is_tax_invoice else "",
                 "logo_url": logo_url,
                 "branch_name": order.branch.name,
                 "order_number": order.order_number,
@@ -939,9 +993,15 @@ class PublicOrderReceiptView(APIView):
                 "payment_status": order.payment_status,
                 "payment_method": payment_method,
                 "settled_at": settled_at,
-                "subtotal_paise": subtotal_paise,
-                "discount_paise": 0,
-                "total_paise": subtotal_paise,
+                "subtotal_paise": inv_subtotal,
+                "discount_paise": discount_paise,
+                "tax_mode": tax_mode,
+                "tax_rate_percent": tax_rate_percent,
+                "taxable_paise": taxable_paise,
+                "cgst_paise": cgst_paise,
+                "sgst_paise": sgst_paise,
+                "tax_paise": tax_paise,
+                "total_paise": total_paise,
                 "items": [
                     {
                         "item_name": it.item_name,

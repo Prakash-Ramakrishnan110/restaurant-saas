@@ -1089,7 +1089,11 @@ export const BillingPage: React.FC = () => {
                   GSTIN: {settledInvoice.gstin}
                 </p>
               )}
-              <p className="text-xs text-gray-700 font-bold">DEMO RECEIPT - NOT A TAX INVOICE</p>
+              <p className="text-xs text-gray-700 font-bold">
+                {settledInvoice?.gstin && (settledInvoice?.tax_paise || 0) > 0
+                  ? "TAX INVOICE"
+                  : "DEMO RECEIPT - NOT A TAX INVOICE"}
+              </p>
               <p className="text-xs text-gray-600">Invoice: {settledInvoice?.invoice_number}</p>
               <p className="text-xs text-gray-600">
                 {usesTables ? `Table: ${settledInvoice?.table_label}` : "Counter Order"} •{" "}
