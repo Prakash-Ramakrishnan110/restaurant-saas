@@ -222,6 +222,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [qrOrderingEnabled, setQrOrderingEnabled] = useState<boolean>(true);
   const [qrOrderingMode, setQrOrderingMode] = useState<string>("ORDER_WITH_APPROVAL");
+  const [usesTokenNumbers, setUsesTokenNumbers] = useState<boolean>(false);
   const [qrKillSwitchLoading, setQrKillSwitchLoading] = useState<boolean>(false);
 
   // Business branding for sheet
@@ -299,7 +300,6 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   }, []);
 
   useEffect(() => {
-    if (!canToggleQrKillSwitch) return;
     let cancelled = false;
     const loadCapabilities = async () => {
       try {
@@ -318,6 +318,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         const capRes = await apiClient.get<{
           allows_qr_ordering?: boolean;
           qr_ordering_mode?: string;
+          uses_token_numbers?: boolean;
         }>(`/branches/${branchId}/capabilities/`);
         if (!cancelled) {
           if (typeof capRes.data?.allows_qr_ordering === "boolean") {
@@ -326,16 +327,19 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           if (capRes.data?.qr_ordering_mode) {
             setQrOrderingMode(capRes.data.qr_ordering_mode);
           }
+          if (typeof capRes.data?.uses_token_numbers === "boolean") {
+            setUsesTokenNumbers(capRes.data.uses_token_numbers);
+          }
         }
       } catch {
-        // Non-blocking: kill switch falls back to default enabled state if fetch fails
+        // Non-blocking: falls back to default state if fetch fails
       }
     };
     loadCapabilities();
     return () => {
       cancelled = true;
     };
-  }, [canToggleQrKillSwitch, auth?.activeTenant?.branch_ids]);
+  }, [auth?.activeTenant?.branch_ids]);
 
   const handleToggleQrKillSwitch = async () => {
     if (!activeBranchId || qrKillSwitchLoading) return;
@@ -860,20 +864,21 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                                     <span>Preview &amp; Customize Standee</span>
                                   </DropdownMenuItem>
 
-                                  {qr.public_token && (
-                                    <DropdownMenuItem
-                                      asChild
-                                      className="cursor-pointer py-1.5 px-2 text-xs"
-                                    >
-                                      <a
-                                        href={`/tv/${qr.public_token}`}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
+                                  {qr.public_token &&
+                                    (usesTokenNumbers || qr.target_type === "COUNTER") && (
+                                      <DropdownMenuItem
+                                        asChild
+                                        className="cursor-pointer py-1.5 px-2 text-xs"
                                       >
-                                        <span>Open Token TV Screen</span>
-                                      </a>
-                                    </DropdownMenuItem>
-                                  )}
+                                        <a
+                                          href={`/tv/${qr.public_token}`}
+                                          target="_blank"
+                                          rel="noopener noreferrer"
+                                        >
+                                          <span>Open Token TV Screen</span>
+                                        </a>
+                                      </DropdownMenuItem>
+                                    )}
 
                                   <DropdownMenuItem
                                     onClick={() => handlePlainDownload(qr, "png")}
