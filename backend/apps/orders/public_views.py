@@ -1436,6 +1436,36 @@ class PublicTokenTVView(APIView):
 
             now_calling = ready_list[0] if ready_list else None
 
+            # Live available menu items for the Token TV digital menu board / upsell marquee
+            unavailable_ids = set(
+                BranchItemAvailability.objects.filter(
+                    branch=qr.branch, is_available=False
+                ).values_list("menu_item_id", flat=True)
+            )
+            showcase_qs = (
+                MenuItem.unscoped.filter(
+                    tenant=tenant,
+                    is_available=True,
+                    category__is_active=True,
+                )
+                .exclude(id__in=unavailable_ids)
+                .select_related("category")
+                .order_by("-is_popular", "sort_order", "name")[:16]
+            )
+            menu_showcase = [
+                {
+                    "id": str(item.id),
+                    "name": item.name,
+                    "name_ta": item.name_ta or "",
+                    "category_name": item.category.name if item.category else "",
+                    "price_paise": int(item.price_paise),
+                    "image_url": item.image_url or "",
+                    "food_type": item.food_type or "VEG",
+                    "is_popular": bool(item.is_popular),
+                }
+                for item in showcase_qs
+            ]
+
             return Response(
                 {
                     "display_name": display_name,
@@ -1447,6 +1477,7 @@ class PublicTokenTVView(APIView):
                     "now_calling": now_calling,
                     "ready_tokens": ready_list[:24],
                     "preparing_tokens": preparing_list[:24],
+                    "menu_showcase": menu_showcase,
                 },
                 status=status.HTTP_200_OK,
             )

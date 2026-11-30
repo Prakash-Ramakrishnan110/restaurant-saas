@@ -151,6 +151,31 @@
   }
 }
 
+@keyframes tv-marquee {
+  0% {
+    transform: translateX(0);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-tv-marquee {
+  display: flex;
+  width: max-content;
+  animation: tv-marquee 32s linear infinite;
+}
+
+.animate-tv-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-tv-marquee {
+    animation: none;
+  }
+}
+
 @media print {
   @page {
     size: A4 portrait;

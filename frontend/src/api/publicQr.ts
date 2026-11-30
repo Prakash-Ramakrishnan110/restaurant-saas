@@ -188,6 +188,17 @@ export interface PublicTokenTVTokenItem {
   ready_at: string | null;
 }
 
+export interface PublicTokenTVMenuItem {
+  id: string;
+  name: string;
+  name_ta?: string;
+  category_name?: string;
+  price_paise: number;
+  image_url?: string;
+  food_type?: string;
+  is_popular?: boolean;
+}
+
 export interface PublicTokenTVResponse {
   display_name: string;
   branch_name: string;
@@ -198,6 +209,7 @@ export interface PublicTokenTVResponse {
   now_calling: PublicTokenTVTokenItem | null;
   ready_tokens: PublicTokenTVTokenItem[];
   preparing_tokens: PublicTokenTVTokenItem[];
+  menu_showcase?: PublicTokenTVMenuItem[];
 }
 
 export const publicQrApi = {

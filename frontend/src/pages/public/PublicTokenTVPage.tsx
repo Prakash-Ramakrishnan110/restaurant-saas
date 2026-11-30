@@ -1,17 +1,22 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
+import QRCode from "qrcode";
 import {
   Bell,
   Clock,
+  Flame,
   Globe,
   Maximize2,
   Minimize2,
   Moon,
+  QrCode,
   Sun,
+  UtensilsCrossed,
   Volume2,
   VolumeX,
 } from "lucide-react";
 import { PublicTokenTVResponse, publicQrApi } from "../../api/publicQr";
+import { formatRupees } from "../../utils/currency";
 import { playTokenCallAlert } from "../../utils/soundAlerts";
 import { soundEngine } from "../../sound/engine";
 
@@ -60,6 +65,31 @@ export const PublicTokenTVPage: React.FC = () => {
   const [flashCall, setFlashCall] = useState(false);
   const [audioUnlocked, setAudioUnlocked] = useState<boolean>(() => soundEngine.isUnlocked());
   const [showSoundOffBar, setShowSoundOffBar] = useState<boolean>(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string | null>(null);
+  const [clockStr, setClockStr] = useState<string>(() =>
+    new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })
+  );
+
+  useEffect(() => {
+    const id = window.setInterval(() => {
+      setClockStr(new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }));
+    }, 30000);
+    return () => window.clearInterval(id);
+  }, []);
+
+  useEffect(() => {
+    const qrToken = data?.qr_token || token;
+    if (!qrToken || typeof window === "undefined") return;
+    const orderUrl = `${window.location.origin}/q/${encodeURIComponent(qrToken)}`;
+    QRCode.toDataURL(orderUrl, {
+      width: 180,
+      margin: 1,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0B1F3B", light: "#FFFFFF" },
+    })
+      .then((url) => setQrDataUrl(url))
+      .catch(() => setQrDataUrl(null));
+  }, [data?.qr_token, token]);
 
   useEffect(() => {
     const unsub = soundEngine.subscribe((snap) => {
@@ -224,6 +254,16 @@ export const PublicTokenTVPage: React.FC = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div
+            className={`hidden md:inline-flex items-center gap-1.5 px-3.5 min-h-[56px] rounded-xl font-mono text-sm font-extrabold border ${
+              darkMode
+                ? "border-white/15 bg-white/5 text-amber-300"
+                : "border-slate-200 bg-slate-50 text-[#0B1F3B]"
+            }`}
+          >
+            <Clock className="h-4 w-4 text-[#FF6A00]" />
+            <span>{clockStr}</span>
+          </div>
           <button
             type="button"
             onClick={() => {
@@ -473,7 +513,194 @@ export const PublicTokenTVPage: React.FC = () => {
             )}
           </section>
         </div>
+
+        {/* SALES-BOOSTING DIGITAL MENU BOARD + SCAN-TO-ORDER QR CARD */}
+        {(() => {
+          const showcaseItems = data?.menu_showcase || [];
+          const hasMenu = showcaseItems.length > 0;
+          const loopedItems =
+            showcaseItems.length > 1 ? [...showcaseItems, ...showcaseItems] : showcaseItems;
+
+          return (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+              {/* Auto-Scrolling Menu & Bestsellers Marquee */}
+              <section
+                data-testid="tv-menu-marquee"
+                className={`lg:col-span-9 rounded-3xl p-5 border overflow-hidden flex flex-col justify-between ${
+                  darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-sm"
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2 mb-4">
+                  <div className="flex items-center gap-2">
+                    <span className="w-8 h-8 rounded-xl bg-[#FF6A00] text-[#0B1F3B] flex items-center justify-center shrink-0">
+                      <Flame className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2
+                        className={`text-base sm:text-xl font-black tracking-tight ${
+                          darkMode ? "text-white" : "text-[#0B1F3B]"
+                        }`}
+                      >
+                        {lang === "TA"
+                          ? "சிறப்பு உணவுகள் & இன்றைய மெனு"
+                          : "Today's Specials & Popular Picks"}
+                      </h2>
+                      <p
+                        className={`text-xs font-medium ${
+                          darkMode ? "text-slate-300" : "text-slate-500"
+                        }`}
+                      >
+                        {lang === "TA"
+                          ? "புதிதாக தயாரிக்கப்படுகிறது · கவுண்டர் அல்லது QR மூலம் ஆர்டர் செய்யுங்கள்"
+                          : "Freshly prepared to order · Ask at the counter or scan QR to add"}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {hasMenu ? (
+                  <div className="overflow-hidden relative">
+                    <div className="animate-tv-marquee gap-4">
+                      {loopedItems.map((item, idx) => {
+                        const dishName = lang === "TA" && item.name_ta ? item.name_ta : item.name;
+                        const isVeg = (item.food_type || "VEG").toUpperCase() === "VEG";
+                        return (
+                          <div
+                            key={`${item.id}-${idx}`}
+                            className={`w-56 shrink-0 rounded-2xl border overflow-hidden flex flex-col ${
+                              darkMode
+                                ? "bg-[#112A4D] border-white/10"
+                                : "bg-slate-50 border-slate-200"
+                            }`}
+                          >
+                            <div className="h-32 w-full relative bg-[#0B1F3B]/10 flex items-center justify-center overflow-hidden">
+                              {item.image_url ? (
+                                <img
+                                  src={item.image_url}
+                                  alt={dishName}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <div className="w-full h-full bg-gradient-to-br from-[#FF6A00]/20 to-[#0B1F3B]/30 flex items-center justify-center">
+                                  <UtensilsCrossed className="h-10 w-10 text-[#FF6A00]" />
+                                </div>
+                              )}
+                              {item.is_popular && (
+                                <span className="absolute top-2 left-2 px-2 py-0.5 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-black uppercase tracking-wide shadow">
+                                  {lang === "TA" ? "பிரபலம்" : "Popular"}
+                                </span>
+                              )}
+                              <span
+                                className={`absolute top-2 right-2 w-4 h-4 rounded-sm bg-white border-2 flex items-center justify-center ${
+                                  isVeg ? "border-emerald-600" : "border-rose-600"
+                                }`}
+                                aria-label={isVeg ? "Veg" : "Non-Veg"}
+                              >
+                                <span
+                                  className={`w-2 h-2 rounded-full ${
+                                    isVeg ? "bg-emerald-600" : "bg-rose-600"
+                                  }`}
+                                />
+                              </span>
+                            </div>
+                            <div className="p-3 flex-1 flex flex-col justify-between gap-1.5">
+                              <div>
+                                {item.category_name && (
+                                  <div
+                                    className={`text-[10px] font-bold uppercase tracking-wider truncate ${
+                                      darkMode ? "text-amber-300" : "text-[#C2410C]"
+                                    }`}
+                                  >
+                                    {item.category_name}
+                                  </div>
+                                )}
+                                <div
+                                  className={`text-sm font-extrabold leading-tight line-clamp-2 ${
+                                    darkMode ? "text-white" : "text-[#0B1F3B]"
+                                  }`}
+                                >
+                                  {dishName}
+                                </div>
+                              </div>
+                              <div className="text-base font-black text-[#FF6A00]">
+                                {formatRupees(item.price_paise)}
+                              </div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ) : (
+                  <div
+                    className={`py-8 text-center text-sm font-semibold ${
+                      darkMode ? "text-slate-300" : "text-slate-500"
+                    }`}
+                  >
+                    {lang === "TA"
+                      ? "இன்றைய சிறப்பு உணவுகளை கவுண்டரில் கேளுங்கள்!"
+                      : "Ask at the counter for today's fresh specials and combos!"}
+                  </div>
+                )}
+              </section>
+
+              {/* Scan to Order & Skip the Line QR Card */}
+              <aside
+                data-testid="tv-scan-qr-card"
+                className="lg:col-span-3 rounded-3xl p-5 border-2 border-[#FF6A00] bg-gradient-to-b from-[#0B1F3B] to-[#071426] text-white flex flex-col items-center justify-center text-center space-y-3 shadow-lg"
+              >
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-xs font-black uppercase tracking-wider">
+                  <QrCode className="h-3.5 w-3.5" />
+                  <span>{lang === "TA" ? "வரிசையை தவிர்க்க" : "Skip the Line"}</span>
+                </div>
+                {qrDataUrl ? (
+                  <div className="p-2.5 rounded-2xl bg-white shadow-md">
+                    <img
+                      src={qrDataUrl}
+                      alt="Scan QR to Order"
+                      className="w-36 h-36 object-contain"
+                    />
+                  </div>
+                ) : (
+                  <div className="w-36 h-36 rounded-2xl bg-white/10 flex items-center justify-center">
+                    <QrCode className="h-14 w-14 text-[#FF6A00]" />
+                  </div>
+                )}
+                <div className="space-y-0.5">
+                  <div className="text-base font-black">
+                    {lang === "TA" ? "ஸ்கேன் செய்து ஆர்டர் செய்" : "Scan to Order"}
+                  </div>
+                  <div className="text-xs text-slate-300">
+                    {lang === "TA"
+                      ? "உங்கள் போனில் உடனே மெனு பார்க்கலாம்"
+                      : "Browse menu & order directly from your phone"}
+                  </div>
+                </div>
+              </aside>
+            </div>
+          );
+        })()}
       </main>
+
+      {/* Bottom Broadcast Ticker Bar */}
+      <footer
+        className={`mt-4 px-4 sm:px-8 py-3 border-t text-xs font-bold flex flex-wrap items-center justify-between gap-2 ${
+          darkMode
+            ? "bg-[#0B1F3B] border-white/10 text-slate-300"
+            : "bg-[#0B1F3B] border-slate-200 text-white"
+        }`}
+      >
+        <span>
+          {data?.display_name || "ServeMyFood"}
+          {data?.branch_name ? ` • ${data.branch_name}` : ""}
+        </span>
+        <span className="text-[#FF6A00]">
+          {lang === "TA"
+            ? "உங்கள் எண் அழைக்கப்படும்போது கவுண்டரில் பெற்றுக்கொள்ளவும்"
+            : "Freshly prepared to order • Scan QR to skip the queue"}
+        </span>
+        <span className="opacity-80">Powered by ServeMyFood</span>
+      </footer>
     </div>
   );
 };
