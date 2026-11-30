@@ -187,13 +187,21 @@ function getTargetDetails(item: QRCodeItem | SheetDataItem, origin: string) {
     };
   }
   const qItem = item as QRCodeItem;
+  const isCounter = qItem.target_type === "COUNTER";
+  const isRoom = qItem.target_type === "ROOM";
   const label =
-    qItem.table_label || qItem.table?.name || (qItem.target_type === "ROOM" ? "Room" : "Table");
+    qItem.table_label ||
+    qItem.table?.name ||
+    (isCounter
+      ? qItem.service_area_name || qItem.service_area?.name || "Counter 1"
+      : isRoom
+        ? "Room"
+        : "Table");
   const area =
     qItem.section_name ||
     qItem.service_area_name ||
     qItem.service_area?.name ||
-    (qItem.target_type === "ROOM" ? "Guest Rooms" : "Dining Area");
+    (isCounter ? "Counter Service" : isRoom ? "Guest Rooms" : "Dining Area");
   const publicUrl = `${origin}/q/${qItem.public_token || qItem.token || ""}`;
   return {
     publicUrl,
@@ -412,9 +420,24 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
+      let serviceAreaId: string | undefined;
+      try {
+        const areaRes = await apiClient.get<
+          | { results?: Array<{ id: string; area_type?: string; is_active?: boolean }> }
+          | Array<{ id: string; area_type?: string; is_active?: boolean }>
+        >(`/service-areas/?branch_id=${activeBranchId}&is_active=true`);
+        const areas = Array.isArray(areaRes.data) ? areaRes.data : areaRes.data?.results || [];
+        const preferred =
+          areas.find((a) => a.area_type === "COUNTER" || a.area_type === "TAKEAWAY") || areas[0];
+        if (preferred?.id) serviceAreaId = preferred.id;
+      } catch {
+        // Proceed with branch-level counter QR if service-areas lookup fails
+      }
+
       await apiClient.post("/qr-codes/generate/", {
         branch_id: activeBranchId,
         target_type: "COUNTER",
+        ...(serviceAreaId ? { service_area_id: serviceAreaId } : {}),
       });
       await fetchQrCodes();
       setSuccessMessage("Counter QR code generated and ready to print!");
@@ -1112,7 +1135,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         <ClientQRCodeCanvas
                           value={pUrl}
                           size={160}
-                          logoUrl={null}
+                          logoUrl={showImgLogo ? logoUrl : null}
                           darkColor={theme.qrDarkHex}
                         />
                       </div>

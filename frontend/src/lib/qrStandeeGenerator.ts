@@ -648,6 +648,32 @@ export async function renderStandeeCardCanvas(
   const qrDrawY = qrFrameY + (qrFrameSize - qrSize) / 2;
   ctx.drawImage(qrOffscreen, qrDrawX, qrDrawY, qrSize, qrSize);
 
+  // Center restaurant logo inside QR (<= 18% width; safe with H error correction)
+  if (logoImg) {
+    const centerSize = Math.floor(qrSize * 0.2);
+    const cx = W / 2;
+    const cy = qrDrawY + qrSize / 2;
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, centerSize / 2, 0, Math.PI * 2);
+    ctx.fillStyle = "#FFFFFF";
+    ctx.fill();
+    ctx.strokeStyle = theme.accentHex;
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.clip();
+    const inner = Math.floor(centerSize * 0.76);
+    const aspect = logoImg.width / Math.max(1, logoImg.height);
+    let dW = inner;
+    let dH = inner / aspect;
+    if (dH > inner) {
+      dH = inner;
+      dW = dH * aspect;
+    }
+    ctx.drawImage(logoImg, cx - dW / 2, cy - dH / 2, dW, dH);
+    ctx.restore();
+  }
+
   // 10. Category-Specific Scanning Instruction
   const ctaBaseY = qrFrameY + qrFrameSize + 44;
   ctx.save();
