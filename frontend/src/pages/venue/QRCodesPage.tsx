@@ -1007,7 +1007,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         className="text-[10px] font-extrabold tracking-widest uppercase mt-0.5"
                         style={{ color: theme.accentHex }}
                       >
-                        {theme.iconEmoji} {theme.categoryBadge}
+                        {theme.categoryBadge}
                       </div>
 
                       {/* Section / Table Name Pill Badge */}
@@ -1098,7 +1098,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                       >
                         {STANDEE_TEMPLATE_LIST.map((tpl) => (
                           <option key={tpl.key} value={tpl.key}>
-                            {tpl.iconEmoji} {tpl.label} — {tpl.defaultInstruction}
+                            {tpl.label} — {tpl.defaultInstruction}
                           </option>
                         ))}
                       </select>

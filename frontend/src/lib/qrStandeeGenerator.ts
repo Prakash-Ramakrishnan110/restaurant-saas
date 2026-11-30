@@ -34,7 +34,6 @@ export interface StandeeTemplateConfig {
   footerBgHex: string;
   footerTextHex: string;
   qrDarkHex: string;
-  iconEmoji: string;
 }
 
 export const STANDEE_PRINT_DIMENSIONS: Record<
@@ -64,7 +63,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#0B1F3B",
     footerTextHex: "#FFFFFF",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "🍽️",
   },
   cafe: {
     key: "cafe",
@@ -83,7 +81,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#2C1810",
     footerTextHex: "#FFF8F0",
     qrDarkHex: "#2C1810",
-    iconEmoji: "☕",
   },
   tea_shop: {
     key: "tea_shop",
@@ -102,7 +99,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#4A2511",
     footerTextHex: "#FFF9F0",
     qrDarkHex: "#4A2511",
-    iconEmoji: "🫖",
   },
   bakery: {
     key: "bakery",
@@ -121,7 +117,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#451A03",
     footerTextHex: "#FFFBEB",
     qrDarkHex: "#451A03",
-    iconEmoji: "🥐",
   },
   hotel_room: {
     key: "hotel_room",
@@ -140,7 +135,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#071428",
     footerTextHex: "#FDE68A",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "🛎️",
   },
   food_court: {
     key: "food_court",
@@ -159,7 +153,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#FF6A00",
     footerTextHex: "#0B1F3B",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "🍔",
   },
   casual_dining: {
     key: "casual_dining",
@@ -178,7 +171,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#0B1F3B",
     footerTextHex: "#FFFFFF",
     qrDarkHex: "#0F172A",
-    iconEmoji: "🥗",
   },
   fine_dining: {
     key: "fine_dining",
@@ -197,7 +189,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#030712",
     footerTextHex: "#E5E7EB",
     qrDarkHex: "#111827",
-    iconEmoji: "✨",
   },
   bar: {
     key: "bar",
@@ -216,7 +207,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#11091A",
     footerTextHex: "#FDE68A",
     qrDarkHex: "#1A1025",
-    iconEmoji: "🍸",
   },
   cloud_kitchen: {
     key: "cloud_kitchen",
@@ -235,7 +225,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#0B1F3B",
     footerTextHex: "#FFFFFF",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "🛵",
   },
   takeaway: {
     key: "takeaway",
@@ -254,7 +243,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#0B1F3B",
     footerTextHex: "#FFFFFF",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "🛍️",
   },
   custom: {
     key: "custom",
@@ -273,7 +261,6 @@ export const STANDEE_TEMPLATES: Record<StandeeTemplateKey, StandeeTemplateConfig
     footerBgHex: "#0B1F3B",
     footerTextHex: "#FFFFFF",
     qrDarkHex: "#0B1F3B",
-    iconEmoji: "⭐",
   },
 };
 
@@ -565,7 +552,7 @@ export async function renderStandeeCardCanvas(
 
   ctx.fillStyle = theme.accentHex;
   ctx.font = "800 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(`${theme.iconEmoji}  ${theme.categoryBadge}`, W / 2, 212);
+  ctx.fillText(theme.categoryBadge, W / 2, 212);
 
   // 6. Section / Table Name Pill Badge
   const tableNameText = `${identity.tableName.toUpperCase()}`;
