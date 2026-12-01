@@ -199,23 +199,23 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           setLiveFeedState("LIVE");
 
           if (latestSeqRef.current === null) {
+            // Initial dashboard load: silently sync cursor to latest_seq without replaying old alerts
             latestSeqRef.current = typeof data.latest_seq === "number" ? data.latest_seq : 0;
-            const nowMs = Date.now();
-            const recentOnly = data.events.filter((ev) => {
-              if (!ev.created_at) return false;
-              const ts = Date.parse(ev.created_at);
-              return !Number.isNaN(ts) && nowMs - ts <= 15000;
-            });
-            if (recentOnly.length > 0) {
-              soundEngine.enqueueBatch(recentOnly);
-            }
           } else {
             if (typeof data.latest_seq === "number") {
               latestSeqRef.current = data.latest_seq;
             }
             if (data.events.length > 0) {
-              soundEngine.enqueueBatch(data.events, { isReconnect: wasReconnecting });
-              triggerLiveSync({ source: "events_feed", count: data.events.length });
+              const nowMs = Date.now();
+              const freshEvents = data.events.filter((ev) => {
+                if (!ev.created_at) return true;
+                const ts = Date.parse(ev.created_at);
+                return Number.isNaN(ts) || nowMs - ts <= 120000;
+              });
+              if (freshEvents.length > 0) {
+                soundEngine.enqueueBatch(freshEvents, { isReconnect: wasReconnecting });
+                triggerLiveSync({ source: "events_feed", count: freshEvents.length });
+              }
             }
           }
         }

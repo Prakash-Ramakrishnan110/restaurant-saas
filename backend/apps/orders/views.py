@@ -1678,9 +1678,10 @@ class BranchEventFeedView(APIView):
             since_seq = 0
 
         now = timezone.now()
-        # Check for overdue kitchen tickets (>20 min) without an alert in the last 120s in 1 query
+        # Check for overdue kitchen tickets (20 min – 4 hours old) without an alert in the last 120s
         if role in {"KITCHEN", "BRANCH_MANAGER", "OWNER"}:
             cutoff = now - timedelta(minutes=20)
+            max_age_cutoff = now - timedelta(hours=4)
             two_min_ago = now - timedelta(seconds=120)
             recent_late_subq = BranchNotificationEvent.objects.filter(
                 tenant=tenant,
@@ -1695,6 +1696,7 @@ class BranchEventFeedView(APIView):
                     branch=branch,
                     status__in=[OrderStatus.PLACED, OrderStatus.PREPARING],
                     placed_at__lte=cutoff,
+                    placed_at__gte=max_age_cutoff,
                 )
                 .filter(~Exists(recent_late_subq))
                 .select_related("table_session__table")
@@ -1728,13 +1730,25 @@ class BranchEventFeedView(APIView):
                     elapsed_minutes=elapsed,
                 )
 
-        recent_events = list(
-            BranchNotificationEvent.objects.filter(
-                tenant=tenant,
-                branch=branch,
-                seq__gt=since_seq,
-            ).order_by("seq")[:50]
-        )
+        if since_seq == 0:
+            # Return the most recent 50 events (in ascending seq order) so initial
+            # dashboard polls jump straight to the true latest_seq instead of replaying
+            # historical pages of old events from seq 1..50, 51..100, etc.
+            recent_events = list(
+                BranchNotificationEvent.objects.filter(
+                    tenant=tenant,
+                    branch=branch,
+                ).order_by("-seq")[:50]
+            )
+            recent_events.reverse()
+        else:
+            recent_events = list(
+                BranchNotificationEvent.objects.filter(
+                    tenant=tenant,
+                    branch=branch,
+                    seq__gt=since_seq,
+                ).order_by("seq")[:50]
+            )
 
         latest_seq = recent_events[-1].seq if recent_events else since_seq
         filtered: list[dict[str, Any]] = []
