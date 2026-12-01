@@ -35,6 +35,8 @@ export const MenuTranslationsPage: React.FC = () => {
   const [providerAvailable, setProviderAvailable] = useState<boolean>(false);
   const [loading, setLoading] = useState<boolean>(false);
   const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [suggesting, setSuggesting] = useState<boolean>(false);
+  const [publishingAll, setPublishingAll] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
@@ -124,6 +126,7 @@ export const MenuTranslationsPage: React.FC = () => {
   const handleSuggest = async () => {
     setError(null);
     setNotice(null);
+    setSuggesting(true);
     try {
       const res = await apiClient.post<{ suggested_count: number }>("/menu/translations/suggest/", {
         language,
@@ -137,6 +140,43 @@ export const MenuTranslationsPage: React.FC = () => {
           err?.message ||
           "Could not generate translation drafts. Please try again."
       );
+    } finally {
+      setSuggesting(false);
+    }
+  };
+
+  const publishableCount = entries.filter(
+    (e) =>
+      (e.status === "DRAFT" || e.status === "REVIEWED") &&
+      Boolean((draftTexts[entryKey(e)] ?? e.text)?.trim()) &&
+      e.field !== "ingredients_note" &&
+      e.field !== "allergen_note"
+  ).length;
+
+  const handlePublishAll = async () => {
+    setError(null);
+    setNotice(null);
+    setPublishingAll(true);
+    try {
+      const res = await apiClient.post<{ published_count: number }>(
+        "/menu/translations/publish-all/",
+        { language }
+      );
+      setNotice(
+        res.data.published_count > 0
+          ? `Published ${res.data.published_count} translations! They are now live on your QR menu, POS, and Token TV.`
+          : "No draft or reviewed translations ready to publish."
+      );
+      await fetchTranslations();
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          err?.message ||
+          "Could not publish translations."
+      );
+    } finally {
+      setPublishingAll(false);
     }
   };
 
@@ -175,16 +215,30 @@ export const MenuTranslationsPage: React.FC = () => {
             <Button
               type="button"
               size="sm"
+              disabled={suggesting || publishingAll}
               onClick={() => void handleSuggest()}
               className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold text-xs gap-1.5"
             >
               <Sparkles className="w-3.5 h-3.5" />
-              Suggest Drafts
+              {suggesting ? "Translating..." : "Suggest Drafts"}
             </Button>
           ) : (
             <span className="text-[11px] text-muted-foreground px-2.5 py-1.5 rounded-md border border-border bg-muted/40">
               Automatic suggestions are not set up. You can type translations yourself.
             </span>
+          )}
+
+          {publishableCount > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={publishingAll || suggesting}
+              onClick={() => void handlePublishAll()}
+              className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5"
+            >
+              <Send className="w-3.5 h-3.5" />
+              {publishingAll ? "Publishing..." : `Publish All (${publishableCount})`}
+            </Button>
           )}
         </div>
       </div>

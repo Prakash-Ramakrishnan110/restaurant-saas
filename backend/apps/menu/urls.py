@@ -92,6 +92,12 @@ urlpatterns = [
         name="menu-translations-publish",
     ),
     path(
+        "translations/publish-all/",
+        MenuTranslationView.as_view(),
+        {"action_name": "publish_all"},
+        name="menu-translations-publish-all",
+    ),
+    path(
         "translations/suggest/",
         MenuTranslationView.as_view(),
         {"action_name": "suggest"},

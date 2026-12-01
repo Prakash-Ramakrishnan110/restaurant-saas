@@ -14,9 +14,11 @@ from django.utils import timezone
 
 from apps.core.exceptions import BusinessRuleError
 from apps.menu.models import (
+    ItemVariant,
     MenuCategory,
     MenuItem,
     MenuTranslation,
+    Option,
     OptionGroup,
 )
 
@@ -407,6 +409,69 @@ def suggest_translations_batch(
         "suggested_count": saved,
         "remaining_quota": max(0, remaining_quota - saved),
     }
+
+
+def sync_tamil_name_field(
+    *,
+    tenant: Any,
+    entity_type: str,
+    entity_id: Any,
+    field: str,
+    text: str,
+) -> None:
+    """Keeps model.name_ta in sync when a Tamil 'name' translation is published."""
+    clean = (text or "").strip()
+    if field != "name" or not clean:
+        return
+    if entity_type == MenuTranslation.EntityType.CATEGORY:
+        MenuCategory.objects.filter(tenant=tenant, id=entity_id).update(name_ta=clean[:100])
+    elif entity_type == MenuTranslation.EntityType.ITEM:
+        MenuItem.objects.filter(tenant=tenant, id=entity_id).update(name_ta=clean[:150])
+    elif entity_type == MenuTranslation.EntityType.VARIANT:
+        ItemVariant.objects.filter(item__tenant=tenant, id=entity_id).update(name_ta=clean[:100])
+    elif entity_type == MenuTranslation.EntityType.OPTION_GROUP:
+        OptionGroup.objects.filter(tenant=tenant, id=entity_id).update(name_ta=clean[:100])
+    elif entity_type == MenuTranslation.EntityType.OPTION:
+        Option.objects.filter(group__tenant=tenant, id=entity_id).update(name_ta=clean[:100])
+
+
+@transaction.atomic
+def publish_all_translations(
+    *,
+    tenant: Any,
+    language: str,
+    reviewer: Any = None,
+) -> dict[str, Any]:
+    """Publishes all DRAFT and REVIEWED translations for a language in one click.
+
+    Allergen and ingredient notes still require individual safety confirmation.
+    """
+    candidates = list(
+        MenuTranslation.objects.filter(
+            tenant=tenant,
+            language=language,
+            status__in=[MenuTranslation.Status.DRAFT, MenuTranslation.Status.REVIEWED],
+        ).exclude(field__in=["ingredients_note", "allergen_note"])
+    )
+    now = timezone.now()
+    published_count = 0
+    for tr in candidates:
+        if not (tr.text or "").strip():
+            continue
+        tr.status = MenuTranslation.Status.PUBLISHED
+        tr.reviewed_by = reviewer
+        tr.reviewed_at = now
+        tr.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+        if language == "ta":
+            sync_tamil_name_field(
+                tenant=tenant,
+                entity_type=tr.entity_type,
+                entity_id=tr.entity_id,
+                field=tr.field,
+                text=tr.text,
+            )
+        published_count += 1
+    return {"published_count": published_count}
 
 
 def get_published_translations_map(tenant: Any, language: str) -> dict[tuple[str, str, str], str]:

@@ -56,7 +56,9 @@ from apps.menu.translation_service import (
     get_translation_provider,
     list_translatable_entries,
     mark_translations_outdated,
+    publish_all_translations,
     suggest_translations_batch,
+    sync_tamil_name_field,
 )
 from apps.rbac.constants import Permission
 from apps.rbac.permissions import ActionPermission, HasTenantPermission, IsPlatformAdmin
@@ -923,6 +925,25 @@ class MenuTranslationView(APIView):
             result = suggest_translations_batch(tenant=tenant, language=language)
             return Response(result)
 
+        if action_name == "publish_all":
+            language = str(request.data.get("language") or "ta")
+            if language not in LANGUAGE_MAP:
+                raise BusinessRuleError(
+                    "INVALID_LANGUAGE", "Unsupported language.", status_code=400
+                )
+            result = publish_all_translations(
+                tenant=tenant, language=language, reviewer=request.user
+            )
+            log_audit_event(
+                action="menu.translation.publish_all",
+                entity_type="MenuTranslation",
+                entity_id=language,
+                actor=request.user,
+                tenant=tenant,
+                after_state={"language": language, "published_count": result["published_count"]},
+            )
+            return Response(result)
+
         entity_type = str(request.data.get("entity_type") or "")
         entity_id = request.data.get("entity_id")
         language = str(request.data.get("language") or "ta")
@@ -962,6 +983,14 @@ class MenuTranslationView(APIView):
                 "reviewed_at": timezone.now() if action_name in ("review", "publish") else None,
             },
         )
+        if action_name == "publish" and language == "ta":
+            sync_tamil_name_field(
+                tenant=tenant,
+                entity_type=entity_type,
+                entity_id=entity_id,
+                field=field,
+                text=text,
+            )
         log_audit_event(
             action=f"menu.translation.{action_name}",
             entity_type="MenuTranslation",
