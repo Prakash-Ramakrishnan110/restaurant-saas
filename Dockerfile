@@ -41,6 +41,7 @@ RUN pip install --no-cache-dir --upgrade pip && \
     pip install --no-cache-dir -r requirements.txt
 
 COPY backend/ /app/
+COPY backend/media/catalog/ /app/catalog_media/
 COPY --from=marketing-builder /build/marketing/dist /app/web/marketing
 COPY --from=frontend-builder /build/frontend/dist /app/web/frontend
 COPY deploy/nginx.conf.template /etc/nginx/templates/default.conf.template

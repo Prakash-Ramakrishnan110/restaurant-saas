@@ -35,6 +35,13 @@ python manage.py migrate --noinput
 echo "[start.sh] Ensuring base and demo seed data exists..."
 python manage.py seed || true
 
+echo "[start.sh] Ensuring Master Food Catalogue is seeded..."
+mkdir -p /app/media/catalog
+if [ -d /app/catalog_media ] && [ ! -f /app/media/catalog/FE00001_card.webp ]; then
+  cp -n /app/catalog_media/*.webp /app/media/catalog/ 2>/dev/null || true
+fi
+python manage.py seed_food_catalog || true
+
 echo "[start.sh] Collecting static files..."
 python manage.py collectstatic --noinput
 
