@@ -1,7 +1,11 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
+import urllib.error
+import urllib.parse
+import urllib.request
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -60,14 +64,97 @@ class ManualProvider:
         return ["" for _ in texts]
 
 
-class LLMProvider:
-    """Environment-configured LLM translation provider (no keys or providers hardcoded)."""
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 
-    def __init__(self, provider_name: str, api_key: str, model: str) -> None:
+
+class LLMProvider:
+    """Environment-configured LLM translation provider (no keys hardcoded)."""
+
+    def __init__(self, provider_name: str, api_key: str, model: str = "") -> None:
         self.name = provider_name
         self.api_key = api_key
         self.model = model
         self.is_automated = True
+
+    def _translate_via_gemini(self, texts: list[str], target_language: str) -> list[str]:
+        lang_spec = LANGUAGE_MAP.get(target_language)
+        target_label = (
+            f"{lang_spec.english_name} ({lang_spec.native_name})"
+            if lang_spec
+            else target_language
+        )
+        model_id = self.model or DEFAULT_GEMINI_MODEL
+        encoded_model = urllib.parse.quote(model_id, safe=".-_")
+        encoded_key = urllib.parse.quote(self.api_key, safe="")
+        url = (
+            f"https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{encoded_model}:generateContent?key={encoded_key}"
+        )
+
+        prompt = (
+            f"You are a professional restaurant menu translator. Translate or naturally "
+            f"transliterate each restaurant menu item, category, option, or description "
+            f"into {target_label} so it reads naturally to local diners (for example, keep "
+            f"well-known dish names natural in script rather than awkward literal word-for-word "
+            f"translations). Return ONLY a valid JSON array of strings of the exact same length "
+            f"and order as the input array. Do not add commentary or numbering.\n\n"
+            f"Input JSON array:\n{json.dumps(texts, ensure_ascii=False)}"
+        )
+
+        payload = json.dumps(
+            {
+                "contents": [{"parts": [{"text": prompt}]}],
+                "generationConfig": {
+                    "temperature": 0.1,
+                    "responseMimeType": "application/json",
+                },
+            }
+        ).encode("utf-8")
+
+        req = urllib.request.Request(
+            url,
+            data=payload,
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                raw_body = resp.read().decode("utf-8")
+        except urllib.error.HTTPError as exc:
+            detail = exc.read().decode("utf-8", errors="ignore")[:200]
+            raise BusinessRuleError(
+                "TRANSLATION_PROVIDER_ERROR",
+                f"Gemini translation request failed (HTTP {exc.code}). {detail}".strip(),
+                status_code=502,
+            ) from exc
+        except (urllib.error.URLError, TimeoutError) as exc:
+            raise BusinessRuleError(
+                "TRANSLATION_PROVIDER_UNAVAILABLE",
+                "Could not reach Gemini translation service. Please try again.",
+                status_code=503,
+            ) from exc
+
+        try:
+            data = json.loads(raw_body)
+            candidate_text = data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            if candidate_text.startswith("```"):
+                candidate_text = candidate_text.strip("`")
+                if candidate_text.lower().startswith("json"):
+                    candidate_text = candidate_text[4:].strip()
+            parsed = json.loads(candidate_text)
+            if not isinstance(parsed, list):
+                raise ValueError("Expected JSON list")
+            results = [str(item).strip() for item in parsed]
+            if len(results) != len(texts):
+                # Pad or trim defensively so batch alignment never breaks
+                results = (results + [""] * len(texts))[: len(texts)]
+            return results
+        except (KeyError, IndexError, TypeError, ValueError) as exc:
+            raise BusinessRuleError(
+                "TRANSLATION_PROVIDER_INVALID_RESPONSE",
+                "Gemini returned an unexpected response format. Please retry.",
+                status_code=502,
+            ) from exc
 
     def translate_batch(self, texts: list[str], target_language: str) -> list[str]:
         if not self.api_key:
@@ -76,8 +163,10 @@ class LLMProvider:
                 "Automatic translation provider is not configured.",
                 status_code=400,
             )
-        # In production this dispatches to the configured env endpoint;
-        # kept strictly opt-in via environment variables.
+        if not texts:
+            return []
+        if self.name.lower() == "gemini":
+            return self._translate_via_gemini(texts, target_language)
         raise BusinessRuleError(
             "TRANSLATION_PROVIDER_UNAVAILABLE",
             "Automatic suggestions require a live configured provider endpoint.",
@@ -91,6 +180,14 @@ def get_translation_provider() -> TranslationProvider:
     model = os.environ.get("TRANSLATION_MODEL", "").strip()
     if provider_name and api_key:
         return LLMProvider(provider_name=provider_name, api_key=api_key, model=model)
+
+    gemini_key = os.environ.get("GEMINI_API_KEY", "").strip()
+    if gemini_key:
+        return LLMProvider(
+            provider_name="gemini",
+            api_key=gemini_key,
+            model=model or DEFAULT_GEMINI_MODEL,
+        )
     return ManualProvider()
 
 
