@@ -1,22 +1,10 @@
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { parseHardwareKitsFromTs, validateHardwareKits } from "./validate_hardware.mjs";
 
 const rootDir = path.resolve(import.meta.dirname, "..");
 const distDir = path.join(rootDir, "dist");
 const ssrDir = path.join(rootDir, "dist-ssr");
-
-// Always enforce READY hardware kit rules (cannot be bypassed by MARKETING_ALLOW_DRAFT)
-const hardwareSource = fs.readFileSync(path.join(rootDir, "content/hardware.ts"), "utf-8");
-const hardwareErrors = validateHardwareKits(
-  parseHardwareKitsFromTs(hardwareSource),
-  path.join(rootDir, "assets/photos/hardware")
-);
-if (hardwareErrors.length > 0) {
-  console.error("HARDWARE BUILD GATE FAILED:\n- " + hardwareErrors.join("\n- "));
-  process.exit(1);
-}
 
 const allowDraft = process.env.MARKETING_ALLOW_DRAFT === "1";
 
@@ -47,7 +35,9 @@ if (cssMatch) {
     template = template.replace(cssMatch[0], `<style>${cssText}</style>`);
   }
 }
-const scriptTagMatch = template.match(/<script type="module"[^>]*src="(\/assets\/index-[^"]+\.js)"[^>]*><\/script>/);
+const scriptTagMatch = template.match(
+  /<script type="module"[^>]*src="(\/assets\/index-[^"]+\.js)"[^>]*><\/script>/
+);
 if (scriptTagMatch) {
   const entrySrc = scriptTagMatch[1];
   const lazyLoader = `<script>(function(){var s=false;function l(){if(s)return;s=true;import("${entrySrc}");}if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches){l();}["pointerdown","keydown","touchstart","focusin"].forEach(function(e){window.addEventListener(e,l,{capture:true,once:true,passive:true});});window.addEventListener("load",function(){setTimeout(l,5500);});})();</script>`;
@@ -64,7 +54,7 @@ const routeList = [
     taUrl: "/ta/",
     lang: "en",
     title: "ServeMyFood — Take orders. Run the kitchen. Get paid. See today's sales.",
-    desc: "One simple system for tea shops, cafes, restaurants and hotels. Works on a phone, tablet or computer. In Tamil and English.",
+    desc: "One simple system for tea shops, cafes, restaurants and hotels. Works on a phone, tablet, laptop or TV. In Tamil and English.",
   },
   {
     url: "/ta/",
@@ -73,86 +63,6 @@ const routeList = [
     lang: "ta",
     title: "ServeMyFood — ஆர்டர் எடுங்கள். சமையலறையை இயக்குங்கள். பணம் பெறுங்கள்.",
     desc: "தேநீர்க் கடை, கஃபே, உணவகம், ஹோட்டல் அனைத்திற்கும் ஒரே எளிய அமைப்பு. தமிழ் மற்றும் ஆங்கிலத்தில்.",
-  },
-  {
-    url: "/tea-shops/",
-    enUrl: "/tea-shops/",
-    taUrl: "/ta/tea-shops/",
-    lang: "en",
-    title: "ServeMyFood for Tea Shops & Bakeries — Fast Counter & Token Billing",
-    desc: "Take counter orders quickly, issue token numbers, send items to the kitchen, and check daily cash and UPI totals.",
-  },
-  {
-    url: "/ta/tea-shops/",
-    enUrl: "/tea-shops/",
-    taUrl: "/ta/tea-shops/",
-    lang: "ta",
-    title: "தேநீர்க் கடை மற்றும் பேக்கரிகளுக்கான ServeMyFood — டோக்கன் மற்றும் கவுண்டர் பில்லிங்",
-    desc: "கவுண்டரில் விரைவாக ஆர்டர் எடுத்து, டோக்கன் எண் வழங்கி, தினசரி விற்பனையை உடனே பாருங்கள்.",
-  },
-  {
-    url: "/restaurants/",
-    enUrl: "/restaurants/",
-    taUrl: "/ta/restaurants/",
-    lang: "en",
-    title: "ServeMyFood for Restaurants & Cafes — Table Orders, Kitchen Screen & Billing",
-    desc: "Waiters take orders on a phone, the kitchen sees tickets with a sound alert, and cashiers settle bills cleanly.",
-  },
-  {
-    url: "/ta/restaurants/",
-    enUrl: "/restaurants/",
-    taUrl: "/ta/restaurants/",
-    lang: "ta",
-    title: "உணவகம் மற்றும் கஃபேக்களுக்கான ServeMyFood — ஆர்டர், சமையலறை மற்றும் பில்லிங்",
-    desc: "பணியாளர் போனில் ஆர்டர் எடுப்பார், சமையலறைக்கு ஒலி அறிவிப்புடன் செல்லும், கேஷியர் எளிதாக பில் போடுவார்.",
-  },
-  {
-    url: "/hotels/",
-    enUrl: "/hotels/",
-    taUrl: "/ta/hotels/",
-    lang: "en",
-    title: "ServeMyFood for Hotel Restaurants — Multi-Outlet Dining & Kitchen Control",
-    desc: "Run your hotel dining room, cafe and kitchen screen in one place. Room service and room charges are coming soon.",
-  },
-  {
-    url: "/ta/hotels/",
-    enUrl: "/hotels/",
-    taUrl: "/ta/hotels/",
-    lang: "ta",
-    title: "ஹோட்டல் உணவகங்களுக்கான ServeMyFood — கிளை மற்றும் சமையலறை மேலாண்மை",
-    desc: "உங்கள் ஹோட்டல் உணவகம் மற்றும் சமையலறையை ஒரே இடத்தில் இயக்குங்கள். அறை சேவை விரைவில்.",
-  },
-  {
-    url: "/hardware/",
-    enUrl: "/hardware/",
-    taUrl: "/ta/hardware/",
-    lang: "en",
-    title: "Devices & Hardware Guide — ServeMyFood",
-    desc: "Run ServeMyFood in a browser on your own phone, tablet, laptop, or TV screen.",
-  },
-  {
-    url: "/ta/hardware/",
-    enUrl: "/hardware/",
-    taUrl: "/ta/hardware/",
-    lang: "ta",
-    title: "சாதனங்கள் மற்றும் உபகரண வழிகாட்டி — ServeMyFood",
-    desc: "உங்களிடம் உள்ள போன், டேப்லெட், லேப்டாப் அல்லது டிவி திரையின் உலாவியில் ServeMyFood-ஐ இயக்குங்கள்.",
-  },
-  {
-    url: "/book-demo/",
-    enUrl: "/book-demo/",
-    taUrl: "/ta/book-demo/",
-    lang: "en",
-    title: "Book a Free Demo — ServeMyFood",
-    desc: "Request a free live walkthrough for your tea shop, bakery, cafe, restaurant or hotel.",
-  },
-  {
-    url: "/ta/book-demo/",
-    enUrl: "/book-demo/",
-    taUrl: "/ta/book-demo/",
-    lang: "ta",
-    title: "இலவச டெமோ பதிவு செய்யுங்கள் — ServeMyFood",
-    desc: "உங்கள் தேநீர்க் கடை, பேக்கரி, கஃபே, உணவகம் அல்லது ஹோட்டலுக்கான இலவச டெமோவை பதிவு செய்யுங்கள்.",
   },
   {
     url: "/privacy/",
@@ -240,11 +150,6 @@ for (const route of routeList) {
       : route.url === "/404.html"
         ? path.join(distDir, "404.html")
         : path.join(distDir, route.url.replace(/^\/|\/$/g, ""), "index.html");
-
-  if (/PHOTO NEEDED/i.test(html)) {
-    console.error(`PRODUCTION BUILD BLOCKED: Built HTML for ${route.url} contains "PHOTO NEEDED".`);
-    process.exit(1);
-  }
 
   fs.mkdirSync(path.dirname(outPath), { recursive: true });
   fs.writeFileSync(outPath, html, "utf-8");

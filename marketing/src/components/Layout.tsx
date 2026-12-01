@@ -14,8 +14,6 @@ export const Layout: React.FC<LayoutProps> = ({ lang, page, onNavigate, children
   const [scrolled, setScrolled] = useState(false);
   const isTa = lang === "ta";
   const homePath = getPagePath("home", lang);
-  const hardwarePath = getPagePath("hardware", lang);
-  const demoPath = getPagePath("book-demo", lang);
   const privacyPath = getPagePath("privacy", lang);
   const termsPath = getPagePath("terms", lang);
   const alternateLangPath = getPagePath(page === "404" ? "home" : page, isTa ? "en" : "ta");
@@ -35,10 +33,9 @@ export const Layout: React.FC<LayoutProps> = ({ lang, page, onNavigate, children
 
   return (
     <div className="min-h-screen flex flex-col bg-white text-[#0B1F3B] font-sans overflow-x-clip">
-      {/* 1. Sticky Header (shrinks to 64px on scroll) */}
       <header className="sticky top-0 z-30 border-b border-[#E6E1D8] bg-white/95 backdrop-blur">
         <div
-          className={`mx-auto max-w-[1160px] px-2.5 sm:px-6 flex items-center justify-between gap-1.5 sm:gap-3 transition-all ${
+          className={`mx-auto max-w-[1160px] px-3 sm:px-6 flex items-center justify-between gap-2 transition-all ${
             scrolled ? "h-16" : "h-20"
           }`}
         >
@@ -59,62 +56,47 @@ export const Layout: React.FC<LayoutProps> = ({ lang, page, onNavigate, children
 
           <nav
             aria-label="Primary navigation"
-            className="hidden lg:flex items-center gap-5 text-[15px] font-medium text-[#0B1F3B]"
+            className="hidden lg:flex items-center gap-6 text-[15px] font-medium text-[#0B1F3B]"
           >
             <a
               href={page === "home" ? "#how-it-works" : `${homePath}#how-it-works`}
-              className="inline-flex items-center min-h-[48px] px-2 text-[#0B1F3B] hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8 transition-colors"
+              className="inline-flex items-center min-h-[48px] px-2 hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8"
             >
               {isTa ? "எப்படி இயங்கும்" : "How it works"}
             </a>
             <a
-              href={page === "home" ? "#comparison" : `${homePath}#comparison`}
-              className="inline-flex items-center min-h-[48px] px-2 text-[#0B1F3B] hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8 transition-colors"
+              href={page === "home" ? "#videos" : `${homePath}#videos`}
+              className="inline-flex items-center min-h-[48px] px-2 hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8"
             >
-              {isTa ? "ஒப்பீடு" : "Why ServeMyFood"}
-            </a>
-            <a
-              href={hardwarePath}
-              onClick={(e) => handleLinkClick(e, hardwarePath)}
-              aria-current={page === "hardware" ? "page" : undefined}
-              className={`inline-flex items-center min-h-[48px] px-2 text-[#0B1F3B] transition-colors ${
-                page === "hardware"
-                  ? "font-bold underline decoration-[#FF6A00] decoration-2 underline-offset-8"
-                  : "hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8"
-              }`}
-            >
-              {isTa ? "சாதனங்கள்" : "Hardware"}
+              {isTa ? "வீடியோக்கள்" : "Watch videos"}
             </a>
             <a
               href={page === "home" ? "#faq" : `${homePath}#faq`}
-              className="inline-flex items-center min-h-[48px] px-2 text-[#0B1F3B] hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8 transition-colors"
+              className="inline-flex items-center min-h-[48px] px-2 hover:underline decoration-[#FF6A00] decoration-2 underline-offset-8"
             >
               {isTa ? "கேள்விகள்" : "FAQ"}
             </a>
           </nav>
 
-          <div className="flex items-center gap-1 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             <a
               href={alternateLangPath}
               onClick={(e) => handleLinkClick(e, alternateLangPath)}
               aria-label={isTa ? "EN — Switch to English" : "தமிழ் — Switch to Tamil"}
-              className="inline-flex items-center justify-center gap-1 h-[48px] sm:h-[50px] px-2 sm:px-3.5 rounded-[12px] border border-[#0B1F3B]/20 bg-[#FFF3E0]/60 text-[12px] sm:text-[14px] font-semibold text-[#0B1F3B] hover:bg-[#FFF3E0] transition-colors"
+              className="inline-flex items-center justify-center gap-1 h-[44px] sm:h-[48px] px-2.5 sm:px-3.5 rounded-[12px] border border-[#0B1F3B]/20 bg-[#FFF3E0]/60 text-[12px] sm:text-[14px] font-semibold text-[#0B1F3B] hover:bg-[#FFF3E0] transition-colors"
             >
               <Globe className="h-3.5 w-3.5 shrink-0 hidden sm:inline" aria-hidden="true" />
               <span>{isTa ? "EN" : "தமிழ்"}</span>
             </a>
             <a
               href={SITE_CONFIG.appUrl}
-              className="inline-flex items-center justify-center h-[48px] sm:h-[50px] px-2.5 sm:px-4 rounded-[12px] border border-[#0B1F3B]/20 bg-white text-[12px] sm:text-[15px] font-semibold text-[#0B1F3B] hover:bg-[#FFF3E0]/50 transition-colors"
+              className="inline-flex items-center justify-center h-[44px] sm:h-[48px] px-3 sm:px-4 rounded-[12px] border border-[#0B1F3B]/20 bg-white text-[12px] sm:text-[15px] font-semibold text-[#0B1F3B] hover:bg-[#FFF3E0]/50 transition-colors"
             >
               {isTa ? "உள்நுழைவு" : "Login"}
             </a>
             <a
-              href={page === "home" ? "#book-demo" : demoPath}
-              onClick={(e) => {
-                if (page !== "home") handleLinkClick(e, demoPath);
-              }}
-              className="inline-flex items-center justify-center h-[48px] sm:h-[50px] px-2.5 sm:px-5 rounded-[12px] bg-[#FF6A00] text-[12px] sm:text-[15px] font-semibold text-[#0B1F3B] hover:bg-[#e55f00] transition-colors whitespace-nowrap"
+              href={page === "home" ? "#book-demo" : `${homePath}#book-demo`}
+              className="inline-flex items-center justify-center h-[44px] sm:h-[48px] px-3 sm:px-5 rounded-[12px] bg-[#FF6A00] text-[12px] sm:text-[15px] font-semibold text-[#0B1F3B] hover:bg-[#e55f00] transition-colors whitespace-nowrap"
             >
               <span className="sm:hidden">{isTa ? "டெமோ" : "Demo"}</span>
               <span className="hidden sm:inline">{isTa ? "டெமோ பதிவு" : "Book a demo"}</span>
@@ -126,32 +108,32 @@ export const Layout: React.FC<LayoutProps> = ({ lang, page, onNavigate, children
       <main className="flex-1">{children}</main>
 
       <footer className="border-t border-[#E6E1D8] bg-white text-[#0B1F3B]">
-        <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-10">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6 pb-8 border-b border-[#E6E1D8]">
-            <div className="space-y-2">
+        <div className="mx-auto max-w-[1160px] px-5 sm:px-8 py-8">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-[#E6E1D8]">
+            <div className="space-y-1.5">
               <a
                 href={homePath}
                 aria-label="ServeMyFood Home"
                 onClick={(e) => handleLinkClick(e, homePath)}
-                className="inline-flex items-center min-h-[48px]"
+                className="inline-flex items-center"
               >
                 <img
                   src="/brand/logo-horizontal-light.svg"
                   alt="ServeMyFood"
                   width={168}
                   height={36}
-                  className="h-8 w-auto"
+                  className="h-7 w-auto"
                 />
               </a>
-              <p className="text-[14px] leading-[1.6] text-[#0B1F3B]/75 max-w-[44ch]">
+              <p className="text-[14px] leading-[1.55] text-[#0B1F3B]/75 max-w-[46ch]">
                 {isTa
-                  ? "தேநீர்க் கடை, கஃபே, உணவகம் மற்றும் ஹோட்டல்களுக்கான எளிய ஆர்டர், சமையலறை திரை மற்றும் விற்பனை கணக்கு."
-                  : "Simple orders, kitchen screen, billing and daily sales for tea shops, cafes, restaurants and hotels."}
+                  ? "தேநீர்க் கடை, கஃபே, உணவகம் மற்றும் ஹோட்டல்களுக்கான எளிய ஆர்டர், சமையலறை திரை, டோக்கன் டிவி மற்றும் விற்பனை கணக்கு."
+                  : "Simple QR ordering, kitchen screen, Token TV, billing and daily sales for tea shops, cafes, restaurants and hotels."}
               </p>
             </div>
           </div>
 
-          <div className="pt-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-[14px] text-[#0B1F3B]/75">
+          <div className="pt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-[13px] text-[#0B1F3B]/75">
             <p>
               © {new Date().getFullYear()} ServeMyFood.{" "}
               {isTa ? "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை." : "All rights reserved."}
@@ -160,14 +142,14 @@ export const Layout: React.FC<LayoutProps> = ({ lang, page, onNavigate, children
               <a
                 href={privacyPath}
                 onClick={(e) => handleLinkClick(e, privacyPath)}
-                className="inline-flex items-center min-h-[48px] hover:text-[#0B1F3B] underline-offset-4 hover:underline"
+                className="inline-flex items-center min-h-[40px] hover:text-[#0B1F3B] underline-offset-4 hover:underline"
               >
                 {isTa ? "தனியுரிமைக் கொள்கை" : "Privacy"}
               </a>
               <a
                 href={termsPath}
                 onClick={(e) => handleLinkClick(e, termsPath)}
-                className="inline-flex items-center min-h-[48px] hover:text-[#0B1F3B] underline-offset-4 hover:underline"
+                className="inline-flex items-center min-h-[40px] hover:text-[#0B1F3B] underline-offset-4 hover:underline"
               >
                 {isTa ? "விதிமுறைகள்" : "Terms"}
               </a>
