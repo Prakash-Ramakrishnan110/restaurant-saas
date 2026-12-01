@@ -123,16 +123,16 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="rounded-2xl border border-[#0B1F3B]/15 bg-white p-6 shadow-sm space-y-4"
+        className="rounded-2xl border border-[#0B1F3B]/15 bg-white p-5 shadow-md space-y-3"
       >
         {errorMsg && (
           <div
             role="alert"
-            className="rounded-lg border border-red-300 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-900"
+            className="rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-900"
           >
             {errorMsg}
           </div>
@@ -152,9 +152,9 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
           />
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="lead-name" className="block text-xs font-bold text-[#0B1F3B] mb-1.5">
+            <label htmlFor="lead-name" className="block text-xs font-bold text-[#0B1F3B] mb-1">
               {lang === "ta" ? "உங்கள் பெயர் *" : "Your name *"}
             </label>
             <input
@@ -163,12 +163,12 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              className="w-full h-12 rounded-lg border border-[#0B1F3B]/25 px-3.5 text-sm text-[#0B1F3B]"
+              className="w-full h-10 rounded-lg border border-[#0B1F3B]/25 px-3 text-sm text-[#0B1F3B]"
             />
           </div>
 
           <div>
-            <label htmlFor="lead-phone" className="block text-xs font-bold text-[#0B1F3B] mb-1.5">
+            <label htmlFor="lead-phone" className="block text-xs font-bold text-[#0B1F3B] mb-1">
               {lang === "ta" ? "மொபைல் எண் (10 இலக்கம்) *" : "Mobile number (10 digits) *"}
             </label>
             <input
@@ -178,21 +178,21 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
               placeholder="9876543210"
-              className="w-full h-12 rounded-lg border border-[#0B1F3B]/25 px-3.5 text-sm text-[#0B1F3B]"
+              className="w-full h-10 rounded-lg border border-[#0B1F3B]/25 px-3 text-sm text-[#0B1F3B]"
             />
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div>
-            <label htmlFor="lead-type" className="block text-xs font-bold text-[#0B1F3B] mb-1.5">
+            <label htmlFor="lead-type" className="block text-xs font-bold text-[#0B1F3B] mb-1">
               {lang === "ta" ? "வணிக வகை *" : "Business type *"}
             </label>
             <select
               id="lead-type"
               value={businessType}
               onChange={(e) => setBusinessType(e.target.value)}
-              className="w-full h-12 rounded-lg border border-[#0B1F3B]/25 bg-white px-3.5 text-sm text-[#0B1F3B]"
+              className="w-full h-10 rounded-lg border border-[#0B1F3B]/25 bg-white px-3 text-sm text-[#0B1F3B]"
             >
               {BUSINESS_OPTIONS.map((opt) => (
                 <option key={opt.value} value={opt.value}>
@@ -203,7 +203,7 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
           </div>
 
           <div>
-            <label htmlFor="lead-city" className="block text-xs font-bold text-[#0B1F3B] mb-1.5">
+            <label htmlFor="lead-city" className="block text-xs font-bold text-[#0B1F3B] mb-1">
               {lang === "ta" ? "நகரம் *" : "City *"}
             </label>
             <input
@@ -212,31 +212,34 @@ export const DemoForm: React.FC<DemoFormProps> = ({ lang, onNavigate, hideQuickL
               required
               value={city}
               onChange={(e) => setCity(e.target.value)}
-              className="w-full h-12 rounded-lg border border-[#0B1F3B]/25 px-3.5 text-sm text-[#0B1F3B]"
+              className="w-full h-10 rounded-lg border border-[#0B1F3B]/25 px-3 text-sm text-[#0B1F3B]"
             />
           </div>
         </div>
 
         <div>
-          <label htmlFor="lead-message" className="block text-xs font-bold text-[#0B1F3B] mb-1.5">
+          <label htmlFor="lead-message" className="block text-xs font-bold text-[#0B1F3B] mb-1">
             {lang === "ta" ? "குறிப்பு (விருப்பம்)" : "Message (optional)"}
           </label>
-          <textarea
+          <input
             id="lead-message"
-            rows={3}
+            type="text"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className="w-full rounded-lg border border-[#0B1F3B]/25 p-3.5 text-sm text-[#0B1F3B]"
+            placeholder={
+              lang === "ta" ? "எ.கா. 10 டேபிள்கள், டோக்கன் டிவி தேவை" : "e.g. 10 tables, need Token TV"
+            }
+            className="w-full h-10 rounded-lg border border-[#0B1F3B]/25 px-3 text-sm text-[#0B1F3B]"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 pt-1">
-          <label className="inline-flex items-center gap-2.5 min-h-[48px] text-xs text-slate-700 cursor-pointer">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+          <label className="inline-flex items-center gap-2 min-h-[36px] text-xs text-slate-700 cursor-pointer">
             <input
               type="checkbox"
               checked={consent}
               onChange={(e) => setConsent(e.target.checked)}
-              className="h-5 w-5 shrink-0 accent-[#0B1F3B]"
+              className="h-4 w-4 shrink-0 accent-[#0B1F3B]"
             />
             <span>
               {lang === "ta"

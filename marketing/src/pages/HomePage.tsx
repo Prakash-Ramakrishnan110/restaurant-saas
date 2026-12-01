@@ -660,9 +660,9 @@ export const HomePage: React.FC<HomePageProps> = ({ lang = "en" }) => {
       </section>
 
       {/* 6. BOOK A FREE DEMO */}
-      <section id="book-demo" className="py-14 sm:py-18 bg-[#0B1F3B] text-white">
-        <div className="mx-auto max-w-[1040px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          <div className="lg:col-span-5 space-y-4">
+      <section id="book-demo" className="py-10 sm:py-12 bg-[#0B1F3B] text-white">
+        <div className="mx-auto max-w-[1040px] px-4 sm:px-8 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
+          <div className="lg:col-span-5 space-y-3.5">
             <h2 className="font-display text-2xl sm:text-3xl font-bold leading-tight">
               {isTa
                 ? "உங்கள் கடைக்கு 10 நிமிட இலவச நேரடி டெமோ"
@@ -674,20 +674,30 @@ export const HomePage: React.FC<HomePageProps> = ({ lang = "en" }) => {
                 : "We will show you QR ordering, kitchen alerts, Token TV, and billing live on your own phone."}
             </p>
             {!hasTodoValue(SITE_CONFIG.whatsappNumber) && (
-              <a
-                href={whatsappHref}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 min-h-[48px] px-5 rounded-xl bg-emerald-500 text-sm font-bold text-[#0B1F3B] hover:bg-emerald-400 transition-colors"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>{isTa ? "WhatsApp-இல் பேசுங்கள்" : "Chat on WhatsApp"}</span>
-              </a>
+              <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                <a
+                  href={whatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl bg-emerald-500 text-sm font-bold text-[#0B1F3B] hover:bg-emerald-400 transition-colors"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>{isTa ? "WhatsApp-இல் பேசுங்கள்" : "Chat on WhatsApp"}</span>
+                </a>
+                {SITE_CONFIG.contactPhone && (
+                  <a
+                    href={`tel:${SITE_CONFIG.contactPhone.replace(/\s+/g, "")}`}
+                    className="inline-flex items-center justify-center gap-2 min-h-[44px] px-4 rounded-xl border border-white/25 bg-white/10 text-sm font-semibold text-white hover:bg-white/15 transition-colors"
+                  >
+                    <span>{SITE_CONFIG.contactPhone}</span>
+                  </a>
+                )}
+              </div>
             )}
           </div>
 
-          <div className="lg:col-span-7 rounded-2xl bg-white p-5 sm:p-7 text-[#0B1F3B] shadow-xl">
-            <DemoForm lang={lang} />
+          <div className="lg:col-span-7 text-[#0B1F3B]">
+            <DemoForm lang={lang} hideQuickLinks />
           </div>
         </div>
       </section>
