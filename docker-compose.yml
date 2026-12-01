@@ -57,6 +57,7 @@ services:
       - CELERY_RESULT_BACKEND=redis://:${REDIS_PASSWORD:-devredispassword}@redis:6379/2
       - SECRET_KEY=${SECRET_KEY:-django-insecure-dev-secret-key-change-in-production}
       - ALLOWED_HOSTS=*
+      - GEMINI_API_KEY=${GEMINI_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy
