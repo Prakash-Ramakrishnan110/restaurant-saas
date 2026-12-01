@@ -295,12 +295,12 @@ export const HomePage: React.FC<HomePageProps> = ({ lang = "en", onNavigate }) =
                 </ol>
               </div>
             ) : (
-              <div className="relative overflow-hidden rounded-[18px] border border-white/15 bg-[#0B1F3B] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.6)] aspect-[1280/566]">
+              <div className="relative overflow-hidden rounded-[18px] border border-white/15 bg-[#0B1F3B] shadow-[0_24px_60px_-15px_rgba(0,0,0,0.6)] aspect-video">
                 <img
                   src="/video/hero-demo.webp"
                   alt="ServeMyFood order, kitchen, dashboard and receipt walkthrough"
                   width={1280}
-                  height={566}
+                  height={720}
                   className="absolute inset-0 h-full w-full object-cover"
                 />
                 <video

@@ -146,7 +146,7 @@ export const VenuePage: React.FC<VenuePageProps> = ({ venue, lang, onNavigate })
                     <video
                       ref={clipHRef}
                       data-testid="clip-h-video"
-                      className="w-full aspect-[16/10] object-cover bg-[#0B1F3B]"
+                      className="w-full aspect-video object-cover bg-[#0B1F3B]"
                       poster="/video/token-tv-poster.webp"
                       preload="none"
                       muted

@@ -40,6 +40,8 @@ export const VideoSection: React.FC<VideoSectionProps> = ({ lang, variant = "res
 
   const mp4Src = variant === "counter" ? "/video/teashop-demo.mp4" : "/video/restaurant-demo.mp4";
   const webmSrc = variant === "counter" ? "/video/teashop-demo.webm" : "/video/restaurant-demo.webm";
+  const posterSrc =
+    variant === "counter" ? "/video/teashop-poster.webp" : "/video/restaurant-poster.webp";
   const transcriptLines = variant === "counter" ? COUNTER_TRANSCRIPT[lang] : copy.steps;
 
   return (
@@ -60,7 +62,7 @@ export const VideoSection: React.FC<VideoSectionProps> = ({ lang, variant = "res
           <video
             ref={videoRef}
             className="w-full aspect-video bg-[#0B1F3B]"
-            poster="/video/demo-poster.svg"
+            poster={posterSrc}
             preload="none"
             muted
             playsInline
