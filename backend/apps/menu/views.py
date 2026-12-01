@@ -4,7 +4,7 @@ from datetime import timedelta
 from typing import Any
 
 from django.conf import settings
-from django.db.models import Q, Sum
+from django.db.models import ProtectedError, Q, Sum
 from django.utils import timezone
 from drf_spectacular.utils import extend_schema
 from PIL import Image, ImageOps
@@ -281,12 +281,36 @@ class MenuItemViewSet(viewsets.ModelViewSet):
             after_state=details,
         )
 
-    def perform_destroy(self, instance):
+    def destroy(self, request, *args, **kwargs):
         tenant = self.request.tenant
+        instance = self.get_object()
         item_id = str(instance.id)
         item_name = instance.name
+        try:
+            instance.delete()
+        except ProtectedError:
+            instance.is_active = False
+            instance.save(update_fields=["is_active", "updated_at"])
+            log_audit_event(
+                action="menu.item.archive",
+                entity_type="MenuItem",
+                entity_id=item_id,
+                actor=self.request.user,
+                tenant=tenant,
+                before_state={"name": item_name, "reason": "has_existing_orders"},
+            )
+            return Response(
+                {
+                    "archived": True,
+                    "message": (
+                        f'"{item_name}" is used in past orders, so it was archived (hidden from '
+                        f"customers & POS) to keep your sales bills intact."
+                    ),
+                },
+                status=status.HTTP_200_OK,
+            )
+
         delete_menu_image(instance, user=self.request.user)
-        instance.delete()
         log_audit_event(
             action="menu.item.delete",
             entity_type="MenuItem",
@@ -295,6 +319,7 @@ class MenuItemViewSet(viewsets.ModelViewSet):
             tenant=tenant,
             before_state={"name": item_name},
         )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["put"], url_path="variants")
     def variants(self, request, pk=None):

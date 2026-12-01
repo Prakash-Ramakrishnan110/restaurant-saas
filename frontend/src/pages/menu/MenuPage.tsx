@@ -253,14 +253,27 @@ export const MenuPage: React.FC = () => {
   const handleDeleteItem = async () => {
     if (!itemToDelete) return;
     setIsLoading(true);
+    setErrorMsg("");
     try {
-      await apiClient.delete(`/menu/items/${itemToDelete.id}/`);
-      setSuccessMsg(`Item "${itemToDelete.name}" deleted.`);
+      const res = await apiClient.delete<{ archived?: boolean; message?: string }>(
+        `/menu/items/${itemToDelete.id}/`
+      );
+      if (res?.data?.archived && res?.data?.message) {
+        setSuccessMsg(res.data.message);
+      } else {
+        setSuccessMsg(`Item "${itemToDelete.name}" deleted.`);
+      }
       setDeleteConfirmOpen(false);
       setItemToDelete(null);
       await fetchData();
     } catch (err: any) {
-      setErrorMsg(err?.response?.data?.message || "Failed to delete item.");
+      setErrorMsg(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          err?.response?.data?.message ||
+          "Failed to delete item."
+      );
+      setDeleteConfirmOpen(false);
     } finally {
       setIsLoading(false);
     }
