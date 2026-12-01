@@ -64,7 +64,8 @@ class ManualProvider:
         return ["" for _ in texts]
 
 
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DEFAULT_GEMINI_MODEL = "gemini-flash-lite-latest"
+GEMINI_FALLBACK_MODELS = ("gemini-flash-lite-latest", "gemini-3.5-flash-lite", "gemini-3.8-flash")
 
 
 class LLMProvider:
@@ -83,13 +84,10 @@ class LLMProvider:
             if lang_spec
             else target_language
         )
-        model_id = self.model or DEFAULT_GEMINI_MODEL
-        encoded_model = urllib.parse.quote(model_id, safe=".-_")
-        encoded_key = urllib.parse.quote(self.api_key, safe="")
-        url = (
-            f"https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{encoded_model}:generateContent?key={encoded_key}"
-        )
+        candidate_models: list[str] = []
+        for m in (self.model or DEFAULT_GEMINI_MODEL, *GEMINI_FALLBACK_MODELS):
+            if m and m not in candidate_models:
+                candidate_models.append(m)
 
         prompt = (
             f"You are a professional restaurant menu translator. Translate or naturally "
@@ -111,28 +109,51 @@ class LLMProvider:
             }
         ).encode("utf-8")
 
-        req = urllib.request.Request(
-            url,
-            data=payload,
-            headers={"Content-Type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(req, timeout=25) as resp:
-                raw_body = resp.read().decode("utf-8")
-        except urllib.error.HTTPError as exc:
-            detail = exc.read().decode("utf-8", errors="ignore")[:200]
+        encoded_key = urllib.parse.quote(self.api_key, safe="")
+        raw_body = ""
+        last_http_error: tuple[int, str] | None = None
+
+        for model_id in candidate_models:
+            encoded_model = urllib.parse.quote(model_id, safe=".-_")
+            url = (
+                f"https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{encoded_model}:generateContent?key={encoded_key}"
+            )
+            req = urllib.request.Request(
+                url,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=25) as resp:
+                    raw_body = resp.read().decode("utf-8")
+                    last_http_error = None
+                    break
+            except urllib.error.HTTPError as exc:
+                detail = exc.read().decode("utf-8", errors="ignore")[:200]
+                last_http_error = (exc.code, detail)
+                if exc.code == 404:
+                    continue
+                raise BusinessRuleError(
+                    "TRANSLATION_PROVIDER_ERROR",
+                    f"Gemini translation request failed (HTTP {exc.code}). {detail}".strip(),
+                    status_code=502,
+                ) from exc
+            except (urllib.error.URLError, TimeoutError) as exc:
+                raise BusinessRuleError(
+                    "TRANSLATION_PROVIDER_UNAVAILABLE",
+                    "Could not reach Gemini translation service. Please try again.",
+                    status_code=503,
+                ) from exc
+
+        if last_http_error is not None:
+            code, detail = last_http_error
             raise BusinessRuleError(
                 "TRANSLATION_PROVIDER_ERROR",
-                f"Gemini translation request failed (HTTP {exc.code}). {detail}".strip(),
+                f"Gemini translation request failed (HTTP {code}). {detail}".strip(),
                 status_code=502,
-            ) from exc
-        except (urllib.error.URLError, TimeoutError) as exc:
-            raise BusinessRuleError(
-                "TRANSLATION_PROVIDER_UNAVAILABLE",
-                "Could not reach Gemini translation service. Please try again.",
-                status_code=503,
-            ) from exc
+            )
 
         try:
             data = json.loads(raw_body)

@@ -133,7 +133,9 @@ export const MenuTranslationsPage: React.FC = () => {
     } catch (err: any) {
       setError(
         err?.response?.data?.error?.message ||
-          "Automatic suggestions are not set up. You can type translations yourself."
+          err?.response?.data?.detail ||
+          err?.message ||
+          "Could not generate translation drafts. Please try again."
       );
     }
   };
