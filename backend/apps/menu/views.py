@@ -45,6 +45,7 @@ from apps.menu.services import (
     attach_unassigned_photo_to_item,
     bulk_create_menu_items,
     delete_menu_image,
+    delete_menu_image_files,
     process_and_store_menu_image,
     sync_item_base_price,
     sync_primary_item_image_fields,
@@ -310,7 +311,7 @@ class MenuItemViewSet(viewsets.ModelViewSet):
                 status=status.HTTP_200_OK,
             )
 
-        delete_menu_image(instance, user=self.request.user)
+        delete_menu_image_files(instance)
         log_audit_event(
             action="menu.item.delete",
             entity_type="MenuItem",
