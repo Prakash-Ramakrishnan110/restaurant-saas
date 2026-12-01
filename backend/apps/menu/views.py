@@ -41,6 +41,7 @@ from apps.menu.serializers import (
     UnassignedPhotoSerializer,
 )
 from apps.menu.services import (
+    apply_catalog_photo_if_missing,
     attach_unassigned_photo_to_item,
     bulk_create_menu_items,
     delete_menu_image,
@@ -228,6 +229,7 @@ class MenuItemViewSet(viewsets.ModelViewSet):
         enforce_limit(tenant, "max_menu_items", current_count)
 
         item = serializer.save(tenant=tenant)
+        apply_catalog_photo_if_missing(item)
         log_audit_event(
             action="menu.item.create",
             entity_type="MenuItem",

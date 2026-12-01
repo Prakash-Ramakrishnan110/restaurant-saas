@@ -16,6 +16,7 @@ import { FoodTypeBadge } from "../../components/menu/FoodTypeBadge";
 import { ItemEditorSheet } from "../../components/menu/ItemEditorSheet";
 import { QuickAddDialog } from "../../components/menu/QuickAddDialog";
 import { BulkPhotoUploadModal } from "../../components/menu/BulkPhotoUploadModal";
+import { FoodCatalogModal } from "../../components/menu/FoodCatalogModal";
 import { formatPaise } from "../../lib/money";
 import {
   UtensilsCrossed,
@@ -30,6 +31,7 @@ import {
   Flame,
   ChevronUp,
   ChevronDown,
+  BookOpen,
 } from "lucide-react";
 
 export const MenuPage: React.FC = () => {
@@ -64,6 +66,9 @@ export const MenuPage: React.FC = () => {
 
   // Bulk Photo Upload Modal (Stage B1)
   const [bulkPhotosOpen, setBulkPhotosOpen] = useState(false);
+
+  // Master Food Library Modal (2,860 dishes with photos)
+  const [catalogOpen, setCatalogOpen] = useState(false);
 
   // Delete Confirm Dialog
   const [deleteConfirmOpen, setDeleteConfirmOpen] = useState(false);
@@ -344,6 +349,16 @@ export const MenuPage: React.FC = () => {
 
           {canManage && (
             <>
+              <Button
+                variant="outline"
+                size="sm"
+                data-testid="food-library-btn"
+                onClick={() => setCatalogOpen(true)}
+                className="gap-1.5 text-xs font-semibold border-[#FF6A00]/50 text-[#0B1F3B] dark:text-foreground hover:bg-[#FFF3E0]/60"
+              >
+                <BookOpen className="w-4 h-4 text-[#FF6A00]" />
+                Food Library (2,860)
+              </Button>
               <Button
                 variant="outline"
                 size="sm"
@@ -783,6 +798,14 @@ export const MenuPage: React.FC = () => {
         onOpenChange={setBulkPhotosOpen}
         menuItems={items.map((it: any) => ({ id: it.id, name: it.name }))}
         onComplete={fetchData}
+      />
+
+      {/* Master Food Library Picker (2,860 dishes with photos) */}
+      <FoodCatalogModal
+        open={catalogOpen}
+        onOpenChange={setCatalogOpen}
+        existingItemNames={items.map((it: any) => String(it.name || ""))}
+        onAdded={fetchData}
       />
 
       {/* Delete Item Confirmation Dialog */}

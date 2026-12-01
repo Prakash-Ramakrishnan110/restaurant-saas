@@ -23,6 +23,7 @@ from apps.menu.constants import (
     THUMB_IMAGE_SIZE,
 )
 from apps.menu.models import (
+    FoodCatalogItem,
     ItemImage,
     MenuCategory,
     MenuItem,
@@ -315,6 +316,56 @@ def delete_menu_image(item: MenuItem, user: Any = None) -> None:
     )
 
 
+def _normalize_dish_name(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", " ", (name or "").lower()).strip()
+
+
+def find_catalog_match(item_name: str) -> FoodCatalogItem | None:
+    """Finds a matching Master Food Catalogue item with an image for a dish name."""
+    clean = (item_name or "").strip()
+    if not clean:
+        return None
+    exact = (
+        FoodCatalogItem.objects.filter(name__iexact=clean)
+        .exclude(image_card="")
+        .first()
+    )
+    if exact:
+        return exact
+    norm_target = _normalize_dish_name(clean)
+    if not norm_target:
+        return None
+    for cat_item in (
+        FoodCatalogItem.objects.exclude(image_card="")
+        .only("id", "name", "name_ta", "description", "image_card", "image_thumb")
+        .iterator(chunk_size=500)
+    ):
+        if _normalize_dish_name(cat_item.name) == norm_target:
+            return cat_item
+    return None
+
+
+def apply_catalog_photo_if_missing(item: MenuItem) -> bool:
+    """Attaches a matching Master Food Catalogue photo when a menu item has no image."""
+    if item.image_card:
+        return False
+    match = find_catalog_match(item.name)
+    if not match or not match.image_card:
+        return False
+    item.image_original = match.image_card
+    item.image_card = match.image_card
+    item.image_thumb = match.image_thumb or match.image_card
+    update_fields = ["image_original", "image_card", "image_thumb"]
+    if not item.name_ta and match.name_ta:
+        item.name_ta = match.name_ta
+        update_fields.append("name_ta")
+    if not item.description and match.description:
+        item.description = match.description
+        update_fields.append("description")
+    item.save(update_fields=update_fields)
+    return True
+
+
 def bulk_create_menu_items(
     tenant: Any,
     items_data: list[dict[str, Any]],
@@ -402,12 +453,14 @@ def bulk_create_menu_items(
                     status_code=400,
                 )
 
+            catalog_match = find_catalog_match(item_name)
             item = MenuItem.objects.create(
                 tenant=tenant,
                 category=category,
                 name=item_name,
-                name_ta=row.get("name_ta", ""),
-                description=row.get("description", ""),
+                name_ta=row.get("name_ta") or (catalog_match.name_ta if catalog_match else ""),
+                description=row.get("description")
+                or (catalog_match.description if catalog_match else ""),
                 description_ta=row.get("description_ta", ""),
                 base_price_paise=price_paise,
                 food_type=row.get("food_type", "VEG"),
@@ -415,6 +468,11 @@ def bulk_create_menu_items(
                 is_bestseller=bool(row.get("is_bestseller", False)),
                 is_active=bool(row.get("is_active", True)),
                 sort_order=row.get("sort_order", current_count + idx),
+                image_original=catalog_match.image_card if catalog_match else "",
+                image_card=catalog_match.image_card if catalog_match else "",
+                image_thumb=(catalog_match.image_thumb or catalog_match.image_card)
+                if catalog_match
+                else "",
             )
             created_items.append(item)
 
