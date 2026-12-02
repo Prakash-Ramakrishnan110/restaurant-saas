@@ -36,6 +36,11 @@ export interface PlanRecord {
   name: string;
   slug: string;
   price_paise: number;
+  quarterly_discount_percent?: number;
+  yearly_discount_percent?: number;
+  quarterly_price_paise?: number;
+  yearly_price_paise?: number;
+  is_custom?: boolean;
   entitlements: {
     max_branches?: number;
     max_service_areas?: number;
@@ -57,6 +62,27 @@ export interface PlanRecord {
   is_active: boolean;
 }
 
+interface PlanRequestItem {
+  id: string;
+  tenant_id: string;
+  tenant_name: string;
+  tenant_slug: string;
+  current_plan_name: string;
+  current_status: string;
+  current_billing_cycle: string;
+  requested_plan_id: string;
+  requested_plan_name: string;
+  is_custom: boolean;
+  billing_cycle: "MONTHLY" | "QUARTERLY" | "YEARLY";
+  quoted_price_paise: number;
+  note: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  requested_by_name: string;
+  reviewed_by_name: string;
+  reviewed_at: string | null;
+  created_at: string;
+}
+
 interface TenantItem {
   id: string;
   name: string;
@@ -70,6 +96,8 @@ export const PlatformPlansPage: React.FC = () => {
   const navigate = useNavigate();
   const [plans, setPlans] = useState<PlanRecord[]>([]);
   const [tenants, setTenants] = useState<TenantItem[]>([]);
+  const [planRequests, setPlanRequests] = useState<PlanRequestItem[]>([]);
+  const [processingRequestId, setProcessingRequestId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanRecord | null>(null);
@@ -80,6 +108,9 @@ export const PlatformPlansPage: React.FC = () => {
   const [formName, setFormName] = useState("");
   const [formSlug, setFormSlug] = useState("");
   const [formPriceRupees, setFormPriceRupees] = useState(2999);
+  const [formQuarterlyDiscount, setFormQuarterlyDiscount] = useState(10);
+  const [formYearlyDiscount, setFormYearlyDiscount] = useState(20);
+  const [formIsCustom, setFormIsCustom] = useState(false);
   const [formMaxBranches, setFormMaxBranches] = useState(3);
   const [formMaxTables, setFormMaxTables] = useState(35);
   const [formMaxServiceAreas, setFormMaxServiceAreas] = useState(4);
@@ -105,6 +136,9 @@ export const PlatformPlansPage: React.FC = () => {
     setFormName("");
     setFormSlug("");
     setFormPriceRupees(2999);
+    setFormQuarterlyDiscount(10);
+    setFormYearlyDiscount(20);
+    setFormIsCustom(false);
     setFormMaxBranches(3);
     setFormMaxTables(35);
     setFormMaxServiceAreas(4);
@@ -128,6 +162,9 @@ export const PlatformPlansPage: React.FC = () => {
     setFormName(p.name);
     setFormSlug(p.slug);
     setFormPriceRupees(Math.round(p.price_paise / 100));
+    setFormQuarterlyDiscount(p.quarterly_discount_percent ?? 10);
+    setFormYearlyDiscount(p.yearly_discount_percent ?? 20);
+    setFormIsCustom(!!p.is_custom);
     setFormMaxBranches(p.entitlements.max_branches ?? 1);
     setFormMaxTables(p.entitlements.max_tables ?? 15);
     setFormMaxServiceAreas(p.entitlements.max_service_areas ?? 1);
@@ -256,6 +293,9 @@ export const PlatformPlansPage: React.FC = () => {
       name: formName.trim(),
       slug: formSlug.trim() || undefined,
       price_paise: Math.round(formPriceRupees * 100),
+      quarterly_discount_percent: formQuarterlyDiscount,
+      yearly_discount_percent: formYearlyDiscount,
+      is_custom: formIsCustom,
       is_active: true,
       entitlements: {
         max_branches: formMaxBranches,
@@ -299,9 +339,10 @@ export const PlatformPlansPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const [plansRes, tenantsRes] = await Promise.allSettled([
+      const [plansRes, tenantsRes, reqsRes] = await Promise.allSettled([
         apiClient.get<PlanRecord[]>("/plans/"),
         apiClient.get<ListResponse<TenantItem> | TenantItem[]>("/tenants/"),
+        apiClient.get<PlanRequestItem[]>("/admin/requests/"),
       ]);
 
       if (plansRes.status === "fulfilled") {
@@ -313,12 +354,39 @@ export const PlatformPlansPage: React.FC = () => {
       if (tenantsRes.status === "fulfilled") {
         setTenants(unwrapList<TenantItem>(tenantsRes.value.data));
       }
+
+      if (reqsRes.status === "fulfilled" && Array.isArray(reqsRes.value.data)) {
+        setPlanRequests(reqsRes.value.data);
+      }
     } catch {
       setError("Failed to load platform subscription plans.");
     } finally {
       setIsLoading(false);
     }
   };
+
+  const handleRequestAction = async (reqId: string, action: "approve" | "reject") => {
+    setProcessingRequestId(reqId);
+    setError(null);
+    try {
+      await apiClient.post(`/admin/requests/${reqId}/${action}/`);
+      await fetchPlansAndTenants();
+    } catch (err: any) {
+      setError(
+        err.error?.message ||
+          err.response?.data?.error?.message ||
+          err.message ||
+          `Failed to ${action} plan request.`
+      );
+    } finally {
+      setProcessingRequestId(null);
+    }
+  };
+
+  const pendingRequests = useMemo(
+    () => planRequests.filter((r) => r.status === "PENDING"),
+    [planRequests]
+  );
 
   useEffect(() => {
     fetchPlansAndTenants();
@@ -412,6 +480,86 @@ export const PlatformPlansPage: React.FC = () => {
         </div>
       )}
 
+      {/* Pending Plan Upgrade & Renewal Requests Inbox */}
+      {pendingRequests.length > 0 && (
+        <Card className="p-4 border-[#FF6A00]/50 bg-[#FF6A00]/5 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#FF6A00]" />
+              <h2 className="text-sm font-extrabold text-foreground">
+                Pending Plan &amp; Renewal Requests ({pendingRequests.length})
+              </h2>
+            </div>
+            <span className="text-[11px] text-muted-foreground">
+              Click Approve &amp; Activate to immediately switch plan and extend validity.
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
+            {pendingRequests.map((req) => (
+              <div
+                key={req.id}
+                className="rounded-lg border border-border bg-card p-3 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3"
+              >
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="font-bold text-sm text-foreground">{req.tenant_name}</span>
+                    <Badge variant="outline" className="text-[10px]">
+                      {req.current_plan_name} ({req.current_status})
+                    </Badge>
+                    <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />
+                    <Badge className="bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-bold">
+                      {req.requested_plan_name} • {req.billing_cycle}
+                    </Badge>
+                    {req.is_custom && (
+                      <Badge variant="secondary" className="text-[10px]">
+                        Custom Plan
+                      </Badge>
+                    )}
+                    <span className="text-xs font-extrabold text-foreground">
+                      {formatRupees(req.quoted_price_paise)}
+                    </span>
+                  </div>
+                  {req.note && (
+                    <p className="text-xs text-muted-foreground">
+                      Note: <span className="text-foreground">{req.note}</span>
+                    </p>
+                  )}
+                  <p className="text-[11px] text-muted-foreground">
+                    Requested by {req.requested_by_name || "Owner"} •{" "}
+                    {new Date(req.created_at).toLocaleString("en-IN")}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={processingRequestId === req.id}
+                    onClick={() => handleRequestAction(req.id, "reject")}
+                    className="text-xs text-destructive hover:text-destructive gap-1"
+                  >
+                    <XCircle className="w-3.5 h-3.5" />
+                    Reject
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={processingRequestId === req.id}
+                    onClick={() => handleRequestAction(req.id, "approve")}
+                    className="text-xs bg-emerald-600 hover:bg-emerald-700 text-white font-bold gap-1.5"
+                  >
+                    <CheckCircle2 className="w-3.5 h-3.5" />
+                    {processingRequestId === req.id ? "Activating..." : "Approve & Activate"}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Compact Plans Grid */}
       {isLoading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -450,12 +598,19 @@ export const PlatformPlansPage: React.FC = () => {
                     <h2 className="text-base font-extrabold text-foreground group-hover:text-[#FF6A00] transition-colors">
                       {p.name}
                     </h2>
-                    <Badge
-                      variant="outline"
-                      className="text-[10px] font-mono uppercase bg-muted/30"
-                    >
-                      {p.slug}
-                    </Badge>
+                    <div className="flex items-center gap-1">
+                      {p.is_custom && (
+                        <Badge variant="secondary" className="text-[10px] font-bold">
+                          Custom
+                        </Badge>
+                      )}
+                      <Badge
+                        variant="outline"
+                        className="text-[10px] font-mono uppercase bg-muted/30"
+                      >
+                        {p.slug}
+                      </Badge>
+                    </div>
                   </div>
 
                   <div className="mt-2 mb-3">
@@ -463,6 +618,14 @@ export const PlatformPlansPage: React.FC = () => {
                       {formatRupees(p.price_paise)}
                     </span>
                     <span className="text-xs text-muted-foreground ml-1 font-medium">/ month</span>
+                    {(p.quarterly_price_paise || p.yearly_price_paise) && (
+                      <div className="text-[11px] text-muted-foreground mt-0.5">
+                        Qtr: {formatRupees(p.quarterly_price_paise ?? p.price_paise * 3)} (
+                        {p.quarterly_discount_percent ?? 10}% off) • Yr:{" "}
+                        {formatRupees(p.yearly_price_paise ?? p.price_paise * 12)} (
+                        {p.yearly_discount_percent ?? 20}% off)
+                      </div>
+                    )}
                   </div>
 
                   {/* Compact Quick Limits & Feature Highlights */}
@@ -884,23 +1047,81 @@ export const PlatformPlansPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-foreground">Monthly Price (₹ INR)</label>
-              <div className="relative">
-                <span className="absolute left-3 top-2 text-xs font-bold text-muted-foreground">
-                  ₹
-                </span>
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-foreground">Monthly Price (₹ INR)</label>
+                <div className="relative">
+                  <span className="absolute left-3 top-2 text-xs font-bold text-muted-foreground">
+                    ₹
+                  </span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="1"
+                    required
+                    value={formPriceRupees}
+                    onChange={(e) => setFormPriceRupees(Number(e.target.value))}
+                    className="w-full text-xs pl-7 pr-3 py-2 rounded-lg border border-input bg-background font-bold focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-foreground">Quarterly Offer (% Off)</label>
                 <input
                   type="number"
                   min="0"
-                  step="1"
-                  required
-                  value={formPriceRupees}
-                  onChange={(e) => setFormPriceRupees(Number(e.target.value))}
-                  className="w-full text-xs pl-7 pr-3 py-2 rounded-lg border border-input bg-background font-bold focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                  max="80"
+                  value={formQuarterlyDiscount}
+                  onChange={(e) => setFormQuarterlyDiscount(Number(e.target.value))}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background font-bold focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
                 />
+                <span className="text-[10px] text-muted-foreground block">
+                  3 mo: ₹
+                  {Math.round(
+                    formPriceRupees *
+                      3 *
+                      (1 - Math.min(80, Math.max(0, formQuarterlyDiscount)) / 100)
+                  ).toLocaleString("en-IN")}
+                </span>
+              </div>
+
+              <div className="space-y-1">
+                <label className="text-xs font-bold text-foreground">Yearly Offer (% Off)</label>
+                <input
+                  type="number"
+                  min="0"
+                  max="80"
+                  value={formYearlyDiscount}
+                  onChange={(e) => setFormYearlyDiscount(Number(e.target.value))}
+                  className="w-full text-xs px-3 py-2 rounded-lg border border-input bg-background font-bold focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
+                <span className="text-[10px] text-muted-foreground block">
+                  12 mo: ₹
+                  {Math.round(
+                    formPriceRupees * 12 * (1 - Math.min(80, Math.max(0, formYearlyDiscount)) / 100)
+                  ).toLocaleString("en-IN")}
+                </span>
               </div>
             </div>
+
+            <label className="flex items-center gap-2 rounded-lg border border-border bg-muted/20 px-3 py-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={formIsCustom}
+                onChange={(e) => setFormIsCustom(e.target.checked)}
+                className="rounded border-input text-[#FF6A00] focus:ring-[#FF6A00]"
+              />
+              <div>
+                <span className="text-xs font-bold text-foreground block">
+                  Custom Plan (Private / Bespoke Deal)
+                </span>
+                <span className="text-[10px] text-muted-foreground block">
+                  Hidden from the public upgrade catalog; visible only to Super Admins and tenants
+                  explicitly assigned to it.
+                </span>
+              </div>
+            </label>
 
             {/* Quotas */}
             <div>

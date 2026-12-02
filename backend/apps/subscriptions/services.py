@@ -84,16 +84,36 @@ def get_tenant_entitlements_summary(tenant: Any) -> dict[str, Any]:
     if not tenant:
         return {}
 
-    from apps.subscriptions.models import Subscription
+    from apps.subscriptions.models import PlanChangeRequest, PlanRequestStatus, Subscription
     from apps.tenants.models import Branch
     from apps.venues.models import DiningTable, ServiceArea
 
     subscription = Subscription.objects.select_related("plan").filter(tenant_id=tenant.id).first()
+    plan_id = str(subscription.plan.id) if subscription and subscription.plan else None
     plan_name = subscription.plan.name if subscription and subscription.plan else "Free Trial"
     price_paise = subscription.plan.price_paise if subscription and subscription.plan else 0
+    billing_cycle = subscription.billing_cycle if subscription else "MONTHLY"
     status_str = subscription.status if subscription else "NONE"
     starts_at = subscription.starts_at if subscription else None
     ends_at = subscription.ends_at if subscription else None
+    pending_req = (
+        PlanChangeRequest.objects.select_related("requested_plan")
+        .filter(tenant_id=tenant.id, status=PlanRequestStatus.PENDING)
+        .first()
+    )
+    pending_request = (
+        {
+            "id": str(pending_req.id),
+            "requested_plan_id": str(pending_req.requested_plan_id),
+            "requested_plan_name": pending_req.requested_plan.name,
+            "billing_cycle": pending_req.billing_cycle,
+            "quoted_price_paise": pending_req.quoted_price_paise,
+            "note": pending_req.note,
+            "created_at": pending_req.created_at.isoformat(),
+        }
+        if pending_req
+        else None
+    )
     now = timezone.now()
     days_remaining = (ends_at.date() - now.date()).days if ends_at is not None else None
     is_expired = status_str in {SubscriptionStatus.EXPIRED, SubscriptionStatus.SUSPENDED} or (
@@ -157,14 +177,17 @@ def get_tenant_entitlements_summary(tenant: Any) -> dict[str, Any]:
         return limit_val is not None and limit_val >= 0 and current_val > limit_val
 
     return {
+        "plan_id": plan_id,
         "plan_name": plan_name,
         "price_paise": price_paise,
+        "billing_cycle": billing_cycle,
         "status": status_str,
         "starts_at": starts_at.isoformat() if starts_at else None,
         "ends_at": ends_at.isoformat() if ends_at else None,
         "days_remaining": days_remaining,
         "is_expired": is_expired,
         "is_expiring_soon": is_expiring_soon,
+        "pending_request": pending_request,
         "limits": {
             "max_branches": {
                 "limit": max_branches,
