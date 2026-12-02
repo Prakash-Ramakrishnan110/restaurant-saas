@@ -319,8 +319,13 @@ export const PublicOrderTrackerPage: React.FC = () => {
           `<tr><td class="item">${it.quantity} x ${esc(it.item_name)}${it.variant_name ? ` (${esc(it.variant_name)})` : ""}</td><td class="amt">${esc(formatRupees(it.subtotal_paise))}</td></tr>`
       )
       .join("");
-    const logoHtml = receipt.logo_url
-      ? `<img src="${esc(receipt.logo_url)}" alt="" style="width:40px;height:40px;border-radius:6px;object-fit:cover;margin-bottom:4px;" />`
+    const absoluteLogoUrl = receipt.logo_url
+      ? receipt.logo_url.startsWith("http") || receipt.logo_url.startsWith("data:")
+        ? receipt.logo_url
+        : `${window.location.origin}${receipt.logo_url.startsWith("/") ? "" : "/"}${receipt.logo_url}`
+      : "";
+    const logoHtml = absoluteLogoUrl
+      ? `<img src="${esc(absoluteLogoUrl)}" alt="" style="width:40px;height:40px;border-radius:6px;object-fit:cover;margin-bottom:4px;" onerror="this.style.display='none'" />`
       : "";
     const metaLine = [
       receipt.branch_name ? esc(receipt.branch_name) : "",
@@ -663,6 +668,9 @@ export const PublicOrderTrackerPage: React.FC = () => {
                               src={receipt.logo_url}
                               alt={receipt.display_name || "Restaurant logo"}
                               className="w-10 h-10 rounded-md object-cover bg-white mx-auto"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
                             />
                           )}
                           <div className="font-extrabold text-sm text-black break-words">
