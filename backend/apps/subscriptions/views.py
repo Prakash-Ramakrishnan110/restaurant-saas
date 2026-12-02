@@ -66,6 +66,8 @@ def _serialize_plan_request(req_obj: PlanChangeRequest) -> dict[str, Any]:
         "current_plan_name": current_plan_name,
         "current_status": current_status,
         "current_billing_cycle": current_cycle,
+        "current_starts_at": sub.starts_at.isoformat() if sub and sub.starts_at else None,
+        "current_ends_at": sub.ends_at.isoformat() if sub and sub.ends_at else None,
         "requested_plan_id": str(req_obj.requested_plan_id),
         "requested_plan_name": req_obj.requested_plan.name,
         "is_custom": req_obj.requested_plan.is_custom,

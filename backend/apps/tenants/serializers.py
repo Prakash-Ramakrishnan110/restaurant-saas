@@ -195,6 +195,9 @@ class TenantSerializer(serializers.ModelSerializer):
     suggested_venue_profile = serializers.SerializerMethodField()
     branches_count = serializers.SerializerMethodField()
     plan_name = serializers.SerializerMethodField()
+    billing_cycle = serializers.SerializerMethodField()
+    subscription_starts_at = serializers.SerializerMethodField()
+    subscription_ends_at = serializers.SerializerMethodField()
 
     class Meta:
         model = Tenant
@@ -214,6 +217,9 @@ class TenantSerializer(serializers.ModelSerializer):
             "subscription_status",
             "branches_count",
             "plan_name",
+            "billing_cycle",
+            "subscription_starts_at",
+            "subscription_ends_at",
             "created_at",
             "updated_at",
         )
@@ -225,6 +231,9 @@ class TenantSerializer(serializers.ModelSerializer):
             "suggested_venue_profile",
             "branches_count",
             "plan_name",
+            "billing_cycle",
+            "subscription_starts_at",
+            "subscription_ends_at",
         )
 
     def get_suggested_venue_profile(self, obj: Tenant) -> str:
@@ -240,6 +249,18 @@ class TenantSerializer(serializers.ModelSerializer):
         if sub and sub.plan:
             return sub.plan.name
         return "Trial"
+
+    def get_billing_cycle(self, obj: Tenant) -> str:
+        sub = getattr(obj, "subscription", None)
+        return sub.billing_cycle if sub else "MONTHLY"
+
+    def get_subscription_starts_at(self, obj: Tenant) -> str | None:
+        sub = getattr(obj, "subscription", None)
+        return sub.starts_at.isoformat() if sub and sub.starts_at else None
+
+    def get_subscription_ends_at(self, obj: Tenant) -> str | None:
+        sub = getattr(obj, "subscription", None)
+        return sub.ends_at.isoformat() if sub and sub.ends_at else None
 
 
 class TenantDetailSerializer(serializers.ModelSerializer):

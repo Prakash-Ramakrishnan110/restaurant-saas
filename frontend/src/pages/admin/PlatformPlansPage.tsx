@@ -70,6 +70,8 @@ interface PlanRequestItem {
   current_plan_name: string;
   current_status: string;
   current_billing_cycle: string;
+  current_starts_at?: string | null;
+  current_ends_at?: string | null;
   requested_plan_id: string;
   requested_plan_name: string;
   is_custom: boolean;
@@ -89,7 +91,22 @@ interface TenantItem {
   slug: string;
   business_type: string;
   plan_name?: string;
+  subscription_status?: string;
+  billing_cycle?: string;
+  subscription_starts_at?: string | null;
+  subscription_ends_at?: string | null;
   status: string;
+}
+
+function formatShortDate(iso?: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export const PlatformPlansPage: React.FC = () => {
@@ -528,6 +545,13 @@ export const PlatformPlansPage: React.FC = () => {
                   <p className="text-[11px] text-muted-foreground">
                     Requested by {req.requested_by_name || "Owner"} •{" "}
                     {new Date(req.created_at).toLocaleString("en-IN")}
+                    {(req.current_starts_at || req.current_ends_at) && (
+                      <>
+                        {" "}
+                        • Current Validity: {formatShortDate(req.current_starts_at)} →{" "}
+                        {formatShortDate(req.current_ends_at)}
+                      </>
+                    )}
                   </p>
                 </div>
 
@@ -709,6 +733,81 @@ export const PlatformPlansPage: React.FC = () => {
             );
           })}
         </div>
+      )}
+
+      {/* Customer Subscriptions & Plan Validity Table */}
+      {!isLoading && tenants.length > 0 && (
+        <Card className="p-4 space-y-3">
+          <div className="flex items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-extrabold text-foreground">
+                Customer Subscriptions &amp; Plan Validity ({tenants.length})
+              </h2>
+              <p className="text-[11px] text-muted-foreground">
+                Start date, end date, billing cycle, and status for every restaurant on the
+                platform.
+              </p>
+            </div>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-xs text-left">
+              <thead>
+                <tr className="border-b border-border text-[11px] uppercase text-muted-foreground">
+                  <th className="py-2 pr-3 font-bold">Customer</th>
+                  <th className="py-2 px-3 font-bold">Plan</th>
+                  <th className="py-2 px-3 font-bold">Cycle</th>
+                  <th className="py-2 px-3 font-bold">Status</th>
+                  <th className="py-2 px-3 font-bold">Start Date</th>
+                  <th className="py-2 pl-3 font-bold">End Date</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border">
+                {tenants.map((t) => {
+                  const subStatus = t.subscription_status || t.status;
+                  return (
+                    <tr
+                      key={t.id}
+                      onClick={() => navigate(`/admin/tenants/${t.id}`)}
+                      className="hover:bg-muted/30 cursor-pointer transition-colors"
+                    >
+                      <td className="py-2.5 pr-3 font-bold text-foreground">
+                        {t.name}
+                        <span className="ml-1.5 text-[10px] font-mono font-normal text-muted-foreground">
+                          ({t.business_type})
+                        </span>
+                      </td>
+                      <td className="py-2.5 px-3 font-semibold text-foreground">
+                        {t.plan_name || "Trial"}
+                      </td>
+                      <td className="py-2.5 px-3 text-muted-foreground">
+                        {t.billing_cycle || "MONTHLY"}
+                      </td>
+                      <td className="py-2.5 px-3">
+                        <Badge
+                          variant={
+                            subStatus === "EXPIRED" || subStatus === "SUSPENDED"
+                              ? "destructive"
+                              : "outline"
+                          }
+                          className="text-[10px] font-bold"
+                        >
+                          {subStatus}
+                        </Badge>
+                      </td>
+                      <td className="py-2.5 px-3 font-mono text-[11px] text-foreground">
+                        {formatShortDate(t.subscription_starts_at)}
+                      </td>
+                      <td className="py-2.5 pl-3 font-mono text-[11px] text-foreground">
+                        {formatShortDate(t.subscription_ends_at)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </Card>
       )}
 
       {/* Full Entitlements Modal Dialog */}
@@ -893,13 +992,20 @@ export const PlatformPlansPage: React.FC = () => {
                       >
                         <div className="flex items-center gap-2">
                           <Building2 className="w-3.5 h-3.5 text-[#FF6A00]" />
-                          <span className="font-bold text-foreground">{t.name}</span>
-                          <span className="text-[10px] text-muted-foreground font-mono">
-                            ({t.business_type})
-                          </span>
+                          <div>
+                            <span className="font-bold text-foreground">{t.name}</span>
+                            <span className="ml-1.5 text-[10px] text-muted-foreground font-mono">
+                              ({t.business_type})
+                            </span>
+                            <div className="text-[10px] text-muted-foreground">
+                              {formatShortDate(t.subscription_starts_at)} →{" "}
+                              {formatShortDate(t.subscription_ends_at)}
+                              {t.billing_cycle ? ` • ${t.billing_cycle}` : ""}
+                            </div>
+                          </div>
                         </div>
                         <Badge variant="outline" className="text-[10px] font-bold">
-                          {t.status}
+                          {t.subscription_status || t.status}
                         </Badge>
                       </div>
                     ))}
