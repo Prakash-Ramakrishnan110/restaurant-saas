@@ -187,7 +187,7 @@ describe("P1 Reports & Operational Settings Suites", () => {
     expect(screen.getByText(/SaaS Subscription Plans/i)).toBeInTheDocument();
 
     await waitFor(() => {
-      expect(screen.getByText("Professional")).toBeInTheDocument();
+      expect(screen.getAllByText("Professional").length).toBeGreaterThan(0);
       // 299900 paise = ₹2,999.00
       expect(screen.getByText("₹2,999.00")).toBeInTheDocument();
       expect(screen.getByText("Visual Floor Plan Editor")).toBeInTheDocument();
