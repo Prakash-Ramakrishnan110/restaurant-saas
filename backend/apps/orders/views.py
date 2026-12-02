@@ -1242,6 +1242,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
                     "id": str(c.id),
                     "code": c.code,
                     "offer_text": c.offer_text,
+                    "discount_percent": c.discount_percent,
                     "status": c.status,
                     "expires_at": c.expires_at.isoformat(),
                     "redeemed_at": c.redeemed_at.isoformat() if c.redeemed_at else None,
@@ -1250,6 +1251,47 @@ class CustomerViewSet(viewsets.ModelViewSet):
                 }
                 for c in qs
             ]
+        )
+
+    @action(detail=False, methods=["get"], url_path="lookup-coupon")
+    def lookup_coupon(self, request: Request) -> Response:
+        tenant = getattr(self.request, "tenant", None)
+        code = str(request.query_params.get("code") or "").strip().upper()
+        phone = str(request.query_params.get("phone") or "").strip()
+        if not code and not phone:
+            return Response({"found": False, "coupon": None})
+
+        qs = NextVisitCoupon.objects.filter(
+            tenant=tenant,
+            status=NextVisitCouponStatus.ACTIVE,
+            expires_at__gte=timezone.now(),
+        ).select_related("customer")
+        if code:
+            coupon = qs.filter(code__iexact=code).first()
+        else:
+            digits = phone.replace(" ", "").replace("-", "").replace("+", "")
+            if digits.startswith("91") and len(digits) == 12:
+                digits = digits[2:]
+            coupon = qs.filter(customer__phone=digits).order_by("-created_at").first()
+
+        if not coupon:
+            return Response({"found": False, "coupon": None})
+
+        return Response(
+            {
+                "found": True,
+                "coupon": {
+                    "id": str(coupon.id),
+                    "code": coupon.code,
+                    "offer_text": coupon.offer_text,
+                    "discount_percent": coupon.discount_percent,
+                    "status": coupon.status,
+                    "expires_at": coupon.expires_at.isoformat(),
+                    "customer_name": coupon.customer.name,
+                    "customer_phone": coupon.customer.phone,
+                    "visit_count": coupon.customer.visit_count,
+                },
+            }
         )
 
     @action(detail=False, methods=["post"], url_path="redeem-coupon")
@@ -1303,6 +1345,7 @@ class CustomerViewSet(viewsets.ModelViewSet):
                 "redeemed": True,
                 "code": coupon.code,
                 "offer_text": coupon.offer_text,
+                "discount_percent": coupon.discount_percent,
                 "customer_name": customer.name,
                 "customer_phone": customer.phone,
                 "visit_count": customer.visit_count,

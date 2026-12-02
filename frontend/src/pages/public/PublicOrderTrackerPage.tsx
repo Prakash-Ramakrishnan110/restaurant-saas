@@ -835,7 +835,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
             )}
 
             {/* Next-Visit Reward Coupon Capture (optional post-order lead capture) */}
-            {order.status !== "CANCELLED" && (
+            {order.status !== "CANCELLED" && order.next_visit_offer_enabled !== false && (
               <div
                 data-testid="next-visit-coupon-card"
                 className="print:hidden rounded-2xl border border-[#FF6A00]/35 bg-[#FFF7EF] dark:bg-card p-5 space-y-3 shadow-sm"
@@ -897,9 +897,10 @@ export const PublicOrderTrackerPage: React.FC = () => {
                       </div>
                       <div>
                         <h3 className="text-sm font-bold text-foreground">
-                          {lang === "ta"
-                            ? "அடுத்த வருகையில் இலவச தேநீர் அல்லது 10% தள்ளுபடி பெறுங்கள்!"
-                            : "Get a Free Chai or 10% Off on your next visit!"}
+                          {order.next_visit_offer_text ||
+                            (lang === "ta"
+                              ? "அடுத்த வருகையில் சிறப்பு தள்ளுபடி பெறுங்கள்!"
+                              : "Get 10% Off on your next visit!")}
                         </h3>
                         <p className="text-xs text-muted-foreground">
                           {lang === "ta"

@@ -768,9 +768,14 @@ export const PublicQRPage: React.FC = () => {
         {/* Quick Service Requests */}
         {!menu.qr_ordering_paused && menu.allows_service_requests !== false && (
           <div className="rounded-xl border border-border bg-card p-3 space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-              <Bell className="h-3.5 w-3.5 text-[#FF6A00]" />
-              <span>{lang === "ta" ? "சேவை தேவைகள்" : "Need anything at your seat?"}</span>
+            <div className="flex items-center justify-between gap-2 text-xs font-bold text-foreground">
+              <span className="flex items-center gap-1.5">
+                <Bell className="h-3.5 w-3.5 text-[#FF6A00]" />
+                <span>{lang === "ta" ? "சேவை தேவைகள்" : "Need anything at your seat?"}</span>
+              </span>
+              <span className="text-[10px] font-normal text-muted-foreground">
+                {lang === "ta" ? "கட்டணம் இல்லை" : "Free table service"}
+              </span>
             </div>
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               {(

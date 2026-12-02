@@ -613,8 +613,9 @@ class NextVisitCoupon(TenantOwnedModel):
     code = models.CharField(max_length=16, db_index=True)
     offer_text = models.CharField(
         max_length=120,
-        default="Free Chai or 10% Off on your next visit",
+        default="10% Off on your next visit",
     )
+    discount_percent = models.PositiveSmallIntegerField(default=10)
     status = models.CharField(
         max_length=20,
         choices=NextVisitCouponStatus.choices,

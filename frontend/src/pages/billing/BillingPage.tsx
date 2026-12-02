@@ -97,6 +97,16 @@ export const BillingPage: React.FC = () => {
   const [amountTendered, setAmountTendered] = useState<string>("");
   const [discountPaise] = useState<number>(0);
   const [notes] = useState<string>("");
+  const [couponInput, setCouponInput] = useState<string>("");
+  const [couponLookupBusy, setCouponLookupBusy] = useState<boolean>(false);
+  const [couponError, setCouponError] = useState<string | null>(null);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    offer_text: string;
+    discount_percent: number;
+    customer_name: string;
+    customer_phone: string;
+  } | null>(null);
 
   // Printable Receipt Modal
   const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false);
@@ -255,11 +265,41 @@ export const BillingPage: React.FC = () => {
     matchedGuest && matchedGuest.consent_given
       ? Math.min(redeemLoyaltyPoints, matchedGuest.loyalty_points || 0) * 100
       : 0;
-  const totalDiscountPaise = discountPaise + loyaltyDiscountPaise;
+  const couponDiscountPaise = appliedCoupon
+    ? Math.round(((billData?.subtotal_paise || 0) * (appliedCoupon.discount_percent || 0)) / 100)
+    : 0;
+  const totalDiscountPaise = discountPaise + loyaltyDiscountPaise + couponDiscountPaise;
   const discountedBasePaise = Math.max(0, (billData?.subtotal_paise || 0) - totalDiscountPaise);
   const grandTotalPaise = discountedBasePaise;
   const tenderedPaise = parseRupees(amountTendered) || grandTotalPaise;
   const changeDuePaise = Math.max(0, tenderedPaise - grandTotalPaise);
+
+  const handleLookupAndApplyCoupon = async (params: { code?: string; phone?: string }) => {
+    setCouponLookupBusy(true);
+    setCouponError(null);
+    try {
+      const res = await apiClient.get<{
+        found: boolean;
+        coupon: {
+          code: string;
+          offer_text: string;
+          discount_percent: number;
+          customer_name: string;
+          customer_phone: string;
+        } | null;
+      }>("/customers/lookup-coupon/", { params });
+      if (res.data?.found && res.data.coupon) {
+        setAppliedCoupon(res.data.coupon);
+      } else {
+        setAppliedCoupon(null);
+        setCouponError("No active next-visit coupon found for this code or phone.");
+      }
+    } catch {
+      setCouponError("Could not verify coupon right now.");
+    } finally {
+      setCouponLookupBusy(false);
+    }
+  };
 
   const handleSettle = async () => {
     if (!selectedSessionId || !billData) return;
@@ -269,11 +309,19 @@ export const BillingPage: React.FC = () => {
       const res = await ordersApi.settleBill(selectedSessionId, {
         payment_method: paymentMethod,
         amount_tendered_paise: tenderedPaise || grandTotalPaise,
-        discount_paise: discountPaise,
+        discount_paise: discountPaise + couponDiscountPaise,
         customer_id: matchedGuest?.id || null,
         redeem_loyalty_points: matchedGuest && matchedGuest.consent_given ? redeemLoyaltyPoints : 0,
-        notes: notes || "",
+        notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
       });
+
+      if (appliedCoupon) {
+        await apiClient
+          .post("/customers/redeem-coupon/", { code: appliedCoupon.code })
+          .catch(() => null);
+        setAppliedCoupon(null);
+        setCouponInput("");
+      }
 
       setSettledInvoice(res.data);
       setReceiptModalOpen(true);
@@ -994,6 +1042,63 @@ export const BillingPage: React.FC = () => {
                     )}
                   </div>
                 )}
+
+                {/* Next-Visit Coupon Code or Phone Lookup */}
+                <div className="pt-2 border-t border-border/60 space-y-2">
+                  <div className="flex items-center justify-between text-xs font-semibold text-muted-foreground">
+                    <span>Next-Visit Coupon (Code or Mobile)</span>
+                    {appliedCoupon && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setAppliedCoupon(null);
+                          setCouponInput("");
+                        }}
+                        className="text-red-600 hover:underline text-[11px]"
+                      >
+                        Remove
+                      </button>
+                    )}
+                  </div>
+                  {appliedCoupon ? (
+                    <div className="p-2 rounded-lg bg-emerald-50 border border-emerald-200 text-xs text-emerald-900 flex items-center justify-between gap-2">
+                      <div>
+                        <span className="font-bold">{appliedCoupon.code}</span> ·{" "}
+                        {appliedCoupon.offer_text} ({appliedCoupon.customer_name})
+                      </div>
+                      <span className="font-bold text-emerald-700 shrink-0">
+                        -{formatRupees(couponDiscountPaise)}
+                      </span>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        value={couponInput}
+                        onChange={(e) => setCouponInput(e.target.value)}
+                        placeholder="SMF-7K2Q or 9876543210"
+                        className="flex-1 h-8 rounded-lg border border-input bg-background px-2.5 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={couponLookupBusy || !couponInput.trim()}
+                        onClick={() => {
+                          const raw = couponInput.trim();
+                          const isPhone = /^\+?[0-9\s-]{10,}$/.test(raw);
+                          void handleLookupAndApplyCoupon(
+                            isPhone ? { phone: raw } : { code: raw.toUpperCase() }
+                          );
+                        }}
+                        className="h-8 text-xs font-semibold"
+                      >
+                        {couponLookupBusy ? "Checking..." : "Apply"}
+                      </Button>
+                    </div>
+                  )}
+                  {couponError && <p className="text-[11px] text-red-600">{couponError}</p>}
+                </div>
               </div>
 
               {/* Settlement Form */}

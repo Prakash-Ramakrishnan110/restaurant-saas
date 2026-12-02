@@ -203,6 +203,12 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
       permission: "menu.availability",
     },
     {
+      label: "Customers & Offers",
+      path: "/customers",
+      icon: Users,
+      permission: "orders.create",
+    },
+    {
       label: "Feedback",
       path: "/customers/feedback",
       icon: MessageSquare,

@@ -151,6 +151,9 @@ class BusinessSettings(TenantOwnedModel):
     logo_url = models.CharField(max_length=500, blank=True, default="")
     logo_128_url = models.CharField(max_length=500, blank=True, default="")
     primary_color = models.CharField(max_length=16, default="#FF6A00")
+    next_visit_offer_enabled = models.BooleanField(default=True)
+    next_visit_offer_text = models.CharField(max_length=120, blank=True, default="")
+    next_visit_discount_percent = models.PositiveSmallIntegerField(default=10)
 
     class Meta:
         verbose_name_plural = "Business settings"

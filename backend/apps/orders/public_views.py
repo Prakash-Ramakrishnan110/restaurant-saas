@@ -744,6 +744,22 @@ def _resolve_tracked_order(tracking_token: str) -> Order:
     return order
 
 
+def _resolve_next_visit_offer(tenant: Any) -> tuple[bool, str, int]:
+    """Return (enabled, offer_text, discount_percent) tailored to tenant settings & business type."""
+    bs = getattr(tenant, "business_settings", None)
+    enabled = bool(getattr(bs, "next_visit_offer_enabled", True)) if bs else True
+    discount_pct = int(getattr(bs, "next_visit_discount_percent", 10) or 10) if bs else 10
+    custom_text = (getattr(bs, "next_visit_offer_text", "") or "").strip() if bs else ""
+    if custom_text:
+        return enabled, custom_text, discount_pct
+    btype = (getattr(tenant, "business_type", "") or "").upper()
+    if btype in ("TEA_SHOP", "CAFE"):
+        return enabled, f"Free Chai or {discount_pct}% Off on your next visit", discount_pct
+    if btype == "BAKERY":
+        return enabled, f"Free Pastry or {discount_pct}% Off on your next visit", discount_pct
+    return enabled, f"{discount_pct}% Off on your next visit", discount_pct
+
+
 def _derive_order_target_and_branding(order: Order) -> tuple[str, str, str]:
     """Return (display_name, logo_url, target_label) for public order views."""
     tenant = order.branch.tenant
@@ -820,6 +836,7 @@ class PublicOrderTrackerView(APIView):
 
         # Bill & printable receipt unlock strictly after server-confirmed payment.
         show_bill = order.payment_status == OrderPaymentStatus.PAID
+        offer_enabled, offer_text, _offer_pct = _resolve_next_visit_offer(order.branch.tenant)
         claimed_coupon = NextVisitCoupon.objects.filter(order=order).first()
         coupon_payload = (
             {
@@ -849,6 +866,8 @@ class PublicOrderTrackerView(APIView):
                 "rejected_reason": order.rejected_reason,
                 "show_bill": show_bill,
                 "total_paise": order.total_paise,
+                "next_visit_offer_enabled": offer_enabled,
+                "next_visit_offer_text": offer_text,
                 "next_visit_coupon": coupon_payload,
                 "placed_at": order.placed_at.isoformat() if order.placed_at else None,
                 "ready_at": order.ready_at.isoformat() if order.ready_at else None,
@@ -1325,13 +1344,21 @@ class PublicOrderClaimCouponView(APIView):
                         update_fields.append("birthday")
                     customer.save(update_fields=update_fields)
 
+                offer_enabled, offer_text, offer_pct = _resolve_next_visit_offer(tenant)
+                if not offer_enabled:
+                    raise BusinessRuleError(
+                        "OFFER_DISABLED",
+                        "Next-visit offers are currently disabled for this restaurant.",
+                        status_code=400,
+                    )
                 expires_at = timezone.now() + timedelta(days=14)
                 coupon = NextVisitCoupon.objects.create(
                     tenant=tenant,
                     customer=customer,
                     order=order,
                     code=_generate_unique_coupon_code(tenant),
-                    offer_text="Free Chai or 10% Off on your next visit",
+                    offer_text=offer_text,
+                    discount_percent=offer_pct,
                     status=NextVisitCouponStatus.ACTIVE,
                     expires_at=expires_at,
                 )

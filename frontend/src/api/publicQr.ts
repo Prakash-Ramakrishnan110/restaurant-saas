@@ -141,6 +141,8 @@ export interface PublicOrderTrackerResponse {
   rejected_reason: string;
   show_bill?: boolean;
   total_paise: number;
+  next_visit_offer_enabled?: boolean;
+  next_visit_offer_text?: string;
   next_visit_coupon?: NextVisitCouponData | null;
   placed_at: string | null;
   ready_at: string | null;

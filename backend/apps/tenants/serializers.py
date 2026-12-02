@@ -34,6 +34,9 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "registered_address",
             "document_language",
             "receipt_footer_text",
+            "next_visit_offer_enabled",
+            "next_visit_offer_text",
+            "next_visit_discount_percent",
         )
 
 
@@ -77,6 +80,22 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
         max_length=200,
+    )
+    next_visit_offer_enabled = serializers.BooleanField(
+        source="business_settings.next_visit_offer_enabled",
+        required=False,
+    )
+    next_visit_offer_text = serializers.CharField(
+        source="business_settings.next_visit_offer_text",
+        required=False,
+        allow_blank=True,
+        max_length=120,
+    )
+    next_visit_discount_percent = serializers.IntegerField(
+        source="business_settings.next_visit_discount_percent",
+        required=False,
+        min_value=0,
+        max_value=50,
     )
     tax_mode = serializers.ChoiceField(
         choices=BusinessSettings.TaxMode.choices,

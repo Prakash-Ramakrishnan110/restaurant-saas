@@ -38,6 +38,9 @@ interface BusinessSettingsData {
   hotel_gst_percent?: string | number;
   review_qr_url?: string;
   review_qr_label?: string;
+  next_visit_offer_enabled?: boolean;
+  next_visit_offer_text?: string;
+  next_visit_discount_percent?: number;
   logo_url?: string | null;
   logo_128_url?: string | null;
   display_name?: string;
@@ -79,6 +82,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [hotelGstPercent, setHotelGstPercent] = useState("12.00");
   const [reviewQrUrl, setReviewQrUrl] = useState("");
   const [reviewQrLabel, setReviewQrLabel] = useState("Scan to leave us a review");
+  const [nextVisitOfferEnabled, setNextVisitOfferEnabled] = useState(true);
+  const [nextVisitOfferText, setNextVisitOfferText] = useState("");
+  const [nextVisitDiscountPercent, setNextVisitDiscountPercent] = useState("10");
   const [reviewQrPreview, setReviewQrPreview] = useState<string | null>(null);
   const [logoUrl, setLogoUrl] = useState<string | null>(null);
   const [logo128Url, setLogo128Url] = useState<string | null>(null);
@@ -126,6 +132,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         setHotelGstPercent(String(b.hotel_gst_percent ?? "12.00"));
         setReviewQrUrl(b.review_qr_url || "");
         setReviewQrLabel(b.review_qr_label || "Scan to leave us a review");
+        setNextVisitOfferEnabled(b.next_visit_offer_enabled !== false);
+        setNextVisitOfferText(b.next_visit_offer_text || "");
+        setNextVisitDiscountPercent(String(b.next_visit_discount_percent ?? 10));
         setLogoUrl(b.logo_url || null);
         setLogo128Url(b.logo_128_url || null);
         setLoading(false);
@@ -248,6 +257,12 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         hotel_gst_percent: Number(hotelGstPercent || 0).toFixed(2),
         review_qr_url: reviewQrUrl.trim(),
         review_qr_label: reviewQrLabel.trim() || "Scan to leave us a review",
+        next_visit_offer_enabled: nextVisitOfferEnabled,
+        next_visit_offer_text: nextVisitOfferText.trim(),
+        next_visit_discount_percent: Math.max(
+          0,
+          Math.min(50, Number(nextVisitDiscountPercent) || 10)
+        ),
       });
       const generatedCount = res.data?.qr_codes_generated ?? 0;
       setSaveStatus("saved");
@@ -741,6 +756,61 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                       </div>
                     )}
                   </div>
+                </div>
+
+                {/* Next-Visit Customer Offer Settings */}
+                <div className="pt-3 border-t border-border/60 space-y-3">
+                  <div className="flex items-center justify-between gap-4">
+                    <div>
+                      <p className="text-xs font-bold text-foreground">
+                        Next-Visit Customer Offer (Post-Order Reward)
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
+                        Show a 14-day return coupon after ordering to capture guest mobile &amp;
+                        birthday.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setNextVisitOfferEnabled((v) => !v)}
+                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${
+                        nextVisitOfferEnabled
+                          ? "bg-emerald-600 text-white border-emerald-600"
+                          : "bg-muted text-muted-foreground border-border"
+                      }`}
+                    >
+                      {nextVisitOfferEnabled ? "Offer: ON" : "Offer: OFF"}
+                    </button>
+                  </div>
+                  {nextVisitOfferEnabled && (
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                      <div className="sm:col-span-2 space-y-1">
+                        <label className="text-xs font-semibold text-foreground">
+                          Custom Offer Text (leave blank for auto default)
+                        </label>
+                        <Input
+                          type="text"
+                          value={nextVisitOfferText}
+                          onChange={(e) => setNextVisitOfferText(e.target.value.slice(0, 120))}
+                          placeholder="e.g. 10% Off on your next visit / Free Dessert"
+                          className="min-h-[44px]"
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <label className="text-xs font-semibold text-foreground">
+                          Discount % on Next Bill
+                        </label>
+                        <Input
+                          type="number"
+                          min={0}
+                          max={50}
+                          value={nextVisitDiscountPercent}
+                          onChange={(e) => setNextVisitDiscountPercent(e.target.value)}
+                          className="min-h-[44px] font-mono"
+                        />
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Accountant Advisory Note */}

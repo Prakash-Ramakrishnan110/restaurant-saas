@@ -654,7 +654,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                   className="min-h-[44px] border-[#0B1F3B] text-[#0B1F3B] dark:border-amber-400 dark:text-amber-300 font-bold"
                 >
                   <Store className="w-4 h-4 mr-2" />
-                  Create Counter QR
+                  Create Counter Token QR
                 </Button>
               )}
               <Button
