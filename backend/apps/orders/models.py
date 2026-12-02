@@ -564,6 +564,7 @@ class Customer(TenantOwnedModel):
         help_text="Customer reported allergies (e.g. peanuts, dairy, gluten)",
     )
     notes = models.TextField(blank=True, default="")
+    birthday = models.DateField(null=True, blank=True)
     visit_count = models.PositiveIntegerField(default=1)
     total_spend_paise = models.BigIntegerField(default=0)
     loyalty_points = models.PositiveIntegerField(
@@ -586,6 +587,59 @@ class Customer(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.name} ({self.phone})"
+
+
+class NextVisitCouponStatus(models.TextChoices):
+    ACTIVE = "ACTIVE", "Active"
+    REDEEMED = "REDEEMED", "Redeemed"
+    EXPIRED = "EXPIRED", "Expired"
+
+
+class NextVisitCoupon(TenantOwnedModel):
+    """Next-visit reward coupon issued to guests who opt in after ordering."""
+
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.CASCADE,
+        related_name="next_visit_coupons",
+    )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="issued_coupons",
+    )
+    code = models.CharField(max_length=16, db_index=True)
+    offer_text = models.CharField(
+        max_length=120,
+        default="Free Chai or 10% Off on your next visit",
+    )
+    status = models.CharField(
+        max_length=20,
+        choices=NextVisitCouponStatus.choices,
+        default=NextVisitCouponStatus.ACTIVE,
+    )
+    expires_at = models.DateTimeField()
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "orders_next_visit_coupons"
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "code"],
+                name="unique_tenant_next_visit_coupon_code",
+            ),
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(order__isnull=False),
+                name="unique_next_visit_coupon_per_order",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.code} ({self.status})"
 
 
 class FeedbackSuggestionType(models.TextChoices):

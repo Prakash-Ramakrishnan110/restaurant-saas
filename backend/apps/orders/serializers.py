@@ -444,6 +444,7 @@ class CustomerSerializer(serializers.ModelSerializer[Customer]):
             "dietary_preference",
             "allergies",
             "notes",
+            "birthday",
             "visit_count",
             "total_spend_paise",
             "loyalty_points",

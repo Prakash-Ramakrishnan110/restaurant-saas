@@ -3,6 +3,7 @@ from rest_framework.routers import DefaultRouter
 
 from apps.orders.public_news_views import PublicNewsFeedView
 from apps.orders.public_views import (
+    PublicOrderClaimCouponView,
     PublicOrderFeedbackView,
     PublicOrderReceiptView,
     PublicOrderTrackerView,
@@ -99,6 +100,11 @@ urlpatterns = [
         "public/orders/<str:tracking_token>/feedback/",
         PublicOrderFeedbackView.as_view(),
         name="public-order-feedback",
+    ),
+    path(
+        "public/orders/<str:tracking_token>/claim-coupon/",
+        PublicOrderClaimCouponView.as_view(),
+        name="public-order-claim-coupon",
     ),
     path(
         "public/news/",

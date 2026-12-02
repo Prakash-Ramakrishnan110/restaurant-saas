@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Search, Plus, RefreshCw, Heart, ShieldCheck, Edit2 } from "lucide-react";
+import { Search, Plus, RefreshCw, Heart, ShieldCheck, Edit2, Ticket } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
 import { formatRupees } from "../../utils/currency";
@@ -42,6 +42,9 @@ export const CustomersPage: React.FC = () => {
   const [allergies, setAllergies] = useState("");
   const [notes, setNotes] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [couponCode, setCouponCode] = useState("");
+  const [redeemBusy, setRedeemBusy] = useState(false);
+  const [redeemResult, setRedeemResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     setIsLoading(true);
@@ -165,6 +168,83 @@ export const CustomersPage: React.FC = () => {
       {error && (
         <div className="p-4 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800 rounded-lg text-sm text-red-700 dark:text-red-300">
           {error}
+        </div>
+      )}
+
+      {/* Next-Visit Coupon Redemption */}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!couponCode.trim()) return;
+          setRedeemBusy(true);
+          setRedeemResult(null);
+          try {
+            const res = await apiClient.post<{
+              code: string;
+              offer_text: string;
+              customer_name: string;
+              customer_phone: string;
+              visit_count: number;
+            }>("/customers/redeem-coupon/", { code: couponCode.trim() });
+            setRedeemResult({
+              ok: true,
+              text: `Redeemed ${res.data.code} (${res.data.offer_text}) for ${res.data.customer_name} (${res.data.customer_phone}) — Visit #${res.data.visit_count}!`,
+            });
+            setCouponCode("");
+            await fetchCustomers();
+          } catch (err: any) {
+            setRedeemResult({
+              ok: false,
+              text:
+                err?.response?.data?.error?.message ||
+                err?.response?.data?.detail ||
+                "Could not redeem coupon.",
+            });
+          } finally {
+            setRedeemBusy(false);
+          }
+        }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-[#FF6A00]/30 bg-[#FFF7EF] dark:bg-card"
+      >
+        <div className="flex items-center gap-2.5">
+          <div className="h-9 w-9 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] flex items-center justify-center shrink-0">
+            <Ticket className="w-5 h-5" />
+          </div>
+          <div>
+            <p className="text-sm font-bold text-foreground">Redeem Next-Visit Coupon</p>
+            <p className="text-xs text-muted-foreground">
+              Verify a returning guest&apos;s code (e.g. SMF-7K2Q) and log their visit.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <input
+            type="text"
+            value={couponCode}
+            onChange={(e) => setCouponCode(e.target.value.toUpperCase())}
+            placeholder="SMF-XXXX"
+            className="h-9 w-36 rounded-lg border border-input bg-background px-3 text-xs font-bold uppercase tracking-wider"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={redeemBusy || !couponCode.trim()}
+            className="bg-[#0B1F3B] text-white hover:bg-[#0B1F3B]/90 h-9 text-xs font-semibold"
+          >
+            {redeemBusy ? "Checking..." : "Verify & Redeem"}
+          </Button>
+        </div>
+      </form>
+
+      {redeemResult && (
+        <div
+          className={`p-3 rounded-lg border text-xs font-semibold ${
+            redeemResult.ok
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-700"
+          }`}
+        >
+          {redeemResult.text}
         </div>
       )}
 

@@ -118,6 +118,13 @@ export interface PublicOrderTrackerItem {
   subtotal_paise: number;
 }
 
+export interface NextVisitCouponData {
+  code: string;
+  offer_text: string;
+  status: "ACTIVE" | "REDEEMED" | "EXPIRED";
+  expires_at: string;
+}
+
 export interface PublicOrderTrackerResponse {
   display_name?: string;
   logo_url?: string;
@@ -134,6 +141,7 @@ export interface PublicOrderTrackerResponse {
   rejected_reason: string;
   show_bill?: boolean;
   total_paise: number;
+  next_visit_coupon?: NextVisitCouponData | null;
   placed_at: string | null;
   ready_at: string | null;
   served_at: string | null;
@@ -241,6 +249,15 @@ export const publicQrApi = {
   getReceipt: (trackingToken: string) =>
     publicHttp.get<PublicOrderReceiptResponse>(
       `/public/orders/${encodeURIComponent(trackingToken)}/receipt/`
+    ),
+
+  claimCoupon: (
+    trackingToken: string,
+    payload: { phone: string; name?: string; birthday?: string; consent: boolean }
+  ) =>
+    publicHttp.post<NextVisitCouponData>(
+      `/public/orders/${encodeURIComponent(trackingToken)}/claim-coupon/`,
+      payload
     ),
 
   reorderPreview: (

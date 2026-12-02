@@ -24,6 +24,8 @@ from apps.orders.models import (
     CashierShiftCloseout,
     CourseType,
     Customer,
+    NextVisitCoupon,
+    NextVisitCouponStatus,
     Order,
     OrderFeedback,
     OrderStatus,
@@ -1223,6 +1225,90 @@ class CustomerViewSet(viewsets.ModelViewSet):
             raise ValidationError({"action": "Action must be EARN or REDEEM."})
 
         return Response(CustomerSerializer(customer).data)
+
+    @action(detail=False, methods=["get"], url_path="coupons")
+    def coupons(self, request: Request) -> Response:
+        tenant = getattr(self.request, "tenant", None)
+        if not tenant:
+            return Response([])
+        qs = (
+            NextVisitCoupon.objects.filter(tenant=tenant)
+            .select_related("customer")
+            .order_by("-created_at")[:100]
+        )
+        return Response(
+            [
+                {
+                    "id": str(c.id),
+                    "code": c.code,
+                    "offer_text": c.offer_text,
+                    "status": c.status,
+                    "expires_at": c.expires_at.isoformat(),
+                    "redeemed_at": c.redeemed_at.isoformat() if c.redeemed_at else None,
+                    "customer_name": c.customer.name,
+                    "customer_phone": c.customer.phone,
+                }
+                for c in qs
+            ]
+        )
+
+    @action(detail=False, methods=["post"], url_path="redeem-coupon")
+    def redeem_coupon(self, request: Request) -> Response:
+        tenant = getattr(self.request, "tenant", None)
+        code = str(request.data.get("code") or "").strip().upper()
+        if not code:
+            raise BusinessRuleError(
+                "COUPON_CODE_REQUIRED",
+                "Please enter a coupon code (e.g. SMF-7K2Q).",
+                status_code=400,
+            )
+        coupon = (
+            NextVisitCoupon.objects.filter(tenant=tenant, code__iexact=code)
+            .select_related("customer")
+            .first()
+        )
+        if not coupon:
+            raise BusinessRuleError(
+                "COUPON_NOT_FOUND",
+                f'Coupon "{code}" was not found for this restaurant.',
+                status_code=404,
+            )
+        if coupon.status == NextVisitCouponStatus.REDEEMED:
+            raise BusinessRuleError(
+                "COUPON_ALREADY_REDEEMED",
+                f'Coupon "{coupon.code}" was already redeemed.',
+                status_code=400,
+            )
+        if coupon.expires_at < timezone.now():
+            coupon.status = NextVisitCouponStatus.EXPIRED
+            coupon.save(update_fields=["status", "updated_at"])
+            raise BusinessRuleError(
+                "COUPON_EXPIRED",
+                f'Coupon "{coupon.code}" has expired.',
+                status_code=400,
+            )
+
+        now = timezone.now()
+        coupon.status = NextVisitCouponStatus.REDEEMED
+        coupon.redeemed_at = now
+        coupon.save(update_fields=["status", "redeemed_at", "updated_at"])
+
+        customer = coupon.customer
+        customer.visit_count += 1
+        customer.last_visit_at = now
+        customer.save(update_fields=["visit_count", "last_visit_at", "updated_at"])
+
+        return Response(
+            {
+                "redeemed": True,
+                "code": coupon.code,
+                "offer_text": coupon.offer_text,
+                "customer_name": customer.name,
+                "customer_phone": customer.phone,
+                "visit_count": customer.visit_count,
+            },
+            status=status.HTTP_200_OK,
+        )
 
 
 class ExportMyDataView(APIView):

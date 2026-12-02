@@ -2,7 +2,7 @@ import hashlib
 import json
 import re
 import secrets
-from datetime import timedelta
+from datetime import date, timedelta
 from typing import Any
 
 from django.conf import settings
@@ -31,7 +31,10 @@ from apps.menu.models import (
 )
 from apps.orders.models import (
     BillInvoice,
+    Customer,
     FeedbackSuggestionType,
+    NextVisitCoupon,
+    NextVisitCouponStatus,
     Order,
     OrderFeedback,
     OrderPaymentStatus,
@@ -817,6 +820,17 @@ class PublicOrderTrackerView(APIView):
 
         # Bill & printable receipt unlock strictly after server-confirmed payment.
         show_bill = order.payment_status == OrderPaymentStatus.PAID
+        claimed_coupon = NextVisitCoupon.objects.filter(order=order).first()
+        coupon_payload = (
+            {
+                "code": claimed_coupon.code,
+                "offer_text": claimed_coupon.offer_text,
+                "status": claimed_coupon.status,
+                "expires_at": claimed_coupon.expires_at.isoformat(),
+            }
+            if claimed_coupon
+            else None
+        )
 
         return Response(
             {
@@ -835,6 +849,7 @@ class PublicOrderTrackerView(APIView):
                 "rejected_reason": order.rejected_reason,
                 "show_bill": show_bill,
                 "total_paise": order.total_paise,
+                "next_visit_coupon": coupon_payload,
                 "placed_at": order.placed_at.isoformat() if order.placed_at else None,
                 "ready_at": order.ready_at.isoformat() if order.ready_at else None,
                 "served_at": order.served_at.isoformat() if order.served_at else None,
@@ -1194,6 +1209,140 @@ class PublicOrderFeedbackView(APIView):
             )
             return Response(
                 {"id": str(fb.id), "status": "RECEIVED"},
+                status=status.HTTP_201_CREATED,
+            )
+        finally:
+            reset_current_tenant(ctx_token)
+
+
+def _generate_unique_coupon_code(tenant: Any) -> str:
+    alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    for _ in range(10):
+        suffix = "".join(secrets.choice(alphabet) for _ in range(4))
+        code = f"SMF-{suffix}"
+        if not NextVisitCoupon.objects.filter(tenant=tenant, code=code).exists():
+            return code
+    return f"SMF-{secrets.token_hex(2).upper()}"
+
+
+class PublicOrderClaimCouponView(APIView):
+    """Captures guest phone + optional name/birthday after ordering and issues a 14-day coupon."""
+
+    permission_classes = [AllowAny]
+    throttle_classes = [PublicOrderTrackThrottle]
+
+    @extend_schema(
+        request=inline_serializer(
+            name="PublicOrderClaimCouponRequest",
+            fields={
+                "phone": serializers.CharField(),
+                "name": serializers.CharField(required=False, allow_blank=True),
+                "birthday": serializers.CharField(required=False, allow_blank=True),
+                "consent": serializers.BooleanField(),
+            },
+        ),
+        responses={201: serializers.DictField(), 200: serializers.DictField()},
+    )
+    def post(self, request: Request, tracking_token: str) -> Response:
+        order = _resolve_tracked_order(tracking_token)
+        tenant = order.branch.tenant
+        if not is_tenant_allowed(tenant):
+            raise Http404("Order not found.")
+        if order.status == OrderStatus.CANCELLED:
+            raise BusinessRuleError(
+                "ORDER_CANCELLED",
+                "Cancelled orders cannot claim a next-visit coupon.",
+                status_code=400,
+            )
+
+        ctx_token = set_current_tenant(tenant)
+        try:
+            existing_coupon = NextVisitCoupon.objects.filter(order=order).first()
+            if existing_coupon:
+                return Response(
+                    {
+                        "code": existing_coupon.code,
+                        "offer_text": existing_coupon.offer_text,
+                        "status": existing_coupon.status,
+                        "expires_at": existing_coupon.expires_at.isoformat(),
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            raw_phone = str(request.data.get("phone") or "").strip()
+            digits = re.sub(r"[\s\-+]", "", raw_phone)
+            if digits.startswith("91") and len(digits) == 12:
+                digits = digits[2:]
+            if not re.match(r"^[6-9]\d{9}$", digits):
+                raise BusinessRuleError(
+                    "INVALID_PHONE",
+                    "Please enter a valid 10-digit mobile number.",
+                    status_code=400,
+                )
+
+            if not bool(request.data.get("consent")):
+                raise BusinessRuleError(
+                    "CONSENT_REQUIRED",
+                    "Please tick the consent box to receive your coupon.",
+                    status_code=400,
+                )
+
+            guest_name = str(request.data.get("name") or "").strip()[:150] or "Guest"
+            raw_bday = str(request.data.get("birthday") or "").strip()
+            parsed_bday: date | None = None
+            if raw_bday:
+                try:
+                    parsed_bday = date.fromisoformat(raw_bday)
+                except ValueError:
+                    raise BusinessRuleError(
+                        "INVALID_BIRTHDAY",
+                        "Birthday must be in YYYY-MM-DD format.",
+                        status_code=400,
+                    ) from None
+
+            with transaction.atomic():
+                customer, created = Customer.objects.get_or_create(
+                    tenant=tenant,
+                    phone=digits,
+                    defaults={
+                        "name": guest_name,
+                        "consent_given": True,
+                        "birthday": parsed_bday,
+                        "visit_count": 1,
+                        "total_spend_paise": order.total_paise or 0,
+                        "last_visit_at": timezone.now(),
+                    },
+                )
+                if not created:
+                    update_fields = ["consent_given", "last_visit_at"]
+                    customer.consent_given = True
+                    customer.last_visit_at = timezone.now()
+                    if guest_name != "Guest":
+                        customer.name = guest_name
+                        update_fields.append("name")
+                    if parsed_bday and not customer.birthday:
+                        customer.birthday = parsed_bday
+                        update_fields.append("birthday")
+                    customer.save(update_fields=update_fields)
+
+                expires_at = timezone.now() + timedelta(days=14)
+                coupon = NextVisitCoupon.objects.create(
+                    tenant=tenant,
+                    customer=customer,
+                    order=order,
+                    code=_generate_unique_coupon_code(tenant),
+                    offer_text="Free Chai or 10% Off on your next visit",
+                    status=NextVisitCouponStatus.ACTIVE,
+                    expires_at=expires_at,
+                )
+
+            return Response(
+                {
+                    "code": coupon.code,
+                    "offer_text": coupon.offer_text,
+                    "status": coupon.status,
+                    "expires_at": coupon.expires_at.isoformat(),
+                },
                 status=status.HTTP_201_CREATED,
             )
         finally:
