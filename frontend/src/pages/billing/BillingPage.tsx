@@ -107,6 +107,18 @@ export const BillingPage: React.FC = () => {
     customer_name: string;
     customer_phone: string;
   } | null>(null);
+  const [awaitingCouponInputs, setAwaitingCouponInputs] = useState<Record<string, string>>({});
+  const [awaitingAppliedCoupons, setAwaitingAppliedCoupons] = useState<
+    Record<
+      string,
+      {
+        code: string;
+        offer_text: string;
+        discount_percent: number;
+        customer_name: string;
+      }
+    >
+  >({});
 
   // Printable Receipt Modal
   const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false);
@@ -213,12 +225,25 @@ export const BillingPage: React.FC = () => {
     setErrorMessage(null);
     try {
       const method = orderPaymentMethods[ord.id] || "CASH";
+      const applied = awaitingAppliedCoupons[ord.id];
+      const discountAmt = applied
+        ? Math.round(((ord.total_paise || 0) * (applied.discount_percent || 0)) / 100)
+        : 0;
+      const finalAmt = Math.max(0, (ord.total_paise || 0) - discountAmt);
       await ordersApi.settleOrder(ord.id, {
         payment_method: method,
-        amount_tendered_paise: ord.total_paise || 0,
-        discount_paise: 0,
-        notes: "Counter QR pay-first settlement",
+        amount_tendered_paise: finalAmt,
+        discount_paise: discountAmt,
+        notes: applied ? `Counter QR + Coupon ${applied.code}` : "Counter QR pay-first settlement",
       });
+      if (applied) {
+        await apiClient.post("/customers/redeem-coupon/", { code: applied.code }).catch(() => null);
+        setAwaitingAppliedCoupons((prev) => {
+          const next = { ...prev };
+          delete next[ord.id];
+          return next;
+        });
+      }
       await fetchSessions();
       triggerLiveSync({ type: "table.updated" });
     } catch (err: any) {
@@ -728,6 +753,11 @@ export const BillingPage: React.FC = () => {
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
             {awaitingPaymentOrders.map((ord) => {
               const method = orderPaymentMethods[ord.id] || "CASH";
+              const applied = awaitingAppliedCoupons[ord.id];
+              const discountAmt = applied
+                ? Math.round(((ord.total_paise || 0) * (applied.discount_percent || 0)) / 100)
+                : 0;
+              const finalAmt = Math.max(0, (ord.total_paise || 0) - discountAmt);
               return (
                 <div
                   key={ord.id}
@@ -752,10 +782,90 @@ export const BillingPage: React.FC = () => {
                         • {ord.order_number}
                       </p>
                     </div>
-                    <div className="font-bold text-sm text-foreground">
-                      {formatRupees(ord.total_paise || 0)}
+                    <div className="text-right">
+                      <div className="font-bold text-sm text-foreground">
+                        {formatRupees(finalAmt)}
+                      </div>
+                      {discountAmt > 0 && (
+                        <div className="text-[10px] text-emerald-700 font-semibold">
+                          -{formatRupees(discountAmt)} ({applied.code})
+                        </div>
+                      )}
                     </div>
                   </div>
+                  {applied ? (
+                    <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between gap-2">
+                      <span>
+                        <strong>{applied.code}</strong> · {applied.customer_name}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setAwaitingAppliedCoupons((prev) => {
+                            const next = { ...prev };
+                            delete next[ord.id];
+                            return next;
+                          })
+                        }
+                        className="text-red-600 font-semibold hover:underline"
+                      >
+                        Remove
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={awaitingCouponInputs[ord.id] || ""}
+                        onChange={(e) =>
+                          setAwaitingCouponInputs((prev) => ({
+                            ...prev,
+                            [ord.id]: e.target.value,
+                          }))
+                        }
+                        placeholder="Coupon code or mobile"
+                        className="flex-1 h-8 rounded-lg border border-input bg-background px-2.5 text-xs"
+                      />
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        disabled={!(awaitingCouponInputs[ord.id] || "").trim()}
+                        onClick={async () => {
+                          const raw = (awaitingCouponInputs[ord.id] || "").trim();
+                          const isPhone = /^\+?[0-9\s-]{10,}$/.test(raw);
+                          setErrorMessage(null);
+                          try {
+                            const res = await apiClient.get<{
+                              found: boolean;
+                              coupon: {
+                                code: string;
+                                offer_text: string;
+                                discount_percent: number;
+                                customer_name: string;
+                              } | null;
+                            }>("/customers/lookup-coupon/", {
+                              params: isPhone ? { phone: raw } : { code: raw.toUpperCase() },
+                            });
+                            if (res.data?.found && res.data.coupon) {
+                              const foundCoupon = res.data.coupon;
+                              setAwaitingAppliedCoupons((prev) => ({
+                                ...prev,
+                                [ord.id]: foundCoupon,
+                              }));
+                            } else {
+                              setErrorMessage("No active coupon found for that code or mobile.");
+                            }
+                          } catch {
+                            setErrorMessage("Could not verify coupon.");
+                          }
+                        }}
+                        className="h-8 text-xs font-semibold"
+                      >
+                        Apply
+                      </Button>
+                    </div>
+                  )}
                   <div className="flex items-center gap-1.5">
                     {(["CASH", "UPI", "CARD"] as const).map((m) => (
                       <button
