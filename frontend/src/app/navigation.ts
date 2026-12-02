@@ -206,7 +206,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
       label: "Customers & Offers",
       path: "/customers",
       icon: Users,
-      permission: "orders.create",
+      permission: "order.create",
     },
     {
       label: "Feedback",
