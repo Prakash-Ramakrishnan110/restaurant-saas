@@ -35,6 +35,7 @@ from apps.orders.models import (
     ServiceRequestStatus,
     ServiceRequestType,
 )
+from apps.orders.public_views import _generate_unique_coupon_code, _resolve_next_visit_offer
 from apps.orders.serializers import (
     BillInvoiceSerializer,
     CashierShiftCloseoutSerializer,
@@ -1351,6 +1352,72 @@ class CustomerViewSet(viewsets.ModelViewSet):
                 "visit_count": customer.visit_count,
             },
             status=status.HTTP_200_OK,
+        )
+
+    @action(detail=False, methods=["post"], url_path="issue-coupon")
+    def issue_coupon(self, request: Request) -> Response:
+        import re
+
+        tenant = getattr(self.request, "tenant", None)
+        if not tenant:
+            raise BusinessRuleError("TENANT_REQUIRED", "Active restaurant required.", status_code=400)
+
+        raw_phone = str(request.data.get("phone") or "").strip()
+        digits = re.sub(r"[\s\-+]", "", raw_phone)
+        if digits.startswith("91") and len(digits) == 12:
+            digits = digits[2:]
+        if not re.match(r"^[6-9]\d{9}$", digits):
+            raise BusinessRuleError(
+                "INVALID_PHONE",
+                "Please enter a valid 10-digit mobile number.",
+                status_code=400,
+            )
+
+        guest_name = str(request.data.get("name") or "").strip()[:150] or "Guest"
+        offer_enabled, offer_text, offer_pct = _resolve_next_visit_offer(tenant)
+        if not offer_enabled:
+            raise BusinessRuleError(
+                "OFFER_DISABLED",
+                "Next-visit offers are currently disabled in Settings -> Branding.",
+                status_code=400,
+            )
+
+        now = timezone.now()
+        customer, created = Customer.objects.get_or_create(
+            tenant=tenant,
+            phone=digits,
+            defaults={
+                "name": guest_name,
+                "consent_given": True,
+                "visit_count": 1,
+                "last_visit_at": now,
+            },
+        )
+        if not created and guest_name != "Guest":
+            customer.name = guest_name
+            customer.last_visit_at = now
+            customer.save(update_fields=["name", "last_visit_at", "updated_at"])
+
+        expires_at = now + timedelta(days=14)
+        coupon = NextVisitCoupon.objects.create(
+            tenant=tenant,
+            customer=customer,
+            code=_generate_unique_coupon_code(tenant),
+            offer_text=offer_text,
+            discount_percent=offer_pct,
+            status=NextVisitCouponStatus.ACTIVE,
+            expires_at=expires_at,
+        )
+        return Response(
+            {
+                "code": coupon.code,
+                "offer_text": coupon.offer_text,
+                "discount_percent": coupon.discount_percent,
+                "expires_at": coupon.expires_at.isoformat(),
+                "customer_name": customer.name,
+                "customer_phone": customer.phone,
+            },
+            status=status.HTTP_201_CREATED,
         )
 
 

@@ -45,6 +45,10 @@ export const CustomersPage: React.FC = () => {
   const [couponCode, setCouponCode] = useState("");
   const [redeemBusy, setRedeemBusy] = useState(false);
   const [redeemResult, setRedeemResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const [issuePhone, setIssuePhone] = useState("");
+  const [issueName, setIssueName] = useState("");
+  const [issueBusy, setIssueBusy] = useState(false);
+  const [issuedResult, setIssuedResult] = useState<{ ok: boolean; text: string } | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     setIsLoading(true);
@@ -245,6 +249,91 @@ export const CustomersPage: React.FC = () => {
           }`}
         >
           {redeemResult.text}
+        </div>
+      )}
+
+      {/* Issue Next-Visit Coupon for Walk-in / Button-Phone Guests */}
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (!issuePhone.trim()) return;
+          setIssueBusy(true);
+          setIssuedResult(null);
+          try {
+            const res = await apiClient.post<{
+              code: string;
+              offer_text: string;
+              customer_name: string;
+              customer_phone: string;
+            }>("/customers/issue-coupon/", {
+              phone: issuePhone.trim(),
+              name: issueName.trim(),
+            });
+            setIssuedResult({
+              ok: true,
+              text: `Issued ${res.data.code} (${res.data.offer_text}) for ${res.data.customer_name} (${res.data.customer_phone}) — Valid 14 days!`,
+            });
+            setIssuePhone("");
+            setIssueName("");
+            await fetchCustomers();
+          } catch (err: any) {
+            setIssuedResult({
+              ok: false,
+              text:
+                err?.response?.data?.error?.message ||
+                err?.response?.data?.detail ||
+                "Could not issue coupon.",
+            });
+          } finally {
+            setIssueBusy(false);
+          }
+        }}
+        className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 p-4 rounded-xl border border-border bg-card"
+      >
+        <div>
+          <p className="text-sm font-bold text-foreground">
+            Issue Coupon (Walk-in / Button-Phone Guest)
+          </p>
+          <p className="text-xs text-muted-foreground">
+            Enter a guest&apos;s mobile number to generate a 14-day return coupon code for them.
+          </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            type="tel"
+            required
+            value={issuePhone}
+            onChange={(e) => setIssuePhone(e.target.value)}
+            placeholder="10-digit mobile *"
+            className="h-9 w-36 rounded-lg border border-input bg-background px-3 text-xs font-medium"
+          />
+          <input
+            type="text"
+            value={issueName}
+            onChange={(e) => setIssueName(e.target.value)}
+            placeholder="Name (optional)"
+            className="h-9 w-32 rounded-lg border border-input bg-background px-3 text-xs font-medium"
+          />
+          <Button
+            type="submit"
+            size="sm"
+            disabled={issueBusy || !issuePhone.trim()}
+            className="bg-[#FF6A00] text-[#0B1F3B] hover:bg-[#E55F00] h-9 text-xs font-bold"
+          >
+            {issueBusy ? "Issuing..." : "Issue Coupon"}
+          </Button>
+        </div>
+      </form>
+
+      {issuedResult && (
+        <div
+          className={`p-3 rounded-lg border text-xs font-semibold ${
+            issuedResult.ok
+              ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+              : "bg-red-50 border-red-200 text-red-700"
+          }`}
+        >
+          {issuedResult.text}
         </div>
       )}
 

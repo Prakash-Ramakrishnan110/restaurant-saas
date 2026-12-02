@@ -111,6 +111,13 @@ export const BillingPage: React.FC = () => {
   // Printable Receipt Modal
   const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false);
   const [settledInvoice, setSettledInvoice] = useState<BillInvoice | null>(null);
+  const [receiptIssuePhone, setReceiptIssuePhone] = useState<string>("");
+  const [receiptIssueBusy, setReceiptIssueBusy] = useState<boolean>(false);
+  const [receiptIssuedCoupon, setReceiptIssuedCoupon] = useState<{
+    code: string;
+    offer_text: string;
+    expires_at: string;
+  } | null>(null);
 
   // Stage B: Split Bill & Move/Merge Tables state
   const [splitModalOpen, setSplitModalOpen] = useState<boolean>(false);
@@ -324,6 +331,8 @@ export const BillingPage: React.FC = () => {
       }
 
       setSettledInvoice(res.data);
+      setReceiptIssuedCoupon(null);
+      setReceiptIssuePhone(matchedGuest?.phone || "");
       setReceiptModalOpen(true);
       const matchingReqs = billRequests.filter(
         (r) =>
@@ -1245,7 +1254,62 @@ export const BillingPage: React.FC = () => {
               reviewQrLabel={settledInvoice?.review_qr_label}
               receiptFooterText={settledInvoice?.receipt_footer_text}
             />
+
+            {receiptIssuedCoupon && (
+              <div className="mt-2 pt-2 border-t border-dashed border-gray-400 text-center space-y-0.5">
+                <p className="text-[10px] font-bold uppercase text-gray-700">
+                  Next-Visit Reward Coupon
+                </p>
+                <p className="text-sm font-black tracking-widest text-black">
+                  {receiptIssuedCoupon.code}
+                </p>
+                <p className="text-[10px] text-gray-700">{receiptIssuedCoupon.offer_text}</p>
+                <p className="text-[9px] text-gray-600">
+                  Valid 14 days · Show at counter on next visit
+                </p>
+              </div>
+            )}
           </div>
+
+          {!receiptIssuedCoupon && (
+            <div className="print:hidden flex items-center gap-2 pt-1">
+              <input
+                type="tel"
+                value={receiptIssuePhone}
+                onChange={(e) => setReceiptIssuePhone(e.target.value)}
+                placeholder="Guest mobile for next-visit coupon (optional)"
+                className="flex-1 h-9 rounded-lg border border-input bg-background px-3 text-xs"
+              />
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={receiptIssueBusy || !receiptIssuePhone.trim()}
+                onClick={async () => {
+                  setReceiptIssueBusy(true);
+                  try {
+                    const res = await apiClient.post<{
+                      code: string;
+                      offer_text: string;
+                      expires_at: string;
+                    }>("/customers/issue-coupon/", {
+                      phone: receiptIssuePhone.trim(),
+                      name: matchedGuest?.name || "",
+                    });
+                    setReceiptIssuedCoupon(res.data);
+                    setReceiptIssuePhone("");
+                  } catch {
+                    setErrorMessage("Enter a valid 10-digit mobile number to issue coupon.");
+                  } finally {
+                    setReceiptIssueBusy(false);
+                  }
+                }}
+                className="h-9 text-xs font-bold border-[#FF6A00]/60 text-[#0B1F3B] dark:text-foreground"
+              >
+                {receiptIssueBusy ? "Issuing..." : "Issue Coupon"}
+              </Button>
+            </div>
+          )}
 
           <DialogFooter className="flex sm:justify-between items-center">
             <Button variant="outline" onClick={() => setReceiptModalOpen(false)}>
