@@ -1,8 +1,0 @@
-﻿Build Type: Release (production)
-Version Code: 175
-Version Name: v1.8.0-sound-21-g2a14fdd
-API Base URL: https://servemyfood.up.railway.app
-APK Path: C:\Users\praka\Desktop\Restaurant_saas\mobile\android\app\build\outputs\apk\production\release\app-production-release-unsigned.apk
-Size (bytes): 1964556
-Size (MB): 1.87
-SHA-256: F7B42E0254F4F423479616E17E6C42FE93D23B0648637BF550BB13EDC0E64D72

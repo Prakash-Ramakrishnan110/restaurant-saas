@@ -1,8 +1,0 @@
-﻿Build Type: Staging Debug (Developer tool only - NEVER share with restaurants)
-Version Code: 172
-Version Name: v1.8.0-sound-18-g8394bb5
-API Base URL: https://staging-api.servemyfood.in
-APK Path: C:\Users\praka\Desktop\Restaurant_saas\mobile\android\app\build\outputs\apk\staging\debug\app-staging-debug.apk
-Size (bytes): 5232770
-Size (MB): 4.99
-SHA-256: 25A48AB4FDB0FC5E2F052A4A527938AD433C30E408AC1E70E39F658857A42FC4

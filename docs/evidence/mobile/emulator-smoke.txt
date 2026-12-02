@@ -1,1 +1,0 @@
-﻿SKIPPED: No running Android emulator or USB-connected device found.
