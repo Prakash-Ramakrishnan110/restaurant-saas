@@ -4,6 +4,7 @@ from apps.subscriptions.views import (
     AdminPlanRequestApproveView,
     AdminPlanRequestListView,
     AdminPlanRequestRejectView,
+    AdminTenantSubscriptionUpdateView,
     EntitlementsView,
     PlanChangeRequestCreateView,
     PlanDetailView,
@@ -25,5 +26,10 @@ urlpatterns = [
         "admin/requests/<uuid:pk>/reject/",
         AdminPlanRequestRejectView.as_view(),
         name="admin-plan-request-reject",
+    ),
+    path(
+        "admin/tenants/<uuid:pk>/subscription/",
+        AdminTenantSubscriptionUpdateView.as_view(),
+        name="admin-tenant-subscription-update",
     ),
 ]

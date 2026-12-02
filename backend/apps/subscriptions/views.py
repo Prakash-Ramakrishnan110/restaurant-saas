@@ -544,3 +544,159 @@ class AdminPlanRequestRejectView(APIView):
             "tenant__subscription__plan",
         ).get(id=req_obj.id)
         return Response(_serialize_plan_request(req_obj), status=status.HTTP_200_OK)
+
+
+class AdminTenantSubscriptionUpdateView(APIView):
+    """Super Admin quick-action endpoint to change a tenant's plan, cycle, or validity dates."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request, pk: str) -> Response:
+        if not getattr(request.user, "is_platform_admin", False):
+            return Response(
+                {
+                    "error": {
+                        "code": "FORBIDDEN",
+                        "message": "Only platform administrators can update subscriptions.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        from apps.audit.models import AuditLog
+        from apps.tenants.models import Tenant
+
+        tenant = Tenant.objects.filter(id=pk).first()
+        if not tenant:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": "Tenant not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        plan_id = request.data.get("plan_id")
+        plan: Plan | None = None
+        if plan_id:
+            plan = Plan.objects.filter(id=plan_id, is_active=True).first()
+            if not plan:
+                return Response(
+                    {"error": {"code": "NOT_FOUND", "message": "Selected plan not found."}},
+                    status=status.HTTP_404_NOT_FOUND,
+                )
+
+        billing_cycle = request.data.get("billing_cycle")
+        if billing_cycle is not None:
+            billing_cycle = str(billing_cycle).upper()
+            if billing_cycle not in {
+                BillingCycle.MONTHLY,
+                BillingCycle.QUARTERLY,
+                BillingCycle.YEARLY,
+            }:
+                return Response(
+                    {
+                        "error": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "billing_cycle must be MONTHLY, QUARTERLY, or YEARLY.",
+                        }
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        target_status = str(request.data.get("status", SubscriptionStatus.ACTIVE)).upper()
+        if target_status not in {
+            SubscriptionStatus.ACTIVE,
+            SubscriptionStatus.TRIAL,
+            SubscriptionStatus.SUSPENDED,
+        }:
+            return Response(
+                {
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "status must be ACTIVE, TRIAL, or SUSPENDED.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_extend_days = request.data.get("extend_days")
+        extend_days: int | None = None
+        if raw_extend_days is not None and raw_extend_days != "":
+            try:
+                extend_days = int(raw_extend_days)
+            except (TypeError, ValueError):
+                return Response(
+                    {
+                        "error": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "extend_days must be a valid integer.",
+                        }
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            if extend_days <= 0 or extend_days > 3650:
+                return Response(
+                    {
+                        "error": {
+                            "code": "VALIDATION_ERROR",
+                            "message": "extend_days must be between 1 and 3650.",
+                        }
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+        reason = (
+            str(request.data.get("reason", "")).strip()[:300]
+            or "Updated from Admin Plans console"
+        )
+        now = timezone.now()
+
+        with transaction.atomic():
+            sub, _ = Subscription.objects.select_for_update().get_or_create(
+                tenant=tenant,
+                defaults={"starts_at": now},
+            )
+            if plan is not None:
+                sub.plan = plan
+            if billing_cycle is not None:
+                sub.billing_cycle = billing_cycle
+            sub.status = target_status
+
+            if extend_days is not None:
+                base_end = sub.ends_at if (sub.ends_at and sub.ends_at > now) else now
+                if sub.starts_at is None:
+                    sub.starts_at = now
+                sub.ends_at = base_end + timedelta(days=extend_days)
+            elif plan is not None or billing_cycle is not None:
+                cycle_days = BILLING_CYCLE_DAYS.get(sub.billing_cycle, 30)
+                sub.starts_at = now
+                sub.ends_at = now + timedelta(days=cycle_days)
+
+            sub.save()
+
+            AuditLog.objects.create(
+                tenant=tenant,
+                actor=request.user if isinstance(request.user, User) else None,
+                action="tenant.subscription_updated",
+                entity_type="Tenant",
+                entity_id=str(tenant.id),
+                after_state={
+                    "plan_name": sub.plan.name if sub.plan else "Trial",
+                    "billing_cycle": sub.billing_cycle,
+                    "status": sub.status,
+                    "starts_at": sub.starts_at.isoformat() if sub.starts_at else None,
+                    "ends_at": sub.ends_at.isoformat() if sub.ends_at else None,
+                    "reason": reason,
+                },
+            )
+
+        return Response(
+            {
+                "tenant_id": str(tenant.id),
+                "plan_id": str(sub.plan_id) if sub.plan_id else None,
+                "plan_name": sub.plan.name if sub.plan else "Trial",
+                "billing_cycle": sub.billing_cycle,
+                "status": sub.status,
+                "starts_at": sub.starts_at.isoformat() if sub.starts_at else None,
+                "ends_at": sub.ends_at.isoformat() if sub.ends_at else None,
+            },
+            status=status.HTTP_200_OK,
+        )

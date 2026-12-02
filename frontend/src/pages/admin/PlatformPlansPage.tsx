@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   CreditCard,
@@ -15,6 +15,8 @@ import {
   BellRing,
   Bed,
   Sparkles,
+  Search,
+  CalendarClock,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import { Badge } from "../../components/ui/badge";
@@ -118,6 +120,21 @@ export const PlatformPlansPage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedPlan, setSelectedPlan] = useState<PlanRecord | null>(null);
+
+  // Customer Subscriptions Search, Filter & Quick Extend/Change Modal
+  const [tenantSearch, setTenantSearch] = useState("");
+  const [nowMs] = useState(() => Date.now());
+  const [tenantStatusFilter, setTenantStatusFilter] = useState<
+    "ALL" | "ACTIVE" | "TRIAL" | "EXPIRING_SOON" | "EXPIRED"
+  >("ALL");
+  const [quickEditTenant, setQuickEditTenant] = useState<TenantItem | null>(null);
+  const [quickPlanId, setQuickPlanId] = useState("");
+  const [quickCycle, setQuickCycle] = useState<"MONTHLY" | "QUARTERLY" | "YEARLY">("MONTHLY");
+  const [quickStatus, setQuickStatus] = useState<"ACTIVE" | "TRIAL" | "SUSPENDED">("ACTIVE");
+  const [quickExtendDays, setQuickExtendDays] = useState("");
+  const [quickReason, setQuickReason] = useState("");
+  const [quickSaving, setQuickSaving] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
 
   // Plan Builder / Editor Dialog state
   const [isEditorOpen, setIsEditorOpen] = useState(false);
@@ -408,6 +425,94 @@ export const PlatformPlansPage: React.FC = () => {
   useEffect(() => {
     fetchPlansAndTenants();
   }, []);
+
+  const isTenantExpiringSoon = useCallback(
+    (t: TenantItem): boolean => {
+      const subStatus = (t.subscription_status || t.status || "").toUpperCase();
+      if (subStatus === "EXPIRING" || subStatus === "GRACE") return true;
+      if (subStatus === "EXPIRED" || subStatus === "SUSPENDED" || !t.subscription_ends_at) {
+        return false;
+      }
+      const endsAt = new Date(t.subscription_ends_at).getTime();
+      if (Number.isNaN(endsAt)) return false;
+      const diffDays = (endsAt - nowMs) / (1000 * 60 * 60 * 24);
+      return diffDays >= 0 && diffDays <= 7;
+    },
+    [nowMs]
+  );
+
+  const tenantFilterCounts = useMemo(() => {
+    let active = 0;
+    let trial = 0;
+    let expiringSoon = 0;
+    let expired = 0;
+    tenants.forEach((t) => {
+      const s = (t.subscription_status || t.status || "").toUpperCase();
+      if (s === "ACTIVE") active++;
+      if (s === "TRIAL") trial++;
+      if (s === "EXPIRED" || s === "SUSPENDED") expired++;
+      if (isTenantExpiringSoon(t)) expiringSoon++;
+    });
+    return { all: tenants.length, active, trial, expiringSoon, expired };
+  }, [tenants, isTenantExpiringSoon]);
+
+  const filteredTenants = useMemo(() => {
+    const q = tenantSearch.trim().toLowerCase();
+    return tenants.filter((t) => {
+      const s = (t.subscription_status || t.status || "").toUpperCase();
+      if (tenantStatusFilter === "ACTIVE" && s !== "ACTIVE") return false;
+      if (tenantStatusFilter === "TRIAL" && s !== "TRIAL") return false;
+      if (tenantStatusFilter === "EXPIRED" && s !== "EXPIRED" && s !== "SUSPENDED") return false;
+      if (tenantStatusFilter === "EXPIRING_SOON" && !isTenantExpiringSoon(t)) return false;
+      if (q) {
+        const hay = `${t.name} ${t.slug} ${t.plan_name || ""} ${t.business_type}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [tenants, tenantSearch, tenantStatusFilter, isTenantExpiringSoon]);
+
+  const openQuickEditModal = (t: TenantItem) => {
+    setQuickEditTenant(t);
+    const matchedPlan = plans.find(
+      (p) => p.name.toLowerCase() === (t.plan_name || "").toLowerCase()
+    );
+    setQuickPlanId(matchedPlan?.id || plans[0]?.id || "");
+    const c = (t.billing_cycle || "MONTHLY").toUpperCase();
+    setQuickCycle(c === "QUARTERLY" || c === "YEARLY" ? c : "MONTHLY");
+    const s = (t.subscription_status || t.status || "ACTIVE").toUpperCase();
+    setQuickStatus(s === "TRIAL" || s === "SUSPENDED" ? s : "ACTIVE");
+    setQuickExtendDays("");
+    setQuickReason("");
+    setQuickError(null);
+  };
+
+  const handleQuickSubscriptionSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!quickEditTenant || quickSaving) return;
+    setQuickSaving(true);
+    setQuickError(null);
+    try {
+      await apiClient.post(`/admin/tenants/${quickEditTenant.id}/subscription/`, {
+        plan_id: quickPlanId || undefined,
+        billing_cycle: quickCycle,
+        status: quickStatus,
+        extend_days: quickExtendDays.trim() ? Number(quickExtendDays) : undefined,
+        reason: quickReason.trim() || undefined,
+      });
+      setQuickEditTenant(null);
+      await fetchPlansAndTenants();
+    } catch (err: any) {
+      setQuickError(
+        err.error?.message ||
+          err.response?.data?.error?.message ||
+          err.message ||
+          "Failed to update customer subscription."
+      );
+    } finally {
+      setQuickSaving(false);
+    }
+  };
 
   // Tenants subscribed to the currently selected plan
   const subscribedTenants = useMemo(() => {
@@ -738,21 +843,67 @@ export const PlatformPlansPage: React.FC = () => {
       {/* Customer Subscriptions & Plan Validity Table */}
       {!isLoading && (
         <Card className="p-4 space-y-3">
-          <div className="flex items-center justify-between gap-2">
+          <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
               <h2 className="text-sm font-extrabold text-foreground">
-                Customer Subscriptions &amp; Plan Validity ({tenants.length})
+                Customer Subscriptions &amp; Plan Validity ({filteredTenants.length}
+                {filteredTenants.length !== tenants.length ? ` of ${tenants.length}` : ""})
               </h2>
               <p className="text-[11px] text-muted-foreground">
                 Start date, end date, billing cycle, and status for every restaurant on the
                 platform.
               </p>
             </div>
+
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+              <div className="relative">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-2.5 top-2.5" />
+                <input
+                  type="text"
+                  value={tenantSearch}
+                  onChange={(e) => setTenantSearch(e.target.value)}
+                  placeholder="Search hotel or plan..."
+                  className="text-xs pl-8 pr-3 py-1.5 rounded-lg border border-input bg-background w-full sm:w-52 focus:outline-none focus:ring-1 focus:ring-[#FF6A00]"
+                />
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1">
+                {(
+                  [
+                    { key: "ALL", label: `All (${tenantFilterCounts.all})` },
+                    { key: "ACTIVE", label: `Active (${tenantFilterCounts.active})` },
+                    { key: "TRIAL", label: `Trial (${tenantFilterCounts.trial})` },
+                    {
+                      key: "EXPIRING_SOON",
+                      label: `Expiring Soon (${tenantFilterCounts.expiringSoon})`,
+                    },
+                    { key: "EXPIRED", label: `Expired (${tenantFilterCounts.expired})` },
+                  ] as const
+                ).map((tab) => (
+                  <button
+                    key={tab.key}
+                    type="button"
+                    onClick={() => setTenantStatusFilter(tab.key)}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-colors ${
+                      tenantStatusFilter === tab.key
+                        ? "bg-[#FF6A00] text-[#0B1F3B]"
+                        : "bg-muted/50 text-muted-foreground hover:text-foreground"
+                    }`}
+                  >
+                    {tab.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           </div>
 
           {tenants.length === 0 ? (
             <p className="text-xs text-muted-foreground py-4 text-center border border-dashed border-border rounded-lg">
               No customer subscriptions loaded yet. Click Refresh or check your Super Admin session.
+            </p>
+          ) : filteredTenants.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-4 text-center border border-dashed border-border rounded-lg">
+              No restaurants match the current search or status filter.
             </p>
           ) : (
             <div className="overflow-x-auto">
@@ -764,11 +915,12 @@ export const PlatformPlansPage: React.FC = () => {
                     <th className="py-2 px-3 font-bold">Cycle</th>
                     <th className="py-2 px-3 font-bold">Status</th>
                     <th className="py-2 px-3 font-bold">Start Date</th>
-                    <th className="py-2 pl-3 font-bold">End Date</th>
+                    <th className="py-2 px-3 font-bold">End Date</th>
+                    <th className="py-2 pl-3 text-right font-bold">Action</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-border">
-                  {tenants.map((t) => {
+                  {filteredTenants.map((t) => {
                     const subStatus = t.subscription_status || t.status;
                     return (
                       <tr
@@ -803,8 +955,20 @@ export const PlatformPlansPage: React.FC = () => {
                         <td className="py-2.5 px-3 font-mono text-[11px] text-foreground">
                           {formatShortDate(t.subscription_starts_at)}
                         </td>
-                        <td className="py-2.5 pl-3 font-mono text-[11px] text-foreground">
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-foreground">
                           {formatShortDate(t.subscription_ends_at)}
+                        </td>
+                        <td className="py-2.5 pl-3 text-right" onClick={(e) => e.stopPropagation()}>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => openQuickEditModal(t)}
+                            className="h-7 px-2.5 text-[11px] font-bold gap-1 border-[#FF6A00]/40 hover:bg-[#FF6A00]/10"
+                          >
+                            <CalendarClock className="w-3 h-3 text-[#FF6A00]" />
+                            Extend / Change
+                          </Button>
                         </td>
                       </tr>
                     );
@@ -1439,6 +1603,154 @@ export const PlatformPlansPage: React.FC = () => {
                 className="bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] font-bold text-xs gap-1.5"
               >
                 {isSaving ? "Saving..." : editingPlan ? "Update Plan" : "Create Plan"}
+              </Button>
+            </DialogFooter>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Quick Extend / Change Customer Subscription Modal */}
+      <Dialog open={!!quickEditTenant} onOpenChange={(open) => !open && setQuickEditTenant(null)}>
+        <DialogContent className="max-w-md font-sans">
+          <DialogHeader className="pb-2 border-b border-border">
+            <DialogTitle className="text-lg font-black text-foreground flex items-center gap-2">
+              <CalendarClock className="w-5 h-5 text-[#FF6A00]" />
+              Extend / Change Plan
+            </DialogTitle>
+            {quickEditTenant && (
+              <p className="text-xs text-muted-foreground">
+                <strong>{quickEditTenant.name}</strong> • Current:{" "}
+                {quickEditTenant.plan_name || "Trial"} (
+                {formatShortDate(quickEditTenant.subscription_starts_at)} →{" "}
+                {formatShortDate(quickEditTenant.subscription_ends_at)})
+              </p>
+            )}
+          </DialogHeader>
+
+          <form onSubmit={handleQuickSubscriptionSave} className="space-y-3 pt-2 text-xs">
+            {quickError && (
+              <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive font-semibold">
+                {quickError}
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="font-bold text-foreground block">Subscription Plan</label>
+              <select
+                value={quickPlanId}
+                onChange={(e) => setQuickPlanId(e.target.value)}
+                className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold"
+              >
+                {plans.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({formatRupees(p.price_paise)}/mo)
+                    {p.is_custom ? " [Custom]" : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div className="space-y-1">
+                <label className="font-bold text-foreground block">Billing Cycle</label>
+                <select
+                  value={quickCycle}
+                  onChange={(e) =>
+                    setQuickCycle(e.target.value as "MONTHLY" | "QUARTERLY" | "YEARLY")
+                  }
+                  className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold"
+                >
+                  <option value="MONTHLY">Monthly (30d)</option>
+                  <option value="QUARTERLY">Quarterly (90d)</option>
+                  <option value="YEARLY">Yearly (365d)</option>
+                </select>
+              </div>
+
+              <div className="space-y-1">
+                <label className="font-bold text-foreground block">Status</label>
+                <select
+                  value={quickStatus}
+                  onChange={(e) =>
+                    setQuickStatus(e.target.value as "ACTIVE" | "TRIAL" | "SUSPENDED")
+                  }
+                  className="w-full h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-semibold"
+                >
+                  <option value="ACTIVE">ACTIVE</option>
+                  <option value="TRIAL">TRIAL</option>
+                  <option value="SUSPENDED">SUSPENDED</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="font-bold text-foreground block">
+                Extend Validity (Optional Days — leave blank to reset to selected cycle)
+              </label>
+              <div className="flex flex-wrap gap-1.5">
+                {[14, 30, 90, 365].map((days) => (
+                  <button
+                    key={days}
+                    type="button"
+                    onClick={() => setQuickExtendDays(String(days))}
+                    className={`px-2.5 py-1 rounded-md text-[11px] font-bold border transition-colors ${
+                      quickExtendDays === String(days)
+                        ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                        : "border-border bg-muted/40 text-foreground hover:bg-muted"
+                    }`}
+                  >
+                    +{days} Days
+                  </button>
+                ))}
+                {quickExtendDays && (
+                  <button
+                    type="button"
+                    onClick={() => setQuickExtendDays("")}
+                    className="px-2 py-1 rounded-md text-[11px] text-muted-foreground hover:text-foreground"
+                  >
+                    Clear
+                  </button>
+                )}
+              </div>
+              <input
+                type="number"
+                min="1"
+                max="3650"
+                value={quickExtendDays}
+                onChange={(e) => setQuickExtendDays(e.target.value)}
+                placeholder="Custom days (e.g. 45) or leave blank"
+                className="w-full text-xs px-3 py-1.5 rounded-lg border border-input bg-background"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-foreground block">Reason / Payment Note</label>
+              <input
+                type="text"
+                value={quickReason}
+                onChange={(e) => setQuickReason(e.target.value)}
+                placeholder="e.g. Paid via UPI / Extended trial"
+                className="w-full text-xs px-3 py-1.5 rounded-lg border border-input bg-background"
+              />
+            </div>
+
+            <DialogFooter className="pt-3 border-t border-border flex items-center justify-between">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setQuickEditTenant(null)}
+                disabled={quickSaving}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                size="sm"
+                disabled={quickSaving}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5"
+              >
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                {quickSaving ? "Updating..." : "Save & Activate"}
               </Button>
             </DialogFooter>
           </form>
