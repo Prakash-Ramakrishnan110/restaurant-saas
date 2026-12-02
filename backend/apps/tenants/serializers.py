@@ -161,6 +161,9 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
             "hotel_gst_percent",
             "review_qr_url",
             "review_qr_label",
+            "next_visit_offer_enabled",
+            "next_visit_offer_text",
+            "next_visit_discount_percent",
             "created_at",
             "updated_at",
         )
