@@ -736,7 +736,7 @@ export const PlatformPlansPage: React.FC = () => {
       )}
 
       {/* Customer Subscriptions & Plan Validity Table */}
-      {!isLoading && tenants.length > 0 && (
+      {!isLoading && (
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-2">
             <div>
@@ -750,63 +750,69 @@ export const PlatformPlansPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs text-left">
-              <thead>
-                <tr className="border-b border-border text-[11px] uppercase text-muted-foreground">
-                  <th className="py-2 pr-3 font-bold">Customer</th>
-                  <th className="py-2 px-3 font-bold">Plan</th>
-                  <th className="py-2 px-3 font-bold">Cycle</th>
-                  <th className="py-2 px-3 font-bold">Status</th>
-                  <th className="py-2 px-3 font-bold">Start Date</th>
-                  <th className="py-2 pl-3 font-bold">End Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {tenants.map((t) => {
-                  const subStatus = t.subscription_status || t.status;
-                  return (
-                    <tr
-                      key={t.id}
-                      onClick={() => navigate(`/admin/tenants/${t.id}`)}
-                      className="hover:bg-muted/30 cursor-pointer transition-colors"
-                    >
-                      <td className="py-2.5 pr-3 font-bold text-foreground">
-                        {t.name}
-                        <span className="ml-1.5 text-[10px] font-mono font-normal text-muted-foreground">
-                          ({t.business_type})
-                        </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-semibold text-foreground">
-                        {t.plan_name || "Trial"}
-                      </td>
-                      <td className="py-2.5 px-3 text-muted-foreground">
-                        {t.billing_cycle || "MONTHLY"}
-                      </td>
-                      <td className="py-2.5 px-3">
-                        <Badge
-                          variant={
-                            subStatus === "EXPIRED" || subStatus === "SUSPENDED"
-                              ? "destructive"
-                              : "outline"
-                          }
-                          className="text-[10px] font-bold"
-                        >
-                          {subStatus}
-                        </Badge>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-foreground">
-                        {formatShortDate(t.subscription_starts_at)}
-                      </td>
-                      <td className="py-2.5 pl-3 font-mono text-[11px] text-foreground">
-                        {formatShortDate(t.subscription_ends_at)}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+          {tenants.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-4 text-center border border-dashed border-border rounded-lg">
+              No customer subscriptions loaded yet. Click Refresh or check your Super Admin session.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead>
+                  <tr className="border-b border-border text-[11px] uppercase text-muted-foreground">
+                    <th className="py-2 pr-3 font-bold">Customer</th>
+                    <th className="py-2 px-3 font-bold">Plan</th>
+                    <th className="py-2 px-3 font-bold">Cycle</th>
+                    <th className="py-2 px-3 font-bold">Status</th>
+                    <th className="py-2 px-3 font-bold">Start Date</th>
+                    <th className="py-2 pl-3 font-bold">End Date</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border">
+                  {tenants.map((t) => {
+                    const subStatus = t.subscription_status || t.status;
+                    return (
+                      <tr
+                        key={t.id}
+                        onClick={() => navigate(`/admin/tenants/${t.id}`)}
+                        className="hover:bg-muted/30 cursor-pointer transition-colors"
+                      >
+                        <td className="py-2.5 pr-3 font-bold text-foreground">
+                          {t.name}
+                          <span className="ml-1.5 text-[10px] font-mono font-normal text-muted-foreground">
+                            ({t.business_type})
+                          </span>
+                        </td>
+                        <td className="py-2.5 px-3 font-semibold text-foreground">
+                          {t.plan_name || "Trial"}
+                        </td>
+                        <td className="py-2.5 px-3 text-muted-foreground">
+                          {t.billing_cycle || "MONTHLY"}
+                        </td>
+                        <td className="py-2.5 px-3">
+                          <Badge
+                            variant={
+                              subStatus === "EXPIRED" || subStatus === "SUSPENDED"
+                                ? "destructive"
+                                : "outline"
+                            }
+                            className="text-[10px] font-bold"
+                          >
+                            {subStatus}
+                          </Badge>
+                        </td>
+                        <td className="py-2.5 px-3 font-mono text-[11px] text-foreground">
+                          {formatShortDate(t.subscription_starts_at)}
+                        </td>
+                        <td className="py-2.5 pl-3 font-mono text-[11px] text-foreground">
+                          {formatShortDate(t.subscription_ends_at)}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          )}
         </Card>
       )}
 
