@@ -4071,6 +4071,22 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/menu/top-items/:
+    get:
+      operationId: menu_top_items_retrieve
+      description: Returns up to 8 most-ordered menu item IDs and counts in the last
+        14 days.
+      tags:
+      - menu
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TopMenuItemsResponse'
+          description: ''
   /api/v1/menu/translations/:
     get:
       operationId: menu_translations_retrieve
@@ -4805,6 +4821,22 @@ paths:
             schema:
               $ref: '#/components/schemas/BillInvoiceRequest'
         required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillInvoice'
+          description: ''
+  /api/v1/orders/billing/upi-manual-report/:
+    get:
+      operationId: orders_billing_upi_manual_report_retrieve
+      description: Daily 'UPI confirmed by hand' report + manager alert (>10/hr without
+        reference) + safe CSV.
+      tags:
+      - orders
       security:
       - jwtAuth: []
       responses:
@@ -5738,6 +5770,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/CashierShiftCloseout'
           description: ''
+  /api/v1/orders/ws-ticket/:
+    post:
+      operationId: orders_ws_ticket_create
+      description: Issues a short-lived, single-use opaque ticket for WebSocket stream
+        authentication.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
   /api/v1/plans/:
     get:
       operationId: plans_retrieve
@@ -6791,6 +6835,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/TableSession'
           description: ''
+  /api/v1/sessions/{id}/bill/:
+    get:
+      operationId: sessions_bill_retrieve
+      description: Server-computed session bill (whole paise), optionally grouped
+        by seat (?by=seat).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table session.
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableSession'
+          description: ''
   /api/v1/sessions/{id}/close/:
     post:
       operationId: sessions_close_create
@@ -6818,6 +6886,30 @@ paths:
     post:
       operationId: sessions_transfer_create
       description: Manage table dining sessions.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table session.
+        required: true
+      tags:
+      - sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableSession'
+          description: ''
+  /api/v1/sessions/{id}/upi-qr/:
+    get:
+      operationId: sessions_upi_qr_retrieve
+      description: Build server-authoritative UPI payment URI for a table session
+        (or seat).
       parameters:
       - in: path
         name: id
@@ -7423,6 +7515,30 @@ paths:
               schema:
                 $ref: '#/components/schemas/TableSession'
           description: ''
+  /api/v1/table-sessions/{id}/bill/:
+    get:
+      operationId: table_sessions_bill_retrieve
+      description: Server-computed session bill (whole paise), optionally grouped
+        by seat (?by=seat).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table session.
+        required: true
+      tags:
+      - table-sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableSession'
+          description: ''
   /api/v1/table-sessions/{id}/close/:
     post:
       operationId: table_sessions_close_create
@@ -7450,6 +7566,30 @@ paths:
     post:
       operationId: table_sessions_transfer_create
       description: Manage table dining sessions.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table session.
+        required: true
+      tags:
+      - table-sessions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableSession'
+          description: ''
+  /api/v1/table-sessions/{id}/upi-qr/:
+    get:
+      operationId: table_sessions_upi_qr_retrieve
+      description: Build server-authoritative UPI payment URI for a table session
+        (or seat).
       parameters:
       - in: path
         name: id
@@ -8415,6 +8555,11 @@ components:
         is_active:
           type: boolean
         operating_hours: {}
+        upi_id:
+          type: string
+          maxLength: 60
+        require_upi_reference:
+          type: boolean
         created_at:
           type: string
           format: date-time
@@ -8564,6 +8709,11 @@ components:
         is_active:
           type: boolean
         operating_hours: {}
+        upi_id:
+          type: string
+          maxLength: 60
+        require_upi_reference:
+          type: boolean
       required:
       - name
     BranchSummary:
@@ -9410,6 +9560,17 @@ components:
           type: string
           nullable: true
           readOnly: true
+        ready_orders_count:
+          type: integer
+          readOnly: true
+        guest_count:
+          type: integer
+          nullable: true
+          readOnly: true
+        occupied_since:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -9423,8 +9584,11 @@ components:
       - branch
       - created_at
       - group
+      - guest_count
       - id
       - label
+      - occupied_since
+      - ready_orders_count
       - section
       - status
       - updated_at
@@ -12127,6 +12291,11 @@ components:
         is_active:
           type: boolean
         operating_hours: {}
+        upi_id:
+          type: string
+          maxLength: 60
+        require_upi_reference:
+          type: boolean
     PatchedBusinessProfileRequest:
       type: object
       properties:
@@ -15151,6 +15320,26 @@ components:
       description: |-
         * `ACTIVE` - Active
         * `SUSPENDED` - Suspended
+    TopMenuItemsResponse:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/TopMenuItemsResponseItem'
+      required:
+      - items
+    TopMenuItemsResponseItem:
+      type: object
+      properties:
+        menu_item_id:
+          type: string
+          format: uuid
+        count:
+          type: integer
+      required:
+      - count
+      - menu_item_id
     UnitConversion:
       type: object
       properties:
