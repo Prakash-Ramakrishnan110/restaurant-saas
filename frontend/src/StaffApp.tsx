@@ -577,7 +577,7 @@ export const StaffApp: React.FC = () => {
                 <Route
                   path="/settings/sound"
                   element={
-                    <ProtectedRoute requiredPermission="business.view">
+                    <ProtectedRoute>
                       <SoundSettingsPage />
                     </ProtectedRoute>
                   }

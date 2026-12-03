@@ -248,6 +248,7 @@ describe("Sidebar Map & Navigation Synchronization", () => {
       "/kds",
       "/menu/availability",
       "/menu",
+      "/settings/sound",
       "/inventory",
       "/inventory/receive",
       "/inventory/wastage",

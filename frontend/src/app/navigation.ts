@@ -116,6 +116,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
           { label: "Kitchen KDS", path: "/kds", icon: ChefHat, badgeKey: "activeOrders" },
           { label: "Today's Availability", path: "/menu/availability", icon: Clock },
           { label: "Menu", path: "/menu", icon: UtensilsCrossed },
+          { label: "Sound & Alerts", path: "/settings/sound", icon: Volume2 },
         ],
       },
       ...(kitchenInventory.length > 0
@@ -145,6 +146,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
             badgeKey: "readyOrders",
           },
           { label: "Menu", path: "/menu", icon: UtensilsCrossed },
+          { label: "Sound & Alerts", path: "/settings/sound", icon: Volume2 },
         ],
       },
     ];
@@ -162,6 +164,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
           { label: "Live Orders", path: "/orders", icon: Activity, badgeKey: "activeOrders" },
           { label: "Today's Availability", path: "/menu/availability", icon: Clock },
           { label: "Menu", path: "/menu", icon: UtensilsCrossed },
+          { label: "Sound & Alerts", path: "/settings/sound", icon: Volume2 },
         ],
       },
     ];
