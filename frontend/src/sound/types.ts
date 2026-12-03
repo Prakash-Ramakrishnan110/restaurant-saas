@@ -163,21 +163,11 @@ export function getDefaultDevicePreferences(): DeviceSoundPreferences {
 }
 
 const ROLE_ENABLED_EVENTS: Record<string, Set<SoundEventType>> = {
-  KITCHEN: new Set(["new_order", "ticket_late"]),
-  CASHIER: new Set([
-    "qr_needs_approval",
-    "pay_first_waiting",
-    "token_ready",
-    "guest_request_bill",
-    "payment_received",
-  ]),
-  WAITER: new Set([
-    "qr_needs_approval",
-    "table_ready",
-    "token_ready",
-    "guest_request_service",
-    "guest_request_bill",
-  ]),
+  KITCHEN: new Set(["new_order"]),
+  CASHIER: new Set(["token_ready"]),
+  WAITER: new Set(["table_ready"]),
+  OWNER: new Set(),
+  BRANCH_MANAGER: new Set(),
 };
 
 export function getRoleDefaultDevicePreferences(role?: string | null): DeviceSoundPreferences {
