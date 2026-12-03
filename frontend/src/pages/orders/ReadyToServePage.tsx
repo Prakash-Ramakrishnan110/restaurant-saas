@@ -131,11 +131,10 @@ export const ReadyToServePage: React.FC = () => {
     }
   };
 
-  const handleCallToken = async (orderId: string, tokenNum: number) => {
+  const handleCallToken = async (orderId: string) => {
     try {
       setCallingId(orderId);
       await ordersApi.callToken(orderId);
-      playOrderAlert(`Token #${tokenNum}`);
       await fetchReadyOrders();
     } catch {
       // ignore transient error
@@ -699,9 +698,7 @@ export const ReadyToServePage: React.FC = () => {
                   {(ord.token_number || ord.daily_token) && (
                     <Button
                       type="button"
-                      onClick={() =>
-                        handleCallToken(ord.id, Number(ord.token_number || ord.daily_token))
-                      }
+                      onClick={() => handleCallToken(ord.id)}
                       disabled={callingId === ord.id}
                       data-testid="call-token-btn"
                       className="sm:w-auto min-h-[56px] px-4 text-sm font-bold bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] gap-2"

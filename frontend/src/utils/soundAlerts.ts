@@ -80,19 +80,9 @@ export function speakText(
 ): void {
   if (typeof window === "undefined") return;
   if (!bypassMuteSetting && (!isSoundEnabled() || !isVoiceEnabled())) return;
-  if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") return;
 
-  try {
-    window.speechSynthesis.cancel();
-    const utterance = new SpeechSynthesisUtterance(text);
-    utterance.rate = soundEngine.getPreferences().speechRate || 1.0;
-    utterance.pitch = 1.05;
-    utterance.volume = getSoundVolume();
-    utterance.lang = lang;
-    window.speechSynthesis.speak(utterance);
-  } catch {
-    // Speech synthesis unavailable or blocked
-  }
+  const resolvedLang = lang === "ta-IN" ? "ta" : "en";
+  soundEngine.speakPhrase(text, resolvedLang);
 }
 
 /**

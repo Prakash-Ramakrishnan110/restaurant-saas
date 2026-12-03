@@ -439,6 +439,14 @@ export class SoundEngine {
 
   private activeTtsAudio: HTMLAudioElement | null = null;
 
+  speakPhrase(text: string, lang: ResolvedSpeechLang = "en", onDone?: () => void): void {
+    if (typeof window === "undefined" || !text.trim()) {
+      onDone?.();
+      return;
+    }
+    this.playNeuralTtsWithFallback(text, lang, onDone || (() => {}));
+  }
+
   private playVoiceWithFallback(event: SoundEvent, text: string, onDone: () => void): void {
     if (typeof window === "undefined") {
       onDone();
