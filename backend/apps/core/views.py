@@ -7,7 +7,7 @@ from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -98,7 +98,7 @@ class HealthCheckView(APIView):
 class NeuralTTSView(APIView):
     """Synthesize cached MP3 voice announcements in Indian English, Tamil, Hindi, etc."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request: Request) -> HttpResponse:

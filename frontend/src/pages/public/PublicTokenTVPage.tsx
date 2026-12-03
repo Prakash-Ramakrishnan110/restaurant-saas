@@ -144,10 +144,27 @@ export const PublicTokenTVPage: React.FC = () => {
           setFlashCall(true);
           setTimeout(() => setFlashCall(false), 3500);
           if (soundActiveRef.current) {
-            playTokenCallAlert(next.now_calling.token_number, langRef.current, {
-              bypassMuteSetting: true,
-              withVoice: voiceActiveRef.current,
-            });
+            if (voiceActiveRef.current) {
+              const tvLang = langRef.current === "TA" ? "TA" : "EN";
+              const currentPrefs = soundEngine.getPreferences();
+              if (currentPrefs.voiceLanguage !== tvLang) {
+                soundEngine.updatePreferences({ ...currentPrefs, voiceLanguage: tvLang });
+              }
+              soundEngine.enqueue(
+                {
+                  event_id: `tv-call-${sig}`,
+                  event_type: "token_ready",
+                  target_label: `Token ${next.now_calling.token_number}`,
+                  token_number: next.now_calling.token_number,
+                },
+                { bypassMute: true, forceSpeech: true }
+              );
+            } else {
+              playTokenCallAlert(next.now_calling.token_number, langRef.current, {
+                bypassMuteSetting: true,
+                withVoice: false,
+              });
+            }
           }
         }
         lastCallSigRef.current = sig;
@@ -274,10 +291,27 @@ export const PublicTokenTVPage: React.FC = () => {
                 setAudioUnlocked(true);
                 setShowSoundOffBar(false);
                 if (data?.now_calling) {
-                  playTokenCallAlert(data.now_calling.token_number, lang, {
-                    bypassMuteSetting: true,
-                    withVoice: voiceActive,
-                  });
+                  if (voiceActive) {
+                    const tvLang = lang === "TA" ? "TA" : "EN";
+                    const currentPrefs = soundEngine.getPreferences();
+                    if (currentPrefs.voiceLanguage !== tvLang) {
+                      soundEngine.updatePreferences({ ...currentPrefs, voiceLanguage: tvLang });
+                    }
+                    soundEngine.enqueue(
+                      {
+                        event_id: `tv-unlock-${data.now_calling.token_number}-${Date.now()}`,
+                        event_type: "token_ready",
+                        target_label: `Token ${data.now_calling.token_number}`,
+                        token_number: data.now_calling.token_number,
+                      },
+                      { bypassMute: true, forceSpeech: true }
+                    );
+                  } else {
+                    playTokenCallAlert(data.now_calling.token_number, lang, {
+                      bypassMuteSetting: true,
+                      withVoice: false,
+                    });
+                  }
                 }
               }
             }}
