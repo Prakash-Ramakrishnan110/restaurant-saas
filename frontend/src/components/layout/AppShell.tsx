@@ -1099,10 +1099,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             <div
               role="alert"
               data-testid="sound-off-warning-bar"
-              className="mb-4 rounded-xl border-2 border-red-600 bg-red-600 text-white px-4 py-3 flex flex-wrap items-center justify-between gap-3 shadow-md"
+              className="mb-3 rounded-lg border border-red-600 bg-red-600 text-white px-3 py-1.5 flex items-center justify-between gap-2 shadow-sm"
             >
-              <div className="flex items-center gap-2.5 text-sm font-extrabold">
-                <VolumeX className="h-5 w-5 shrink-0" />
+              <div className="flex items-center gap-2 text-xs font-bold">
+                <VolumeX className="h-4 w-4 shrink-0" />
                 <span>
                   {isTa
                     ? "ஒலி நிறுத்தப்பட்டுள்ளது. ஆர்டர்கள் கேட்காது."
@@ -1111,12 +1111,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
               </div>
               <Button
                 type="button"
+                size="sm"
                 onClick={() => {
                   void soundEngine.unlock();
                   setSoundEnabled(true);
                   setShowSoundOffBanner(false);
                 }}
-                className="min-h-[56px] px-5 bg-white text-[#0B1F3B] hover:bg-slate-100 font-extrabold"
+                className="h-7 px-3 text-xs bg-white text-[#0B1F3B] hover:bg-slate-100 font-bold shrink-0"
               >
                 {isTa ? "ஒலியைத் தொடங்கு" : "Start Sound"}
               </Button>
