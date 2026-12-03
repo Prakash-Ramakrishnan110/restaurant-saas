@@ -3,13 +3,16 @@ import logging
 import redis
 from django.conf import settings
 from django.db import connection
+from django.http import HttpResponse
 from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from apps.core.tts import VOICE_MAP, synthesize_tts_mp3
 
 logger = logging.getLogger(__name__)
 
@@ -90,3 +93,46 @@ class HealthCheckView(APIView):
             },
             status=status_code,
         )
+
+
+class NeuralTTSView(APIView):
+    """Synthesize cached MP3 voice announcements in Indian English, Tamil, Hindi, etc."""
+
+    permission_classes = [IsAuthenticated]
+
+    @extend_schema(responses={200: OpenApiTypes.BINARY})
+    def get(self, request: Request) -> HttpResponse:
+        text = str(request.query_params.get("text", "")).strip()
+        if not text:
+            return Response(
+                {"error": {"code": "VALIDATION_ERROR", "message": "text parameter is required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        lang = str(request.query_params.get("lang", "EN")).upper()
+        if lang not in VOICE_MAP:
+            lang = "EN"
+
+        try:
+            rate = float(request.query_params.get("rate", "1.0"))
+        except (TypeError, ValueError):
+            rate = 1.0
+
+        try:
+            audio_bytes = synthesize_tts_mp3(text=text, lang_code=lang, rate=rate)
+        except Exception as exc:
+            logger.warning("Neural TTS synthesis failed (lang=%s): %s", lang, exc)
+            return Response(
+                {"error": {"code": "TTS_UNAVAILABLE", "message": "Neural TTS unavailable."}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        if not audio_bytes:
+            return Response(
+                {"error": {"code": "TTS_EMPTY", "message": "Empty audio output."}},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
+            )
+
+        resp = HttpResponse(audio_bytes, content_type="audio/mpeg")
+        resp["Cache-Control"] = "public, max-age=604800"
+        return resp

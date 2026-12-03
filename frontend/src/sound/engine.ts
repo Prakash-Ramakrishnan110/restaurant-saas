@@ -1,3 +1,4 @@
+import { apiClient } from "../api/client";
 import {
   composeAnnouncementText,
   composeBurstSummaryText,
@@ -10,6 +11,7 @@ import {
   EVENT_PRIORITY,
   EVENT_TONE_MAP,
   getDefaultDevicePreferences,
+  ResolvedSpeechLang,
   SoundEvent,
   SoundEventType,
   TONE_FREQUENCIES,
@@ -435,6 +437,9 @@ export class SoundEngine {
     }
   }
 
+  private ttsAudioCache = new Map<string, string>();
+  private activeTtsAudio: HTMLAudioElement | null = null;
+
   private playVoiceWithFallback(event: SoundEvent, text: string, onDone: () => void): void {
     if (typeof window === "undefined") {
       onDone();
@@ -450,21 +455,95 @@ export class SoundEngine {
 
     // 1. Optional recorded clips chain -> falls back cleanly if unavailable
     if (this.prefs.useRecordedClips && typeof Audio !== "undefined") {
-      const clips = composeEventClips(event, lang);
+      const clips = composeEventClips(event, lang === "ta" ? "ta" : "en");
       if (clips.length > 0) {
         this.playClipSequence(
           clips,
           () => onDone(),
           () => {
-            this.speakWithSynthesis(text, lang, onDone);
+            void this.playNeuralTtsWithFallback(text, lang, onDone);
           }
         );
         return;
       }
     }
 
-    // 2. SpeechSynthesis fallback -> 3. Chime-only fallback (no crash)
-    this.speakWithSynthesis(text, lang, onDone);
+    // 2. Backend Neural TTS (edge-tts MP3) -> 3. Browser SpeechSynthesis fallback
+    void this.playNeuralTtsWithFallback(text, lang, onDone);
+  }
+
+  private async playNeuralTtsWithFallback(
+    text: string,
+    lang: ResolvedSpeechLang,
+    onDone: () => void
+  ): Promise<void> {
+    if (typeof Audio === "undefined" || !text.trim()) {
+      this.speakWithSynthesis(text, lang, onDone);
+      return;
+    }
+
+    const langParam = lang.toUpperCase();
+    const rateParam = Number(this.prefs.speechRate.toFixed(2));
+    const cacheKey = `${langParam}:${rateParam}:${text}`;
+
+    try {
+      let audioUrl = this.ttsAudioCache.get(cacheKey);
+      if (!audioUrl) {
+        const res = await apiClient.get<Blob>("/tts/", {
+          params: { text, lang: langParam, rate: rateParam },
+          responseType: "blob",
+        });
+        const blob = res?.data;
+        if (!blob || blob.size === 0) {
+          this.speakWithSynthesis(text, lang, onDone);
+          return;
+        }
+        audioUrl = URL.createObjectURL(blob);
+        if (this.ttsAudioCache.size >= 100) {
+          const oldestKey = this.ttsAudioCache.keys().next().value;
+          if (oldestKey) {
+            const oldUrl = this.ttsAudioCache.get(oldestKey);
+            if (oldUrl) URL.revokeObjectURL(oldUrl);
+            this.ttsAudioCache.delete(oldestKey);
+          }
+        }
+        this.ttsAudioCache.set(cacheKey, audioUrl);
+      }
+
+      if (this.activeTtsAudio) {
+        try {
+          this.activeTtsAudio.pause();
+          this.activeTtsAudio.currentTime = 0;
+        } catch {
+          // ignore
+        }
+      }
+
+      const audio = new Audio(audioUrl);
+      this.activeTtsAudio = audio;
+      audio.volume = this.prefs.volume;
+      let finished = false;
+      const finish = () => {
+        if (finished) return;
+        finished = true;
+        if (this.activeTtsAudio === audio) {
+          this.activeTtsAudio = null;
+        }
+        onDone();
+      };
+      audio.onended = finish;
+      audio.onerror = () => {
+        if (finished) return;
+        finished = true;
+        if (this.activeTtsAudio === audio) {
+          this.activeTtsAudio = null;
+        }
+        this.speakWithSynthesis(text, lang, onDone);
+      };
+      await audio.play();
+    } catch {
+      this.speakWithSynthesis(text, lang, onDone);
+    }
   }
 
   private playClipSequence(clips: string[], onDone: () => void, onError: () => void): void {
@@ -487,7 +566,7 @@ export class SoundEngine {
     }
   }
 
-  private speakWithSynthesis(text: string, lang: "en" | "ta", onDone: () => void): void {
+  private speakWithSynthesis(text: string, lang: ResolvedSpeechLang, onDone: () => void): void {
     if (!("speechSynthesis" in window) || typeof SpeechSynthesisUtterance === "undefined") {
       onDone();
       return;
@@ -504,11 +583,7 @@ export class SoundEngine {
         typeof window.speechSynthesis.getVoices === "function"
           ? window.speechSynthesis.getVoices() || []
           : [];
-      if (lang === "ta") {
-        const taVoice = voices.find((v) => v.lang.toLowerCase().startsWith("ta"));
-        if (taVoice) utt.voice = taVoice;
-        utt.lang = taVoice?.lang || "ta-IN";
-      } else {
+      if (lang === "en") {
         const inVoice = voices.find((v) => v.lang.toLowerCase() === "en-in");
         if (inVoice) {
           utt.voice = inVoice;
@@ -516,6 +591,11 @@ export class SoundEngine {
         } else {
           utt.lang = "en-IN";
         }
+      } else {
+        const prefix = lang.toLowerCase();
+        const matched = voices.find((v) => v.lang.toLowerCase().startsWith(prefix));
+        if (matched) utt.voice = matched;
+        utt.lang = matched?.lang || `${prefix}-IN`;
       }
       let finished = false;
       const finish = () => {

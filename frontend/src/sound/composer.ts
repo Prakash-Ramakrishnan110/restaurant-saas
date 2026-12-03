@@ -1,6 +1,7 @@
 import {
   DishAnnouncementLevel,
   DishSummaryItem,
+  ResolvedSpeechLang,
   SoundEvent,
   SoundEventType,
   VoiceLanguageMode,
@@ -50,40 +51,55 @@ export function detectAvailableVoices(): DetectedVoiceInfo {
 export function resolveSpeechLanguage(
   mode: VoiceLanguageMode,
   uiLang: string,
-  hasTamilVoice: boolean
-): "en" | "ta" {
+  _hasTamilVoice: boolean
+): ResolvedSpeechLang {
   if (mode === "EN") return "en";
-  if (mode === "TA") return hasTamilVoice ? "ta" : "en";
-  return uiLang.toLowerCase().startsWith("ta") && hasTamilVoice ? "ta" : "en";
+  if (mode === "TA") return "ta";
+  if (mode === "HI") return "hi";
+  if (mode === "TE") return "te";
+  if (mode === "KN") return "kn";
+  if (mode === "ML") return "ml";
+  return uiLang.toLowerCase().startsWith("ta") ? "ta" : "en";
 }
 
-function formatTargetForSpeech(event: SoundEvent, lang: "en" | "ta"): string {
+function formatTargetForSpeech(event: SoundEvent, lang: ResolvedSpeechLang): string {
   if (event.token_number != null) {
-    return lang === "ta" ? `டோக்கன் ${event.token_number}` : `Token ${event.token_number}`;
+    if (lang === "ta") return `டோக்கன் ${event.token_number}`;
+    if (lang === "hi") return `टोकन ${event.token_number}`;
+    return `Token ${event.token_number}`;
   }
   const raw = (event.target_label || "").trim();
-  if (!raw) return lang === "ta" ? "அட்டவணை" : "counter";
+  if (!raw) {
+    if (lang === "ta") return "அட்டவணை";
+    if (lang === "hi") return "काउंटर";
+    return "counter";
+  }
   if (raw.toLowerCase().startsWith("token")) {
-    return lang === "ta" ? raw.replace(/token/i, "டோக்கன்") : raw;
+    if (lang === "ta") return raw.replace(/token/i, "டோக்கன்");
+    if (lang === "hi") return raw.replace(/token/i, "टोकन");
+    return raw;
   }
   if (/^[A-Za-z]?\d+$/.test(raw)) {
-    return lang === "ta" ? `மேஜை ${raw}` : raw.startsWith("T") ? raw : `Table ${raw}`;
+    if (lang === "ta") return `மேஜை ${raw}`;
+    if (lang === "hi") return `टेबल ${raw}`;
+    return raw.startsWith("T") ? raw : `Table ${raw}`;
   }
-  return lang === "ta" ? raw : raw.startsWith("Table") ? raw : `Table ${raw}`;
+  if (lang === "ta") return raw;
+  if (lang === "hi") return raw;
+  return raw.startsWith("Table") ? raw : `Table ${raw}`;
 }
 
 function formatDishesPhrase(
   dishes: DishSummaryItem[],
   totalItems: number,
   level: DishAnnouncementLevel,
-  lang: "en" | "ta",
-  hasTamilVoice: boolean
+  lang: ResolvedSpeechLang
 ): string {
   if (level === "OFF" || dishes.length === 0) return "";
   const capped = dishes.slice(0, 8);
   const speakLimit = level === "FULL" ? capped.length : Math.min(capped.length, 3);
   const shown = capped.slice(0, speakLimit);
-  const useTaNames = lang === "ta" && hasTamilVoice;
+  const useTaNames = lang === "ta";
 
   const parts = shown.map((d) => {
     const nm = (useTaNames && d.name_ta ? d.name_ta : d.name).toLowerCase();
@@ -91,14 +107,14 @@ function formatDishesPhrase(
   });
   const remaining = Math.max(0, totalItems - shown.length);
   if (remaining > 0) {
-    return lang === "ta"
-      ? `${parts.join(", ")} மற்றும் ${remaining} கூடுதல்`
-      : `${parts.join(", ")} and ${remaining} more`;
+    if (lang === "ta") return `${parts.join(", ")} மற்றும் ${remaining} கூடுதல்`;
+    if (lang === "hi") return `${parts.join(", ")} और ${remaining} और`;
+    return `${parts.join(", ")} and ${remaining} more`;
   }
   return parts.join(", ");
 }
 
-function formatRequestNoun(reqType: string, lang: "en" | "ta"): string {
+function formatRequestNoun(reqType: string, lang: ResolvedSpeechLang): string {
   const clean = reqType.toUpperCase();
   if (lang === "ta") {
     if (clean === "WATER") return "தண்ணீர்";
@@ -106,6 +122,13 @@ function formatRequestNoun(reqType: string, lang: "en" | "ta"): string {
     if (clean === "CUTLERY") return "கரண்டி";
     if (clean === "NAPKINS") return "துடைக்கும் காகிதம்";
     return "பணியாளர்";
+  }
+  if (lang === "hi") {
+    if (clean === "WATER") return "पानी";
+    if (clean === "BILL") return "बिल";
+    if (clean === "CUTLERY") return "चम्मच";
+    if (clean === "NAPKINS") return "नैपकिन";
+    return "सहायता";
   }
   if (clean === "WATER") return "water";
   if (clean === "BILL") return "bill";
@@ -145,41 +168,82 @@ export function composeAnnouncementText(
         event.dishes || [],
         event.total_items ?? (event.dishes?.length || 0),
         options.dishAnnouncementLevel,
-        lang,
-        detected.hasTamilVoice
+        lang
       );
-      const prefix = lang === "ta" ? `புதிய ஆர்டர். ${target}` : `New order. ${target}`;
+      const prefix =
+        lang === "ta"
+          ? `புதிய ஆர்டர். ${target}`
+          : lang === "hi"
+            ? `नया ऑर्डर. ${target}`
+            : `New order. ${target}`;
       text = dishes ? `${prefix}. ${dishes}` : prefix;
       break;
     }
     case "qr_needs_approval":
-      text = lang === "ta" ? `ஆர்டர் அனுமதி தேவை, ${target}` : `Order needs approval, ${target}`;
+      text =
+        lang === "ta"
+          ? `ஆர்டர் அனுமதி தேவை, ${target}`
+          : lang === "hi"
+            ? `ऑर्डर स्वीकृति आवश्यक, ${target}`
+            : `Order needs approval, ${target}`;
       break;
     case "pay_first_waiting":
       text =
         lang === "ta"
           ? `${target}, கட்டணம் செலுத்த காத்திருக்கிறது`
-          : `${target}, waiting for payment`;
+          : lang === "hi"
+            ? `${target}, भुगतान की प्रतीक्षा है`
+            : `${target}, waiting for payment`;
       break;
     case "table_ready":
-      text = lang === "ta" ? `${target} தயார்` : `${target} ready`;
+      text =
+        lang === "ta"
+          ? `${target} தயார்`
+          : lang === "hi"
+            ? `${target} तैयार है`
+            : `${target} ready`;
       break;
     case "token_ready":
-      text = lang === "ta" ? `${target} தயார்` : `${target} ready`;
+      text =
+        lang === "ta"
+          ? `${target} தயார்`
+          : lang === "hi"
+            ? `${target} तैयार है`
+            : `${target} ready`;
       break;
     case "guest_request_service": {
       const noun = formatRequestNoun(event.request_type || "CALL_WAITER", lang);
-      text = lang === "ta" ? `${target} ${noun} தேவை` : `${target} needs ${noun}`;
+      text =
+        lang === "ta"
+          ? `${target} ${noun} தேவை`
+          : lang === "hi"
+            ? `${target} को ${noun} चाहिए`
+            : `${target} needs ${noun}`;
       break;
     }
     case "guest_request_bill":
-      text = lang === "ta" ? `${target} பில் தேவை` : `${target} needs bill`;
+      text =
+        lang === "ta"
+          ? `${target} பில் தேவை`
+          : lang === "hi"
+            ? `${target} को बिल चाहिए`
+            : `${target} needs bill`;
       break;
     case "ticket_late":
-      text = lang === "ta" ? `${target} தாமதமாகிறது` : `${target} ticket overdue`;
+      text =
+        lang === "ta"
+          ? `${target} தாமதமாகிறது`
+          : lang === "hi"
+            ? `${target} में देरी हो रही है`
+            : `${target} ticket overdue`;
       break;
     case "payment_received":
-      text = lang === "ta" ? "கட்டணம் பெறப்பட்டது" : "Payment received";
+      text =
+        lang === "ta"
+          ? "கட்டணம் பெறப்பட்டது"
+          : lang === "hi"
+            ? "भुगतान प्राप्त हुआ"
+            : "Payment received";
       break;
     default:
       text = target;
@@ -192,13 +256,19 @@ export function composeAnnouncementText(
 export function composeBurstSummaryText(
   eventType: SoundEventType,
   count: number,
-  lang: "en" | "ta"
+  lang: ResolvedSpeechLang
 ): string {
   if (lang === "ta") {
     if (eventType === "new_order") return `${count} புதிய ஆர்டர்கள்`;
     if (eventType === "table_ready" || eventType === "token_ready")
       return `${count} ஆர்டர்கள் தயார்`;
     return `${count} புதிய அறிவிப்புகள்`;
+  }
+  if (lang === "hi") {
+    if (eventType === "new_order") return `${count} नए ऑर्डर`;
+    if (eventType === "table_ready" || eventType === "token_ready")
+      return `${count} ऑर्डर तैयार हैं`;
+    return `${count} नए अलर्ट`;
   }
   if (eventType === "new_order") return `${count} new orders`;
   if (eventType === "table_ready" || eventType === "token_ready") return `${count} orders ready`;

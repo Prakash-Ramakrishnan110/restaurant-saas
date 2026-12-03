@@ -12,7 +12,7 @@ from drf_spectacular.views import (
 )
 from rest_framework.routers import DefaultRouter
 
-from apps.core.views import HealthCheckView
+from apps.core.views import HealthCheckView, NeuralTTSView
 from apps.orders.views import (
     BranchEventFeedView,
     BranchSoundDefaultsView,
@@ -65,6 +65,7 @@ api_v1_patterns: list[Any] = [
     path("audit-logs/", include("apps.audit.urls")),
     path("health/", HealthCheckView.as_view(), name="api-v1-health"),
     path("health", HealthCheckNoSlashView.as_view(), name="api-v1-health-noslash"),
+    path("tts/", NeuralTTSView.as_view(), name="neural-tts"),
 ]
 
 urlpatterns = [

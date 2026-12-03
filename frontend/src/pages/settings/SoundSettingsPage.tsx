@@ -293,7 +293,7 @@ export const SoundSettingsPage: React.FC = () => {
     );
   };
 
-  const handleTestVoiceSample = async (lang: "en" | "ta") => {
+  const handleTestVoiceSample = async (lang: "en" | "ta" | "hi") => {
     await soundEngine.unlock();
     setUnlocked(true);
     const sample: SoundEvent = {
@@ -310,7 +310,7 @@ export const SoundSettingsPage: React.FC = () => {
       ...prefs,
       soundEnabled: true,
       voiceEnabled: true,
-      voiceLanguage: lang === "ta" ? "TA" : "EN",
+      voiceLanguage: lang === "ta" ? "TA" : lang === "hi" ? "HI" : "EN",
     };
     soundEngine.updatePreferences(previewPrefs);
     soundEngine.enqueue(sample, { bypassMute: true, forceSpeech: true });
@@ -490,8 +490,12 @@ export const SoundSettingsPage: React.FC = () => {
               className="w-full min-h-[44px] rounded-md border border-input bg-background px-2.5 text-sm font-medium"
             >
               <option value="AUTO">{isTa ? "தானியங்கி (AUTO)" : "Auto (UI Language)"}</option>
-              <option value="EN">English</option>
+              <option value="EN">English (India)</option>
               <option value="TA">தமிழ் (Tamil)</option>
+              <option value="HI">हिन्दी (Hindi)</option>
+              <option value="TE">తెలుగు (Telugu)</option>
+              <option value="KN">ಕನ್ನಡ (Kannada)</option>
+              <option value="ML">മലയാളം (Malayalam)</option>
             </select>
           </div>
 
@@ -588,6 +592,15 @@ export const SoundSettingsPage: React.FC = () => {
           >
             <Play className="h-4 w-4 text-[#FF6A00]" />
             {isTa ? "தமிழ் குரல் சோதனை" : "Test Voice (TA)"}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => void handleTestVoiceSample("hi")}
+            className="min-h-[56px] px-4 gap-2 font-semibold"
+          >
+            <Play className="h-4 w-4 text-[#FF6A00]" />
+            {isTa ? "இந்தி குரல் சோதனை" : "Test Voice (HI)"}
           </Button>
         </div>
 

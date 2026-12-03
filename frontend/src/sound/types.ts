@@ -12,7 +12,8 @@ export type SoundEventType =
 export type ToneKey =
   "new-order" | "ready" | "request" | "attention" | "token-ready" | "success" | "disconnect";
 
-export type VoiceLanguageMode = "EN" | "TA" | "AUTO";
+export type VoiceLanguageMode = "EN" | "TA" | "HI" | "TE" | "KN" | "ML" | "AUTO";
+export type ResolvedSpeechLang = "en" | "ta" | "hi" | "te" | "kn" | "ml";
 export type DishAnnouncementLevel = "OFF" | "SUMMARY" | "FULL";
 
 export interface DishSummaryItem {
