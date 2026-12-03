@@ -51,7 +51,7 @@ export function detectAvailableVoices(): DetectedVoiceInfo {
 export function resolveSpeechLanguage(
   mode: VoiceLanguageMode,
   uiLang: string,
-  _hasTamilVoice: boolean
+  hasTamilVoice: boolean
 ): ResolvedSpeechLang {
   if (mode === "EN") return "en";
   if (mode === "TA") return "ta";
@@ -59,7 +59,7 @@ export function resolveSpeechLanguage(
   if (mode === "TE") return "te";
   if (mode === "KN") return "kn";
   if (mode === "ML") return "ml";
-  return uiLang.toLowerCase().startsWith("ta") ? "ta" : "en";
+  return uiLang.toLowerCase().startsWith("ta") && hasTamilVoice ? "ta" : "en";
 }
 
 function formatTargetForSpeech(event: SoundEvent, lang: ResolvedSpeechLang): string {

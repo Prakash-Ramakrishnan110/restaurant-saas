@@ -11,6 +11,7 @@ import {
   EVENT_PRIORITY,
   EVENT_TONE_MAP,
   getDefaultDevicePreferences,
+  getRoleDefaultDevicePreferences,
   ResolvedSpeechLang,
   SoundEvent,
   SoundEventType,
@@ -175,6 +176,29 @@ export class SoundEngine {
       this.releaseWakeLock().catch(() => {});
     }
     this.emit();
+  }
+
+  ensureRoleDefaults(role?: string | null): void {
+    if (typeof window === "undefined" || !role) return;
+    if (window.localStorage.getItem(STORAGE_KEYS.PREFS_JSON)) return;
+    const roleDefaults = getRoleDefaultDevicePreferences(role);
+    this.prefs = {
+      ...roleDefaults,
+      soundEnabled: this.prefs.soundEnabled,
+      voiceEnabled: this.prefs.voiceEnabled,
+      volume: this.prefs.volume,
+    };
+    this.emit();
+  }
+
+  applyRolePreset(role?: string | null): DeviceSoundPreferences {
+    const roleDefaults = getRoleDefaultDevicePreferences(role);
+    const next: DeviceSoundPreferences = {
+      ...this.prefs,
+      events: roleDefaults.events,
+    };
+    this.updatePreferences(next);
+    return next;
   }
 
   private getOrCreateAudioContext(): AudioContext | null {
@@ -564,6 +588,8 @@ export class SoundEngine {
       const playPromise = audio.play();
       if (playPromise && typeof playPromise.catch === "function") {
         playPromise.catch(fallback);
+      } else {
+        fallback();
       }
     } catch {
       this.speakWithSynthesis(text, lang, onDone);

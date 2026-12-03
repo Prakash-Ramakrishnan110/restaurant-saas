@@ -616,13 +616,35 @@ export const SoundSettingsPage: React.FC = () => {
 
       {/* Per-Event Catalog Controls */}
       <section className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-4">
-        <div className="flex items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-base font-bold text-foreground">
             {isTa ? "நிகழ்வு வாரியான ஒலி & குரல் விதிகள்" : "Event Chime, Voice & Escalation Rules"}
           </h2>
-          <span className="text-xs text-muted-foreground">
-            {isTa ? "9 நிகழ்வு வகைகள்" : "9 Restaurant Events"}
-          </span>
+          <div className="flex items-center gap-2">
+            {activeRole && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  const next = soundEngine.applyRolePreset(activeRole);
+                  setPrefs(next);
+                  setSavedNotice(
+                    isTa
+                      ? `${activeRole} இயல்புநிலை விதிகள் பயன்படுத்தப்பட்டன.`
+                      : `Applied recommended alerts for ${activeRole}.`
+                  );
+                }}
+                data-testid="apply-role-preset-btn"
+                className="text-xs font-semibold"
+              >
+                {isTa ? `${activeRole} இயல்புநிலை` : `Apply ${activeRole} Preset`}
+              </Button>
+            )}
+            <span className="text-xs text-muted-foreground">
+              {isTa ? "9 நிகழ்வு வகைகள்" : "9 Restaurant Events"}
+            </span>
+          </div>
         </div>
 
         <div className="divide-y divide-border">

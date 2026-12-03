@@ -181,6 +181,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       return;
     }
 
+    soundEngine.ensureRoleDefaults(roleUpper);
+
     let cancelled = false;
     let timerId: number | undefined;
     latestSeqRef.current = null;

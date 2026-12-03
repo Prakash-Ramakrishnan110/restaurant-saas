@@ -161,3 +161,39 @@ export function getDefaultDevicePreferences(): DeviceSoundPreferences {
     },
   };
 }
+
+const ROLE_ENABLED_EVENTS: Record<string, Set<SoundEventType>> = {
+  KITCHEN: new Set(["new_order", "ticket_late"]),
+  CASHIER: new Set([
+    "qr_needs_approval",
+    "pay_first_waiting",
+    "token_ready",
+    "guest_request_bill",
+    "payment_received",
+  ]),
+  WAITER: new Set([
+    "qr_needs_approval",
+    "table_ready",
+    "token_ready",
+    "guest_request_service",
+    "guest_request_bill",
+  ]),
+};
+
+export function getRoleDefaultDevicePreferences(role?: string | null): DeviceSoundPreferences {
+  const base = getDefaultDevicePreferences();
+  const roleUpper = (role || "").toUpperCase();
+  const allowed = ROLE_ENABLED_EVENTS[roleUpper];
+  if (!allowed) return base;
+
+  (Object.keys(base.events) as SoundEventType[]).forEach((evt) => {
+    if (!allowed.has(evt)) {
+      base.events[evt] = {
+        ...base.events[evt],
+        chime: false,
+        voice: false,
+      };
+    }
+  });
+  return base;
+}
