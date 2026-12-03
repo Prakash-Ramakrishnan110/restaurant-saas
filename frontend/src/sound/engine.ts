@@ -1,4 +1,4 @@
-import { apiClient } from "../api/client";
+import { getApiBaseUrl } from "../native/bridge";
 import {
   composeAnnouncementText,
   composeBurstSummaryText,
@@ -437,7 +437,6 @@ export class SoundEngine {
     }
   }
 
-  private ttsAudioCache = new Map<string, string>();
   private activeTtsAudio: HTMLAudioElement | null = null;
 
   private playVoiceWithFallback(event: SoundEvent, text: string, onDone: () => void): void {
@@ -461,7 +460,7 @@ export class SoundEngine {
           clips,
           () => onDone(),
           () => {
-            void this.playNeuralTtsWithFallback(text, lang, onDone);
+            this.playNeuralTtsWithFallback(text, lang, onDone);
           }
         );
         return;
@@ -469,14 +468,14 @@ export class SoundEngine {
     }
 
     // 2. Backend Neural TTS (edge-tts MP3) -> 3. Browser SpeechSynthesis fallback
-    void this.playNeuralTtsWithFallback(text, lang, onDone);
+    this.playNeuralTtsWithFallback(text, lang, onDone);
   }
 
-  private async playNeuralTtsWithFallback(
+  private playNeuralTtsWithFallback(
     text: string,
     lang: ResolvedSpeechLang,
     onDone: () => void
-  ): Promise<void> {
+  ): void {
     if (typeof Audio === "undefined" || !text.trim()) {
       this.speakWithSynthesis(text, lang, onDone);
       return;
@@ -484,32 +483,15 @@ export class SoundEngine {
 
     const langParam = lang.toUpperCase();
     const rateParam = Number(this.prefs.speechRate.toFixed(2));
-    const cacheKey = `${langParam}:${rateParam}:${text}`;
+    const base = getApiBaseUrl().replace(/\/+$/, "");
+    const qs = new URLSearchParams({
+      text,
+      lang: langParam,
+      rate: String(rateParam),
+    });
+    const audioUrl = `${base}/tts/?${qs.toString()}`;
 
     try {
-      let audioUrl = this.ttsAudioCache.get(cacheKey);
-      if (!audioUrl) {
-        const res = await apiClient.get<Blob>("/tts/", {
-          params: { text, lang: langParam, rate: rateParam },
-          responseType: "blob",
-        });
-        const blob = res?.data;
-        if (!blob || blob.size === 0) {
-          this.speakWithSynthesis(text, lang, onDone);
-          return;
-        }
-        audioUrl = URL.createObjectURL(blob);
-        if (this.ttsAudioCache.size >= 100) {
-          const oldestKey = this.ttsAudioCache.keys().next().value;
-          if (oldestKey) {
-            const oldUrl = this.ttsAudioCache.get(oldestKey);
-            if (oldUrl) URL.revokeObjectURL(oldUrl);
-            this.ttsAudioCache.delete(oldestKey);
-          }
-        }
-        this.ttsAudioCache.set(cacheKey, audioUrl);
-      }
-
       if (this.activeTtsAudio) {
         try {
           this.activeTtsAudio.pause();
@@ -531,8 +513,7 @@ export class SoundEngine {
         }
         onDone();
       };
-      audio.onended = finish;
-      audio.onerror = () => {
+      const fallback = () => {
         if (finished) return;
         finished = true;
         if (this.activeTtsAudio === audio) {
@@ -540,7 +521,12 @@ export class SoundEngine {
         }
         this.speakWithSynthesis(text, lang, onDone);
       };
-      await audio.play();
+      audio.onended = finish;
+      audio.onerror = fallback;
+      const playPromise = audio.play();
+      if (playPromise && typeof playPromise.catch === "function") {
+        playPromise.catch(fallback);
+      }
     } catch {
       this.speakWithSynthesis(text, lang, onDone);
     }
