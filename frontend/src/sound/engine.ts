@@ -13,8 +13,10 @@ import {
   getDefaultDevicePreferences,
   getRoleDefaultDevicePreferences,
   ResolvedSpeechLang,
+  resolveSoundVenueCategory,
   SoundEvent,
   SoundEventType,
+  SoundVenueContext,
   TONE_FREQUENCIES,
   ToneKey,
 } from "./types";
@@ -178,26 +180,28 @@ export class SoundEngine {
     this.emit();
   }
 
-  ensureRoleDefaults(role?: string | null): void {
+  ensureRoleDefaults(role?: string | null, venueContext?: SoundVenueContext): void {
     if (typeof window === "undefined" || !role) return;
     const roleUpper = role.toUpperCase();
-    const lastRole = window.localStorage.getItem("smf_sound_role");
+    const venueCategory = resolveSoundVenueCategory(venueContext);
+    const scopeKey = `${roleUpper}:${venueCategory}`;
+    const lastScope = window.localStorage.getItem("smf_sound_role");
     const hasSavedPrefs = Boolean(window.localStorage.getItem(STORAGE_KEYS.PREFS_JSON));
-    if (hasSavedPrefs && lastRole === roleUpper) return;
-    const roleDefaults = getRoleDefaultDevicePreferences(roleUpper);
+    if (hasSavedPrefs && lastScope === scopeKey) return;
+    const roleDefaults = getRoleDefaultDevicePreferences(roleUpper, venueContext);
     this.prefs = {
       ...roleDefaults,
       soundEnabled: this.prefs.soundEnabled,
       voiceEnabled: this.prefs.voiceEnabled,
       volume: this.prefs.volume,
     };
-    window.localStorage.setItem("smf_sound_role", roleUpper);
+    window.localStorage.setItem("smf_sound_role", scopeKey);
     saveDeviceSoundPreferences(this.prefs);
     this.emit();
   }
 
-  applyRolePreset(role?: string | null): DeviceSoundPreferences {
-    const roleDefaults = getRoleDefaultDevicePreferences(role);
+  applyRolePreset(role?: string | null, venueContext?: SoundVenueContext): DeviceSoundPreferences {
+    const roleDefaults = getRoleDefaultDevicePreferences(role, venueContext);
     const next: DeviceSoundPreferences = {
       ...this.prefs,
       events: roleDefaults.events,

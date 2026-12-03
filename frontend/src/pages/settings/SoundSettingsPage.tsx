@@ -175,6 +175,10 @@ export const SoundSettingsPage: React.FC = () => {
   const isTa = i18n.language.startsWith("ta");
   const authCtx = useContext(AuthContext);
   const activeRole = authCtx?.activeRole ?? null;
+  const venueContext = {
+    businessType: authCtx?.activeTenant?.business_type,
+    venueProfile: authCtx?.activeTenant?.venue_profile,
+  };
 
   const [prefs, setPrefs] = useState<DeviceSoundPreferences>(() => soundEngine.getPreferences());
   const [unlocked, setUnlocked] = useState<boolean>(() => soundEngine.isUnlocked());
@@ -632,7 +636,7 @@ export const SoundSettingsPage: React.FC = () => {
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  const next = soundEngine.applyRolePreset(activeRole);
+                  const next = soundEngine.applyRolePreset(activeRole, venueContext);
                   setPrefs(next);
                   setSavedNotice(
                     isTa

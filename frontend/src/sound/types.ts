@@ -162,18 +162,76 @@ export function getDefaultDevicePreferences(): DeviceSoundPreferences {
   };
 }
 
-const ROLE_ENABLED_EVENTS: Record<string, Set<SoundEventType>> = {
-  KITCHEN: new Set(["new_order"]),
-  CASHIER: new Set(["token_ready"]),
-  WAITER: new Set(["table_ready"]),
-  OWNER: new Set(),
-  BRANCH_MANAGER: new Set(),
+export type SoundVenueCategory = "QUICK_SERVICE" | "DHABA" | "HOTEL" | "DINING";
+
+export interface SoundVenueContext {
+  businessType?: string | null;
+  venueProfile?: string | null;
+}
+
+export function resolveSoundVenueCategory(ctx?: SoundVenueContext): SoundVenueCategory {
+  const b = (ctx?.businessType || "").toUpperCase();
+  const v = (ctx?.venueProfile || "").toUpperCase();
+  if (
+    b === "QUICK_SERVICE" ||
+    b === "TEA_SHOP" ||
+    b === "FOOD_COURT" ||
+    v === "QUICK_SERVICE" ||
+    v === "FOOD_COURT"
+  ) {
+    return "QUICK_SERVICE";
+  }
+  if (b === "DHABA" || v === "DHABA_OUTDOOR" || v === "DHABA") {
+    return "DHABA";
+  }
+  if (b === "HOTEL" || v === "HOTEL_RESTAURANT" || v === "HOTEL") {
+    return "HOTEL";
+  }
+  return "DINING";
+}
+
+const BUSINESS_ROLE_ENABLED_EVENTS: Record<
+  SoundVenueCategory,
+  Record<string, Set<SoundEventType>>
+> = {
+  QUICK_SERVICE: {
+    KITCHEN: new Set(["new_order"]),
+    CASHIER: new Set(["token_ready"]),
+    WAITER: new Set(["token_ready"]),
+    OWNER: new Set(),
+    BRANCH_MANAGER: new Set(),
+  },
+  DINING: {
+    KITCHEN: new Set(["new_order"]),
+    CASHIER: new Set(["guest_request_bill"]),
+    WAITER: new Set(["table_ready"]),
+    OWNER: new Set(),
+    BRANCH_MANAGER: new Set(),
+  },
+  DHABA: {
+    KITCHEN: new Set(["new_order"]),
+    CASHIER: new Set(["guest_request_bill"]),
+    WAITER: new Set(["guest_request_service"]),
+    OWNER: new Set(),
+    BRANCH_MANAGER: new Set(),
+  },
+  HOTEL: {
+    KITCHEN: new Set(["new_order"]),
+    CASHIER: new Set(["qr_needs_approval"]),
+    WAITER: new Set(["table_ready"]),
+    OWNER: new Set(),
+    BRANCH_MANAGER: new Set(),
+  },
 };
 
-export function getRoleDefaultDevicePreferences(role?: string | null): DeviceSoundPreferences {
+export function getRoleDefaultDevicePreferences(
+  role?: string | null,
+  venueContext?: SoundVenueContext
+): DeviceSoundPreferences {
   const base = getDefaultDevicePreferences();
   const roleUpper = (role || "").toUpperCase();
-  const allowed = ROLE_ENABLED_EVENTS[roleUpper];
+  const category = resolveSoundVenueCategory(venueContext);
+  const allowed = BUSINESS_ROLE_ENABLED_EVENTS[category]?.[roleUpper];
   if (!allowed) return base;
 
   (Object.keys(base.events) as SoundEventType[]).forEach((evt) => {

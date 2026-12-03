@@ -10,6 +10,7 @@ import {
   resolveSpeechLanguage,
 } from "../sound/composer";
 import { createSoundEngine } from "../sound/engine";
+import { getRoleDefaultDevicePreferences } from "../sound/types";
 import { SoundSettingsPage } from "../pages/settings/SoundSettingsPage";
 import { ordersApi } from "../api/orders";
 
@@ -286,5 +287,34 @@ describe("Stage 3 Sound Engine, Composer & Settings", () => {
       (v) => v.impact === "serious" || v.impact === "critical"
     );
     expect(serious).toEqual([]);
+  });
+
+  it("returns business-type + role-specific single primary sound defaults", () => {
+    const qsrCashier = getRoleDefaultDevicePreferences("CASHIER", {
+      businessType: "QUICK_SERVICE",
+    });
+    expect(qsrCashier.events.token_ready.chime).toBe(true);
+    expect(qsrCashier.events.new_order.chime).toBe(false);
+    expect(qsrCashier.events.guest_request_bill.chime).toBe(false);
+
+    const diningCashier = getRoleDefaultDevicePreferences("CASHIER", { businessType: "DINING" });
+    expect(diningCashier.events.guest_request_bill.chime).toBe(true);
+    expect(diningCashier.events.token_ready.chime).toBe(false);
+
+    const dhabaWaiter = getRoleDefaultDevicePreferences("WAITER", { businessType: "DHABA" });
+    expect(dhabaWaiter.events.guest_request_service.chime).toBe(true);
+    expect(dhabaWaiter.events.table_ready.chime).toBe(false);
+
+    const hotelCashier = getRoleDefaultDevicePreferences("CASHIER", { businessType: "HOTEL" });
+    expect(hotelCashier.events.qr_needs_approval.chime).toBe(true);
+    expect(hotelCashier.events.new_order.chime).toBe(false);
+
+    const kitchen = getRoleDefaultDevicePreferences("KITCHEN", { businessType: "DINING" });
+    expect(kitchen.events.new_order.chime).toBe(true);
+    expect(kitchen.events.table_ready.chime).toBe(false);
+
+    const owner = getRoleDefaultDevicePreferences("OWNER", { businessType: "QUICK_SERVICE" });
+    expect(owner.events.new_order.chime).toBe(false);
+    expect(owner.events.token_ready.chime).toBe(false);
   });
 });

@@ -181,7 +181,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       return;
     }
 
-    soundEngine.ensureRoleDefaults(roleUpper);
+    soundEngine.ensureRoleDefaults(roleUpper, {
+      businessType: activeTenant?.business_type,
+      venueProfile: activeTenant?.venue_profile,
+    });
 
     let cancelled = false;
     let timerId: number | undefined;
