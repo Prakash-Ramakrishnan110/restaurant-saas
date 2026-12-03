@@ -500,7 +500,23 @@ export class SoundEngine {
       const utt = new SpeechSynthesisUtterance(text);
       utt.rate = this.prefs.speechRate;
       utt.volume = this.prefs.volume;
-      utt.lang = lang === "ta" ? "ta-IN" : "en-US";
+      const voices =
+        typeof window.speechSynthesis.getVoices === "function"
+          ? window.speechSynthesis.getVoices() || []
+          : [];
+      if (lang === "ta") {
+        const taVoice = voices.find((v) => v.lang.toLowerCase().startsWith("ta"));
+        if (taVoice) utt.voice = taVoice;
+        utt.lang = taVoice?.lang || "ta-IN";
+      } else {
+        const inVoice = voices.find((v) => v.lang.toLowerCase() === "en-in");
+        if (inVoice) {
+          utt.voice = inVoice;
+          utt.lang = inVoice.lang;
+        } else {
+          utt.lang = "en-IN";
+        }
+      }
       let finished = false;
       const finish = () => {
         if (finished) return;
