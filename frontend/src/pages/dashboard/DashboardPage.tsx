@@ -37,7 +37,7 @@ import { ordersApi, KDSTicket } from "../../api/orders";
 import { unwrapList } from "../../api/pagination";
 import { useAuth } from "../../context/AuthContext";
 import { formatRupees } from "../../utils/currency";
-import { playOrderAlert, playWaiterCallAlert } from "../../utils/soundAlerts";
+import { playWaiterCallAlert } from "../../utils/soundAlerts";
 import { useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp } from "../../native/bridge";
 import { ErrorState } from "../../components/mobile/PhonePrimitives";
@@ -276,12 +276,6 @@ export const DashboardPage: React.FC = () => {
             const data = reportRes.value.data as unknown as TodayReportResponse;
             setTodayReport(data);
             setReportError(null);
-
-            // Trigger order chime if orders increased
-            if (data.orders_count > prevOrderCount.current && prevOrderCount.current > 0) {
-              const target = data.last_bills?.[0]?.table_label || "Table";
-              playOrderAlert(target);
-            }
             prevOrderCount.current = data.orders_count;
           } else {
             const err: any = reportRes.reason;

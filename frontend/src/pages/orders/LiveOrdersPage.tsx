@@ -143,19 +143,6 @@ export const LiveOrdersPage: React.FC = () => {
       const fetched = unwrapList<Order>(res.data);
       const pendingApprovals = fetched.filter((o) => o.status === "PENDING_APPROVAL");
       const currentIds = new Set(pendingApprovals.map((o) => o.id));
-      if (soundStartedRef.current) {
-        const newlyArrived = pendingApprovals.filter((o) => !prevApprovalIdsRef.current.has(o.id));
-        if (newlyArrived.length > 0) {
-          const first = newlyArrived[0];
-          const tblLabel = getOrderTableLabel(first);
-          const targetLabel = tblLabel
-            ? `Table ${tblLabel}`
-            : first.daily_token
-              ? `Token ${first.daily_token}`
-              : "Counter";
-          playOrderAlert(targetLabel);
-        }
-      }
       prevApprovalIdsRef.current = currentIds;
       if (autoApproveRef.current && activeRole !== "KITCHEN" && pendingApprovals.length > 0) {
         const didApprove = await approvePendingBatch(pendingApprovals);

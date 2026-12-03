@@ -16,7 +16,6 @@ import { ordersApi, Order, ServiceRequest, getOrderTableLabel } from "../../api/
 import { apiClient } from "../../api/client";
 import { useAuth } from "../../context/AuthContext";
 import { unwrapList } from "../../api/pagination";
-import { playOrderAlert, playWaiterCallAlert } from "../../utils/soundAlerts";
 import { Button } from "../../components/ui/button";
 import { Card, CardContent } from "../../components/ui/card";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
@@ -59,22 +58,9 @@ export const ReadyToServePage: React.FC = () => {
       const nextReqs = unwrapList<ServiceRequest>(reqRes.data);
 
       const nextReadyIds = new Set(nextOrders.map((o) => o.id));
-      if (prevReadyIdsRef.current !== null) {
-        const newlyReady = nextOrders.find((o) => !prevReadyIdsRef.current!.has(o.id));
-        if (newlyReady) {
-          const tblLabel = getOrderTableLabel(newlyReady);
-          playOrderAlert(tblLabel ? `Table ${tblLabel}` : "Pickup");
-        }
-      }
       prevReadyIdsRef.current = nextReadyIds;
 
       const nextReqIds = new Set(nextReqs.map((r) => r.id));
-      if (prevReqIdsRef.current !== null) {
-        const newReq = nextReqs.find((r) => !prevReqIdsRef.current!.has(r.id));
-        if (newReq) {
-          playWaiterCallAlert(newReq.table_label ? `Table ${newReq.table_label}` : undefined);
-        }
-      }
       prevReqIdsRef.current = nextReqIds;
 
       setOrders(nextOrders);

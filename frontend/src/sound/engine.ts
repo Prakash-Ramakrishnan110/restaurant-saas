@@ -371,6 +371,16 @@ export class SoundEngine {
     }
 
     if (shouldVoice && spokenText) {
+      if (
+        event.event_type === "token_ready" &&
+        event.token_number != null &&
+        !this.claimTokenVoiceSlot(event.token_number)
+      ) {
+        this.scheduleRepeatIfConfigured(event);
+        this.processing = false;
+        if (this.queue.length > 0) this.processNext(options);
+        return;
+      }
       this.scheduleRepeatIfConfigured(event);
       this.playVoiceWithFallback(event, spokenText, () => {
         this.processing = false;
@@ -438,6 +448,26 @@ export class SoundEngine {
   }
 
   private activeTtsAudio: HTMLAudioElement | null = null;
+
+  claimTokenVoiceSlot(tokenNumber: number): boolean {
+    if (typeof window === "undefined") return true;
+    try {
+      const key = "smf_last_token_voice";
+      const now = Date.now();
+      const raw = window.localStorage.getItem(key);
+      if (raw) {
+        const [prevTok, prevTsStr] = raw.split(":");
+        const prevTs = Number(prevTsStr);
+        if (prevTok === String(tokenNumber) && !Number.isNaN(prevTs) && now - prevTs < 4000) {
+          return false;
+        }
+      }
+      window.localStorage.setItem(key, `${tokenNumber}:${now}`);
+    } catch {
+      // ignore storage errors
+    }
+    return true;
+  }
 
   speakPhrase(text: string, lang: ResolvedSpeechLang = "en", onDone?: () => void): void {
     if (typeof window === "undefined" || !text.trim()) {

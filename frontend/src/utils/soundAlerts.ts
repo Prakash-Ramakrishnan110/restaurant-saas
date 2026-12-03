@@ -145,6 +145,7 @@ export function playTokenCallAlert(
 
   soundEngine.playTone("token-ready");
   if (options?.withVoice !== false) {
+    if (!soundEngine.claimTokenVoiceSlot(tokenNumber)) return;
     const phrase =
       lang === "TA"
         ? `டோக்கன் எண் ${tokenNumber}, கவுண்டரில் தயார்`
