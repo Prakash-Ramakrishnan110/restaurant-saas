@@ -180,14 +180,19 @@ export class SoundEngine {
 
   ensureRoleDefaults(role?: string | null): void {
     if (typeof window === "undefined" || !role) return;
-    if (window.localStorage.getItem(STORAGE_KEYS.PREFS_JSON)) return;
-    const roleDefaults = getRoleDefaultDevicePreferences(role);
+    const roleUpper = role.toUpperCase();
+    const lastRole = window.localStorage.getItem("smf_sound_role");
+    const hasSavedPrefs = Boolean(window.localStorage.getItem(STORAGE_KEYS.PREFS_JSON));
+    if (hasSavedPrefs && lastRole === roleUpper) return;
+    const roleDefaults = getRoleDefaultDevicePreferences(roleUpper);
     this.prefs = {
       ...roleDefaults,
       soundEnabled: this.prefs.soundEnabled,
       voiceEnabled: this.prefs.voiceEnabled,
       volume: this.prefs.volume,
     };
+    window.localStorage.setItem("smf_sound_role", roleUpper);
+    saveDeviceSoundPreferences(this.prefs);
     this.emit();
   }
 

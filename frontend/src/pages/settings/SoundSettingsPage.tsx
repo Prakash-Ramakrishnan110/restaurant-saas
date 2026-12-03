@@ -204,6 +204,9 @@ export const SoundSettingsPage: React.FC = () => {
 
   useEffect(() => {
     if (typeof ordersApi.getSoundDefaults !== "function") return;
+    const hasLocalPrefs =
+      typeof window !== "undefined" && Boolean(window.localStorage.getItem("smf_sound_prefs_v3"));
+    if (hasLocalPrefs && !canManageBranchDefaults) return;
     ordersApi
       .getSoundDefaults()
       .then((res) => {
@@ -213,16 +216,18 @@ export const SoundSettingsPage: React.FC = () => {
           voiceLanguage: res.data.voice_language || prev.voiceLanguage,
           dishAnnouncementLevel: res.data.dish_announcement_level || prev.dishAnnouncementLevel,
           speechRate: res.data.speech_rate || prev.speechRate,
-          events: {
-            ...prev.events,
-            ...res.data.events,
-          },
+          events: canManageBranchDefaults
+            ? {
+                ...prev.events,
+                ...res.data.events,
+              }
+            : prev.events,
         }));
       })
       .catch(() => {
         // Ignore when offline or mocked in unit tests
       });
-  }, []);
+  }, [canManageBranchDefaults]);
 
   const handleUnlockAudio = async () => {
     await soundEngine.unlock();
