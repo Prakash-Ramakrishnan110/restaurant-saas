@@ -317,7 +317,7 @@ export const SoundSettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="max-w-4xl space-y-6 font-sans pb-8" data-testid="sound-settings-page">
+    <div className="w-full space-y-6 font-sans pb-8" data-testid="sound-settings-page">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
