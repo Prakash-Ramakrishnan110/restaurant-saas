@@ -885,19 +885,23 @@ export const PublicOrderTrackerPage: React.FC = () => {
                         <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white dark:from-card dark:to-card border border-[#FF6A00]/30 p-4 text-center space-y-2 shadow-sm overflow-hidden">
                           <style>{`
                             @keyframes smfStampDrop {
-                              0% { transform: translateY(-28px) scale(1.45) rotate(-14deg); opacity: 0; }
-                              55% { transform: translateY(2px) scale(0.92) rotate(4deg); opacity: 1; }
-                              78% { transform: translateY(-3px) scale(1.06) rotate(-2deg); }
+                              0% { transform: translateY(-24px) scale(1.4) rotate(-12deg); opacity: 0; }
+                              55% { transform: translateY(2px) scale(0.94) rotate(3deg); opacity: 1; }
+                              78% { transform: translateY(-2px) scale(1.05) rotate(-1deg); }
                               100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
                             }
                             @keyframes smfStampRipple {
-                              0% { transform: scale(0.6); opacity: 0.75; }
-                              100% { transform: scale(1.75); opacity: 0; }
+                              0% { transform: scale(0.65); opacity: 0.7; }
+                              100% { transform: scale(1.7); opacity: 0; }
                             }
-                            @keyframes smfSparklePop {
-                              0% { transform: scale(0); opacity: 0; }
-                              45% { transform: scale(1.2); opacity: 1; }
-                              100% { transform: scale(1) translateY(-4px); opacity: 0.9; }
+                            @keyframes smfDrawStroke {
+                              0% { stroke-dashoffset: 36; }
+                              100% { stroke-dashoffset: 0; }
+                            }
+                            @keyframes smfRaysPop {
+                              0% { transform: scale(0.4); opacity: 0; }
+                              45% { transform: scale(1.08); opacity: 1; }
+                              100% { transform: scale(1.18); opacity: 0; }
                             }
                           `}</style>
                           <div className="relative h-24 w-24 mx-auto flex items-center justify-center">
@@ -909,6 +913,26 @@ export const PublicOrderTrackerPage: React.FC = () => {
                               }`}
                               style={{ animation: "smfStampRipple 1.1s ease-out infinite" }}
                             />
+                            <svg
+                              viewBox="0 0 96 96"
+                              className="absolute inset-0 h-24 w-24 pointer-events-none"
+                              style={{ animation: "smfRaysPop 0.9s ease-out 0.15s forwards" }}
+                            >
+                              <g
+                                stroke={stampAnimMode === "reward" ? "#10B981" : "#FF6A00"}
+                                strokeWidth="2.5"
+                                strokeLinecap="round"
+                              >
+                                <line x1="48" y1="4" x2="48" y2="12" />
+                                <line x1="48" y1="84" x2="48" y2="92" />
+                                <line x1="4" y1="48" x2="12" y2="48" />
+                                <line x1="84" y1="48" x2="92" y2="48" />
+                                <line x1="17" y1="17" x2="23" y2="23" />
+                                <line x1="73" y1="73" x2="79" y2="79" />
+                                <line x1="79" y1="17" x2="73" y2="23" />
+                                <line x1="23" y1="73" x2="17" y2="79" />
+                              </g>
+                            </svg>
                             <div
                               className={`relative h-16 w-16 rounded-full flex items-center justify-center shadow-lg ${
                                 stampAnimMode === "reward"
@@ -917,39 +941,31 @@ export const PublicOrderTrackerPage: React.FC = () => {
                               }`}
                               style={{
                                 animation:
-                                  "smfStampDrop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                                  "smfStampDrop 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards",
                               }}
                             >
                               {stampAnimMode === "reward" ? (
-                                <Gift className="h-8 w-8" />
+                                <Award className="h-8 w-8" />
                               ) : (
-                                <Stamp className="h-8 w-8" />
+                                <svg
+                                  viewBox="0 0 32 32"
+                                  className="h-8 w-8"
+                                  fill="none"
+                                  stroke="currentColor"
+                                  strokeWidth="3.2"
+                                  strokeLinecap="round"
+                                  strokeLinejoin="round"
+                                >
+                                  <path
+                                    d="M8 16.5l5.5 5.5L24 10.5"
+                                    strokeDasharray="36"
+                                    style={{
+                                      animation: "smfDrawStroke 0.4s ease-out 0.25s both",
+                                    }}
+                                  />
+                                </svg>
                               )}
                             </div>
-                            <span
-                              className="absolute top-1 left-2 text-amber-500 text-sm font-bold"
-                              style={{ animation: "smfSparklePop 0.7s ease-out 0.2s both" }}
-                            >
-                              ✦
-                            </span>
-                            <span
-                              className="absolute top-2 right-1 text-[#FF6A00] text-base font-bold"
-                              style={{ animation: "smfSparklePop 0.7s ease-out 0.3s both" }}
-                            >
-                              ✦
-                            </span>
-                            <span
-                              className="absolute bottom-1 left-3 text-emerald-500 text-xs font-bold"
-                              style={{ animation: "smfSparklePop 0.7s ease-out 0.35s both" }}
-                            >
-                              ★
-                            </span>
-                            <span
-                              className="absolute bottom-2 right-2 text-amber-400 text-sm font-bold"
-                              style={{ animation: "smfSparklePop 0.7s ease-out 0.4s both" }}
-                            >
-                              ★
-                            </span>
                           </div>
                           <p
                             className={`text-xs font-extrabold ${
@@ -957,8 +973,8 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             }`}
                           >
                             {stampAnimMode === "reward"
-                              ? "🎉 Reward Unlocked! Show this card at the counter!"
-                              : `🎉 +1 Stamp Added! (${claimedStampCard.stamps_count} of ${order.loyalty_stamp_program.total_stamps})`}
+                              ? "Reward Unlocked! Show this card at the counter."
+                              : `+1 Stamp Added (${claimedStampCard.stamps_count} of ${order.loyalty_stamp_program.total_stamps})`}
                           </p>
                         </div>
                       )}
@@ -997,7 +1013,13 @@ export const PublicOrderTrackerPage: React.FC = () => {
                                     : "bg-background border-border text-muted-foreground"
                               }`}
                             >
-                              {filled ? "✓" : isMilestone ? "🎁" : idx + 1}
+                              {filled ? (
+                                <CheckCircle2 className="h-4 w-4" />
+                              ) : isMilestone ? (
+                                <Gift className="h-4 w-4" />
+                              ) : (
+                                idx + 1
+                              )}
                             </div>
                           );
                         })}
