@@ -115,6 +115,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
   const [stampPhone, setStampPhone] = useState("");
   const [stampBusy, setStampBusy] = useState(false);
   const [stampError, setStampError] = useState<string | null>(null);
+  const [stampAnimMode, setStampAnimMode] = useState<"none" | "stamp" | "reward">("none");
   const timerRef = useRef<number | null>(null);
   const tokenBannerRef = useRef<HTMLDivElement | null>(null);
   const prevStatusRef = useRef<string | null>(null);
@@ -880,6 +881,43 @@ export const PublicOrderTrackerPage: React.FC = () => {
 
                   {claimedStampCard ? (
                     <div className="space-y-3">
+                      {stampAnimMode !== "none" && (
+                        <div className="rounded-2xl bg-white border border-[#FF6A00]/25 p-3 text-center space-y-1.5 shadow-sm">
+                          <video
+                            src={
+                              stampAnimMode === "reward"
+                                ? "/animations/reward-unlocked.mp4"
+                                : "/animations/stamp-added.mp4"
+                            }
+                            autoPlay
+                            muted
+                            playsInline
+                            onEnded={() => setStampAnimMode("none")}
+                            className="h-36 w-36 mx-auto rounded-xl object-contain mix-blend-multiply"
+                          />
+                          <p className="text-xs font-extrabold text-[#FF6A00]">
+                            {stampAnimMode === "reward"
+                              ? "🎉 Reward Unlocked! Show this card at the counter!"
+                              : `🎉 +1 Stamp Added! (${claimedStampCard.stamps_count} of ${order.loyalty_stamp_program.total_stamps})`}
+                          </p>
+                        </div>
+                      )}
+
+                      {((claimedStampCard.stamps_count >= order.loyalty_stamp_program.reward_2_at &&
+                        !claimedStampCard.reward_2_claimed) ||
+                        (claimedStampCard.stamps_count >= order.loyalty_stamp_program.reward_1_at &&
+                          !claimedStampCard.reward_1_claimed)) && (
+                        <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 flex items-center gap-2">
+                          <Gift className="h-4 w-4 shrink-0 text-emerald-600" />
+                          <span>
+                            {claimedStampCard.stamps_count >=
+                            order.loyalty_stamp_program.total_stamps
+                              ? `All ${order.loyalty_stamp_program.total_stamps} stamps completed! Show this screen at the counter to claim: ${order.loyalty_stamp_program.reward_2_title}`
+                              : `Reward ready! Show this screen at the counter to claim: ${order.loyalty_stamp_program.reward_1_title}`}
+                          </span>
+                        </div>
+                      )}
+
                       <div className="grid grid-cols-5 gap-2">
                         {Array.from({
                           length: order.loyalty_stamp_program.total_stamps,
@@ -967,6 +1005,12 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             phone: stampPhone.trim(),
                           });
                           setClaimedStampCard(res.data.card);
+                          const hitReward =
+                            (res.data.card.stamps_count >= res.data.program.reward_2_at &&
+                              !res.data.card.reward_2_claimed) ||
+                            (res.data.card.stamps_count === res.data.program.reward_1_at &&
+                              !res.data.card.reward_1_claimed);
+                          setStampAnimMode(hitReward ? "reward" : "stamp");
                           const slug = res.data.program.tenant_slug;
                           if (slug) {
                             window.localStorage.setItem(
@@ -1018,152 +1062,154 @@ export const PublicOrderTrackerPage: React.FC = () => {
                 </div>
               )}
 
-            {/* Next-Visit Reward Coupon Capture (optional post-order lead capture) */}
-            {order.status !== "CANCELLED" && order.next_visit_offer_enabled !== false && (
-              <div
-                data-testid="next-visit-coupon-card"
-                className="print:hidden rounded-2xl border border-[#FF6A00]/35 bg-[#FFF7EF] dark:bg-card p-5 space-y-3 shadow-sm"
-              >
-                {claimedCoupon ? (
-                  <div className="text-center space-y-2">
-                    <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-bold">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>
-                        {lang === "ta"
-                          ? "உங்கள் அடுத்த வருகை சலுகை தயார்!"
-                          : "Your Next-Visit Offer is Ready!"}
-                      </span>
-                    </div>
-                    <div className="text-2xl font-black tracking-widest text-[#0B1F3B] dark:text-foreground bg-white dark:bg-muted border-2 border-dashed border-[#FF6A00] rounded-xl py-3 px-4">
-                      {claimedCoupon.code}
-                    </div>
-                    <p className="text-xs font-semibold text-foreground">
-                      {claimedCoupon.offer_text}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {lang === "ta"
-                        ? `அடுத்த 14 நாட்களுக்கு செல்லுபடியாகும் (${new Date(claimedCoupon.expires_at).toLocaleDateString()}) · கவுண்டரில் காட்டவும்.`
-                        : `Valid until ${new Date(claimedCoupon.expires_at).toLocaleDateString()} · Show this code at the counter on your next visit.`}
-                    </p>
-                  </div>
-                ) : (
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (!trackingToken) return;
-                      setCouponError(null);
-                      setCouponBusy(true);
-                      try {
-                        const res = await publicQrApi.claimCoupon(trackingToken, {
-                          phone: couponPhone,
-                          name: couponName,
-                          birthday: couponBirthday || undefined,
-                          consent: couponConsent,
-                        });
-                        setClaimedCoupon(res.data);
-                      } catch (err: unknown) {
-                        const msg =
-                          (err as { response?: { data?: { error?: { message?: string } } } })
-                            ?.response?.data?.error?.message ||
-                          (lang === "ta"
-                            ? "சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்."
-                            : "Please enter a valid 10-digit mobile number.");
-                        setCouponError(msg);
-                      } finally {
-                        setCouponBusy(false);
-                      }
-                    }}
-                    className="space-y-3"
-                  >
-                    <div className="flex items-start gap-2.5">
-                      <div className="h-9 w-9 rounded-xl bg-[#FF6A00]/15 text-[#FF6A00] flex items-center justify-center shrink-0">
-                        <Gift className="h-5 w-5" />
-                      </div>
-                      <div>
-                        <h3 className="text-sm font-bold text-foreground">
-                          {order.next_visit_offer_text ||
-                            (lang === "ta"
-                              ? "அடுத்த வருகையில் சிறப்பு தள்ளுபடி பெறுங்கள்!"
-                              : "Get 10% Off on your next visit!")}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
+            {/* Next-Visit Reward Coupon Capture (shown only when Digital Loyalty Stamp Card is not active) */}
+            {order.status !== "CANCELLED" &&
+              order.next_visit_offer_enabled !== false &&
+              !order.loyalty_stamp_program && (
+                <div
+                  data-testid="next-visit-coupon-card"
+                  className="print:hidden rounded-2xl border border-[#FF6A00]/35 bg-[#FFF7EF] dark:bg-card p-5 space-y-3 shadow-sm"
+                >
+                  {claimedCoupon ? (
+                    <div className="text-center space-y-2">
+                      <div className="inline-flex items-center gap-1.5 rounded-full bg-emerald-100 text-emerald-800 px-3 py-1 text-xs font-bold">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>
                           {lang === "ta"
-                            ? "உங்கள் 14-நாள் சலுகைக் குறியீட்டைப் பெற மொபைல் எண்ணை உள்ளிடவும்."
-                            : "Enter your mobile number to unlock an instant 14-day reward code."}
-                        </p>
+                            ? "உங்கள் அடுத்த வருகை சலுகை தயார்!"
+                            : "Your Next-Visit Offer is Ready!"}
+                        </span>
                       </div>
-                    </div>
-
-                    {couponError && (
-                      <div className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-                        {couponError}
+                      <div className="text-2xl font-black tracking-widest text-[#0B1F3B] dark:text-foreground bg-white dark:bg-muted border-2 border-dashed border-[#FF6A00] rounded-xl py-3 px-4">
+                        {claimedCoupon.code}
                       </div>
-                    )}
-
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                      <input
-                        type="tel"
-                        required
-                        value={couponPhone}
-                        onChange={(e) => setCouponPhone(e.target.value)}
-                        placeholder={
-                          lang === "ta"
-                            ? "மொபைல் எண் (10 இலக்கம்) *"
-                            : "Mobile number (10 digits) *"
-                        }
-                        className="h-10 rounded-lg border border-border bg-white dark:bg-background px-3 text-xs font-medium"
-                      />
-                      <input
-                        type="text"
-                        value={couponName}
-                        onChange={(e) => setCouponName(e.target.value)}
-                        placeholder={lang === "ta" ? "பெயர் (விருப்பம்)" : "Your name (optional)"}
-                        className="h-10 rounded-lg border border-border bg-white dark:bg-background px-3 text-xs font-medium"
-                      />
-                    </div>
-
-                    <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
-                      <label className="text-[11px] text-muted-foreground flex items-center gap-2 flex-1">
-                        <span>{lang === "ta" ? "பிறந்தநாள்:" : "Birthday (optional):"}</span>
-                        <input
-                          type="date"
-                          value={couponBirthday}
-                          onChange={(e) => setCouponBirthday(e.target.value)}
-                          className="h-9 rounded-lg border border-border bg-white dark:bg-background px-2 text-xs"
-                        />
-                      </label>
-                      <button
-                        type="submit"
-                        disabled={couponBusy}
-                        className="min-h-[40px] px-4 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] text-xs font-bold shrink-0"
-                      >
-                        {couponBusy
-                          ? lang === "ta"
-                            ? "உருவாக்குகிறது..."
-                            : "Claiming..."
-                          : lang === "ta"
-                            ? "சலுகை பெறுக"
-                            : "Claim Offer"}
-                      </button>
-                    </div>
-
-                    <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={couponConsent}
-                        onChange={(e) => setCouponConsent(e.target.checked)}
-                        className="h-3.5 w-3.5 accent-[#FF6A00]"
-                      />
-                      <span>
+                      <p className="text-xs font-semibold text-foreground">
+                        {claimedCoupon.offer_text}
+                      </p>
+                      <p className="text-[11px] text-muted-foreground">
                         {lang === "ta"
-                          ? "எனது சலுகைக் குறியீடு மற்றும் பிறந்தநாள் பரிசுக்காக இந்தக் கடை தொடர்பு கொள்ள சம்மதிக்கிறேன்."
-                          : "I agree to receive my coupon code & birthday offers from this restaurant."}
-                      </span>
-                    </label>
-                  </form>
-                )}
-              </div>
-            )}
+                          ? `அடுத்த 14 நாட்களுக்கு செல்லுபடியாகும் (${new Date(claimedCoupon.expires_at).toLocaleDateString()}) · கவுண்டரில் காட்டவும்.`
+                          : `Valid until ${new Date(claimedCoupon.expires_at).toLocaleDateString()} · Show this code at the counter on your next visit.`}
+                      </p>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!trackingToken) return;
+                        setCouponError(null);
+                        setCouponBusy(true);
+                        try {
+                          const res = await publicQrApi.claimCoupon(trackingToken, {
+                            phone: couponPhone,
+                            name: couponName,
+                            birthday: couponBirthday || undefined,
+                            consent: couponConsent,
+                          });
+                          setClaimedCoupon(res.data);
+                        } catch (err: unknown) {
+                          const msg =
+                            (err as { response?: { data?: { error?: { message?: string } } } })
+                              ?.response?.data?.error?.message ||
+                            (lang === "ta"
+                              ? "சரியான 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்."
+                              : "Please enter a valid 10-digit mobile number.");
+                          setCouponError(msg);
+                        } finally {
+                          setCouponBusy(false);
+                        }
+                      }}
+                      className="space-y-3"
+                    >
+                      <div className="flex items-start gap-2.5">
+                        <div className="h-9 w-9 rounded-xl bg-[#FF6A00]/15 text-[#FF6A00] flex items-center justify-center shrink-0">
+                          <Gift className="h-5 w-5" />
+                        </div>
+                        <div>
+                          <h3 className="text-sm font-bold text-foreground">
+                            {order.next_visit_offer_text ||
+                              (lang === "ta"
+                                ? "அடுத்த வருகையில் சிறப்பு தள்ளுபடி பெறுங்கள்!"
+                                : "Get 10% Off on your next visit!")}
+                          </h3>
+                          <p className="text-xs text-muted-foreground">
+                            {lang === "ta"
+                              ? "உங்கள் 14-நாள் சலுகைக் குறியீட்டைப் பெற மொபைல் எண்ணை உள்ளிடவும்."
+                              : "Enter your mobile number to unlock an instant 14-day reward code."}
+                          </p>
+                        </div>
+                      </div>
+
+                      {couponError && (
+                        <div className="text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+                          {couponError}
+                        </div>
+                      )}
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <input
+                          type="tel"
+                          required
+                          value={couponPhone}
+                          onChange={(e) => setCouponPhone(e.target.value)}
+                          placeholder={
+                            lang === "ta"
+                              ? "மொபைல் எண் (10 இலக்கம்) *"
+                              : "Mobile number (10 digits) *"
+                          }
+                          className="h-10 rounded-lg border border-border bg-white dark:bg-background px-3 text-xs font-medium"
+                        />
+                        <input
+                          type="text"
+                          value={couponName}
+                          onChange={(e) => setCouponName(e.target.value)}
+                          placeholder={lang === "ta" ? "பெயர் (விருப்பம்)" : "Your name (optional)"}
+                          className="h-10 rounded-lg border border-border bg-white dark:bg-background px-3 text-xs font-medium"
+                        />
+                      </div>
+
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2.5">
+                        <label className="text-[11px] text-muted-foreground flex items-center gap-2 flex-1">
+                          <span>{lang === "ta" ? "பிறந்தநாள்:" : "Birthday (optional):"}</span>
+                          <input
+                            type="date"
+                            value={couponBirthday}
+                            onChange={(e) => setCouponBirthday(e.target.value)}
+                            className="h-9 rounded-lg border border-border bg-white dark:bg-background px-2 text-xs"
+                          />
+                        </label>
+                        <button
+                          type="submit"
+                          disabled={couponBusy}
+                          className="min-h-[40px] px-4 rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] text-xs font-bold shrink-0"
+                        >
+                          {couponBusy
+                            ? lang === "ta"
+                              ? "உருவாக்குகிறது..."
+                              : "Claiming..."
+                            : lang === "ta"
+                              ? "சலுகை பெறுக"
+                              : "Claim Offer"}
+                        </button>
+                      </div>
+
+                      <label className="flex items-center gap-2 text-[11px] text-muted-foreground cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={couponConsent}
+                          onChange={(e) => setCouponConsent(e.target.checked)}
+                          className="h-3.5 w-3.5 accent-[#FF6A00]"
+                        />
+                        <span>
+                          {lang === "ta"
+                            ? "எனது சலுகைக் குறியீடு மற்றும் பிறந்தநாள் பரிசுக்காக இந்தக் கடை தொடர்பு கொள்ள சம்மதிக்கிறேன்."
+                            : "I agree to receive my coupon code & birthday offers from this restaurant."}
+                        </span>
+                      </label>
+                    </form>
+                  )}
+                </div>
+              )}
 
             {/* Verified Order Feedback */}
             {(order.status === "SERVED" || order.status === "COMPLETED") && trackingToken && (
