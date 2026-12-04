@@ -5,10 +5,15 @@ import rewardUnlockedData from "../../assets/animations/reward-unlocked.json";
 
 interface StampLottiePlayerProps {
   mode: "stamp" | "reward";
+  loop?: boolean;
   onComplete?: () => void;
 }
 
-export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onComplete }) => {
+export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({
+  mode,
+  loop = false,
+  onComplete,
+}) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const onCompleteRef = useRef(onComplete);
 
@@ -23,13 +28,13 @@ export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onCo
     const anim = lottie.loadAnimation({
       container: el,
       renderer: "svg",
-      loop: false,
+      loop,
       autoplay: true,
       animationData: mode === "reward" ? rewardUnlockedData : stampAddedData,
     });
 
     if (mode === "stamp") {
-      anim.setSpeed(1.6);
+      anim.setSpeed(1.4);
     }
 
     const handleComplete = () => {
@@ -41,7 +46,7 @@ export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onCo
       anim.removeEventListener("complete", handleComplete);
       anim.destroy();
     };
-  }, [mode]);
+  }, [mode, loop]);
 
   return <div ref={containerRef} className="h-36 w-full max-w-[260px] mx-auto" />;
 };

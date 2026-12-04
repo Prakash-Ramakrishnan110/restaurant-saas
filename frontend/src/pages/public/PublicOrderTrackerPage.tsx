@@ -898,10 +898,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                     <div className="space-y-3">
                       {stampAnimMode !== "none" && (
                         <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white dark:from-card dark:to-card border border-[#FF6A00]/30 p-3 text-center space-y-1 shadow-sm overflow-hidden">
-                          <StampLottiePlayer
-                            mode={stampAnimMode}
-                            onComplete={() => setStampAnimMode("none")}
-                          />
+                          <StampLottiePlayer mode={stampAnimMode} />
                           <p
                             className={`text-xs font-extrabold ${
                               stampAnimMode === "reward" ? "text-emerald-700" : "text-[#FF6A00]"

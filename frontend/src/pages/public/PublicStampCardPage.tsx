@@ -3,6 +3,7 @@ import { useParams } from "react-router-dom";
 import { Award, CheckCircle2, Gift, Instagram, RefreshCw, Star, Stamp } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { Button } from "../../components/ui/button";
+import { StampLottiePlayer } from "../../components/public/StampLottiePlayer";
 
 interface StampProgramPublic {
   tenant_name: string;
@@ -47,6 +48,7 @@ export const PublicStampCardPage: React.FC = () => {
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [joining, setJoining] = useState(false);
+  const [animMode, setAnimMode] = useState<"none" | "stamp" | "reward">("none");
 
   const storageKey = slug ? `smf_stamp_card_${slug}` : "";
 
@@ -60,6 +62,17 @@ export const PublicStampCardPage: React.FC = () => {
         );
         setProgram(res.data.program);
         setCard(res.data.card);
+        const hasReward =
+          (res.data.card.stamps_count >= res.data.program.reward_2_at &&
+            !res.data.card.reward_2_claimed) ||
+          (res.data.card.stamps_count >= res.data.program.reward_1_at &&
+            !res.data.card.reward_1_claimed);
+        if (hasReward) {
+          setAnimMode("reward");
+        } else if (res.data.card.stamps_count > 0) {
+          setAnimMode("stamp");
+          window.setTimeout(() => setAnimMode("none"), 4500);
+        }
         return;
       }
 
@@ -78,6 +91,17 @@ export const PublicStampCardPage: React.FC = () => {
             }>(`/orders/public/loyalty/card/${encodeURIComponent(savedCode)}/`);
             setProgram(cardRes.data.program);
             setCard(cardRes.data.card);
+            const hasReward =
+              (cardRes.data.card.stamps_count >= cardRes.data.program.reward_2_at &&
+                !cardRes.data.card.reward_2_claimed) ||
+              (cardRes.data.card.stamps_count >= cardRes.data.program.reward_1_at &&
+                !cardRes.data.card.reward_1_claimed);
+            if (hasReward) {
+              setAnimMode("reward");
+            } else if (cardRes.data.card.stamps_count > 0) {
+              setAnimMode("stamp");
+              window.setTimeout(() => setAnimMode("none"), 4500);
+            }
           } catch {
             if (storageKey) window.localStorage.removeItem(storageKey);
           }
@@ -106,6 +130,8 @@ export const PublicStampCardPage: React.FC = () => {
       );
       setProgram(res.data.program);
       setCard(res.data.card);
+      setAnimMode("stamp");
+      window.setTimeout(() => setAnimMode("none"), 4500);
       if (storageKey) {
         window.localStorage.setItem(storageKey, res.data.card.card_code);
       }
@@ -237,6 +263,21 @@ export const PublicStampCardPage: React.FC = () => {
               </div>
 
               {/* Stamp Progress */}
+              {animMode !== "none" && (
+                <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white border border-[#FF6A00]/30 p-3 text-center space-y-1 shadow-sm overflow-hidden">
+                  <StampLottiePlayer mode={animMode} loop={animMode === "reward"} />
+                  <p
+                    className={`text-xs font-extrabold ${
+                      animMode === "reward" ? "text-emerald-700" : "text-[#FF6A00]"
+                    }`}
+                  >
+                    {animMode === "reward"
+                      ? "Reward Unlocked! Show this card at the counter."
+                      : `${currentStamps} / ${totalStamps} Stamps Collected`}
+                  </p>
+                </div>
+              )}
+
               <div className="space-y-3">
                 <div className="flex items-baseline justify-between">
                   <span className="text-2xl font-black text-[#0B1F3B]">
