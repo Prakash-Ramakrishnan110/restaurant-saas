@@ -1,12 +1,11 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bed, Utensils, Layers, LayoutGrid, Zap, Tent } from "lucide-react";
+import { Bed, Utensils, Layers, Zap, Tent } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { apiClient } from "../../api/client";
 import { TablesPage } from "./TablesPage";
 import { RoomsPage } from "./RoomsPage";
 import { AreasPage } from "./AreasPage";
-import { FloorPlanPage } from "./FloorPlanPage";
 import { CountersPage } from "./CountersPage";
 
 interface LayoutTab {
@@ -116,12 +115,6 @@ export const VenueLayoutHubPage: React.FC = () => {
           description: "Floors, wings, pool deck, and banquet zones",
           icon: Layers,
         },
-        {
-          id: "floor",
-          label: "Floor Plan",
-          description: "2D spatial visual layout editor for dining tables",
-          icon: LayoutGrid,
-        },
       ];
     }
 
@@ -139,12 +132,6 @@ export const VenueLayoutHubPage: React.FC = () => {
           description: "Main lawn, family garden, and highway front zones",
           icon: Layers,
         },
-        {
-          id: "floor",
-          label: "Outdoor Floor Plan",
-          description: "Spatial visual layout of huts, gazebos, and lawn tables",
-          icon: LayoutGrid,
-        },
       ];
     }
 
@@ -161,12 +148,6 @@ export const VenueLayoutHubPage: React.FC = () => {
         label: "Service Areas",
         description: "AC hall, non-AC dining, rooftop, and outdoor patio",
         icon: Layers,
-      },
-      {
-        id: "floor",
-        label: "Floor Plan",
-        description: "2D spatial drag-and-drop table layout editor",
-        icon: LayoutGrid,
       },
     ];
   }, [isHotel, isDhaba, isQuickService]);
@@ -215,7 +196,6 @@ export const VenueLayoutHubPage: React.FC = () => {
         {activeTabId === "rooms" && <RoomsPage />}
         {activeTabId === "tables" && <TablesPage />}
         {activeTabId === "areas" && <AreasPage />}
-        {activeTabId === "floor" && <FloorPlanPage />}
         {activeTabId === "counters" && <CountersPage />}
       </div>
     </div>
