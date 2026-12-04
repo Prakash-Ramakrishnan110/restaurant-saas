@@ -20,11 +20,11 @@ import { OfflineBanner } from "../components/app/OfflineBanner";
 import { Utensils } from "lucide-react";
 
 describe("Brand & UI Components", () => {
-  it("renders BrandLogo full variant with wordmark and company label", () => {
+  it("renders BrandLogo full variant with wordmark only", () => {
     render(<BrandLogo variant="full" theme="light" />);
     expect(screen.getByText("ServeMy")).toBeInTheDocument();
     expect(screen.getByText("Food")).toBeInTheDocument();
-    expect(screen.getByText(/By Fusion Engine/i)).toBeInTheDocument();
+    expect(screen.queryByText(/By Fusion Engine/i)).not.toBeInTheDocument();
   });
 
   it("renders BrandLogo icon variant without wordmark text", () => {

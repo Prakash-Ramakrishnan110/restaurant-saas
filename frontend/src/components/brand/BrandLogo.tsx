@@ -113,17 +113,6 @@ export const BrandLogo: React.FC<BrandLogoProps> = ({
             Food
           </span>
         </span>
-        <span
-          className={`${compact ? "hidden sm:block " : ""}text-xs uppercase font-sans font-semibold tracking-wider ${
-            isMono
-              ? "opacity-70 text-current"
-              : isForcedDark
-                ? "text-white/70"
-                : "text-[#0B1F3B]/70 dark:text-white/70"
-          }`}
-        >
-          By Fusion Engine
-        </span>
       </div>
     </div>
   );
