@@ -31,7 +31,7 @@ def _generate_card_code() -> str:
     alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
     for _ in range(12):
         code = "SMF-" + "".join(secrets.choice(alphabet) for _ in range(6))
-        if not CustomerStampCard.objects.filter(card_code=code).exists():
+        if not CustomerStampCard.unscoped.filter(card_code=code).exists():
             return code
     return "SMF-" + secrets.token_hex(4).upper()
 
@@ -80,7 +80,7 @@ def _serialize_card(card: CustomerStampCard, program: StampProgram) -> dict[str,
 
 
 def _get_or_init_program(tenant: Tenant) -> StampProgram:
-    program, _ = StampProgram.objects.get_or_create(
+    program, _ = StampProgram.unscoped.get_or_create(
         tenant=tenant,
         defaults={
             "google_review_url": str(getattr(tenant, "review_qr_url", "") or ""),
@@ -376,9 +376,9 @@ class PublicStampJoinView(APIView):
         name = str(request.data.get("name", "")).strip()[:120] or "Guest"
 
         with transaction.atomic():
-            customer = Customer.objects.filter(tenant=tenant, phone=normalized_phone).first()
+            customer = Customer.unscoped.filter(tenant=tenant, phone=normalized_phone).first()
             if not customer:
-                customer = Customer.objects.create(
+                customer = Customer.unscoped.create(
                     tenant=tenant,
                     phone=normalized_phone,
                     name=name,
@@ -387,11 +387,11 @@ class PublicStampJoinView(APIView):
                 customer.name = name
                 customer.save(update_fields=["name", "updated_at"])
 
-            card = CustomerStampCard.objects.select_related("customer").filter(
+            card = CustomerStampCard.unscoped.select_related("customer").filter(
                 tenant=tenant, customer=customer
             ).first()
             if not card:
-                card = CustomerStampCard.objects.create(
+                card = CustomerStampCard.unscoped.create(
                     tenant=tenant,
                     customer=customer,
                     card_code=_generate_card_code(),
@@ -413,7 +413,7 @@ class PublicStampCardDetailView(APIView):
 
     def get(self, request: Request, card_code: str) -> Response:
         card = (
-            CustomerStampCard.objects.select_related("customer", "tenant")
+            CustomerStampCard.unscoped.select_related("customer", "tenant")
             .filter(card_code=card_code.strip().upper())
             .first()
         )
