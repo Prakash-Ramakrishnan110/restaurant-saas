@@ -262,7 +262,7 @@ export const ShiftCloseoutPage: React.FC = () => {
   const isShiftLocked = Boolean(closeoutResult?.is_locked || activeShift?.is_locked);
 
   return (
-    <div className="p-4 sm:p-6 max-w-5xl mx-auto space-y-5 font-sans">
+    <div className="p-4 sm:p-6 w-full space-y-5 font-sans">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-border">
         <div className="flex items-start gap-2.5 min-w-0">

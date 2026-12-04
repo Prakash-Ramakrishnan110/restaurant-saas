@@ -129,7 +129,7 @@ export const DevBrandPage: React.FC = () => {
 
   return (
     <div className="min-h-screen bg-background text-foreground p-6 sm:p-12 font-sans">
-      <div className="max-w-6xl mx-auto space-y-12">
+      <div className=" w-full space-y-12">
         {/* Navigation & Header */}
         <div>
           <Button

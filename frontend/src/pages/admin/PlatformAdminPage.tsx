@@ -249,7 +249,7 @@ export const PlatformAdminPage: React.FC = () => {
   ];
 
   return (
-    <div className="p-4 sm:p-6 max-w-7xl mx-auto space-y-6 font-sans">
+    <div className="p-4 sm:p-6 w-full space-y-6 font-sans">
       {/* Toast Notification */}
       {toastMsg && (
         <div className="fixed top-16 right-6 z-50 bg-[#0A192F] text-white px-4 py-2.5 rounded-lg shadow-lg flex items-center gap-2 animate-in slide-in-from-top text-xs font-semibold">

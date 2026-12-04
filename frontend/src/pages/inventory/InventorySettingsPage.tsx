@@ -50,7 +50,7 @@ export const InventorySettingsPage: React.FC = () => {
   }
 
   return (
-    <div className="space-y-6 max-w-2xl">
+    <div className="space-y-6 w-full">
       <div>
         <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
           <Settings2 className="w-6 h-6 text-[#FF6A00]" />

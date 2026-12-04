@@ -106,7 +106,7 @@ const InnerDesignSystemPage: React.FC = () => {
         isTouchMode ? "touch-mode text-base" : "comfortable-mode text-sm"
       }`}
     >
-      <div className="max-w-6xl mx-auto space-y-12">
+      <div className=" w-full space-y-12">
         {/* Navigation & Controls */}
         <div className="space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">

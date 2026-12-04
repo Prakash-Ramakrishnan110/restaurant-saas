@@ -92,7 +92,7 @@ export const DeviceSettingsPage: React.FC = () => {
   };
 
   return (
-    <div className="space-y-6 max-w-4xl">
+    <div className="space-y-6 w-full">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-black tracking-tight text-foreground flex items-center gap-2">
