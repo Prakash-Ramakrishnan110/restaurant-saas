@@ -505,4 +505,41 @@ export const ordersApi = {
 
   updateSoundDefaults: (data: Partial<BranchSoundDefaultsResponse> & { branch_id?: string }) =>
     apiClient.patch<BranchSoundDefaultsResponse>("/events/sound-defaults/", data),
+
+  getExpenses: (params?: { date?: string; branch_id?: string }) =>
+    apiClient.get<{
+      date: string;
+      results: Array<{
+        id: string;
+        branch_id: string;
+        expense_date: string;
+        category: string;
+        category_label: string;
+        title: string;
+        amount_paise: number;
+        payment_method: "CASH" | "UPI" | "CARD";
+        note: string;
+        recorded_by_name: string;
+        created_at: string;
+      }>;
+      summary: {
+        total_paise: number;
+        cash_paise: number;
+        upi_paise: number;
+        card_paise: number;
+        sales_paise: number;
+        net_profit_paise: number;
+      };
+    }>("/orders/expenses/", { params }),
+
+  createExpense: (data: {
+    category: string;
+    title: string;
+    amount_paise: number;
+    payment_method: "CASH" | "UPI" | "CARD";
+    expense_date?: string;
+    note?: string;
+  }) => apiClient.post("/orders/expenses/", data),
+
+  deleteExpense: (id: string) => apiClient.delete(`/orders/expenses/${id}/`),
 };

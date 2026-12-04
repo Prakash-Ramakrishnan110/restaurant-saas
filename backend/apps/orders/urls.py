@@ -1,6 +1,7 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.orders.expense_views import DailyExpenseDetailView, DailyExpenseListCreateView
 from apps.orders.loyalty_views import (
     PublicOrderStampClaimView,
     PublicStampCardDetailView,
@@ -61,5 +62,7 @@ urlpatterns = [
         PublicOrderStampClaimView.as_view(),
         name="public-loyalty-order-claim",
     ),
+    path("expenses/", DailyExpenseListCreateView.as_view(), name="daily-expenses-list"),
+    path("expenses/<uuid:pk>/", DailyExpenseDetailView.as_view(), name="daily-expenses-detail"),
     path("", include(router.urls)),
 ]

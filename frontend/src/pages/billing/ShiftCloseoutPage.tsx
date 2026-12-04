@@ -8,6 +8,8 @@ import {
   Lock,
   PlusCircle,
   Banknote,
+  Trash2,
+  Receipt,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ordersApi, BillInvoice, ShiftCloseoutState, CashMovementRecord } from "../../api/orders";
@@ -81,6 +83,57 @@ export const ShiftCloseoutPage: React.FC = () => {
   const [closeoutResult, setCloseoutResult] = useState<ShiftCloseoutRecord | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Daily Expenses (Kharcha) & Net Profit
+  const [expenseDate, setExpenseDate] = useState<string>(() =>
+    new Date().toISOString().slice(0, 10)
+  );
+  const [expenses, setExpenses] = useState<
+    Array<{
+      id: string;
+      category: string;
+      category_label: string;
+      title: string;
+      amount_paise: number;
+      payment_method: "CASH" | "UPI" | "CARD";
+      note: string;
+    }>
+  >([]);
+  const [expenseSummary, setExpenseSummary] = useState<{
+    total_paise: number;
+    cash_paise: number;
+    upi_paise: number;
+    card_paise: number;
+    sales_paise: number;
+    net_profit_paise: number;
+  }>({
+    total_paise: 0,
+    cash_paise: 0,
+    upi_paise: 0,
+    card_paise: 0,
+    sales_paise: 0,
+    net_profit_paise: 0,
+  });
+  const [expCategory, setExpCategory] = useState<string>("MILK_DAIRY");
+  const [expTitle, setExpTitle] = useState<string>("");
+  const [expAmount, setExpAmount] = useState<string>("");
+  const [expMethod, setExpMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
+  const [expSaving, setExpSaving] = useState<boolean>(false);
+
+  const loadExpenses = (dateStr: string) => {
+    if (typeof ordersApi.getExpenses !== "function") return;
+    ordersApi
+      .getExpenses({ date: dateStr })
+      .then((res) => {
+        setExpenses(res.data?.results || []);
+        if (res.data?.summary) setExpenseSummary(res.data.summary);
+      })
+      .catch(() => {});
+  };
+
+  useEffect(() => {
+    loadExpenses(expenseDate);
+  }, [expenseDate]);
 
   useEffect(() => {
     ordersApi
@@ -639,6 +692,180 @@ export const ShiftCloseoutPage: React.FC = () => {
                   {m.movement_type === "FLOAT_IN" ? "+" : "-"}
                   {formatRupees(m.amount_paise)}
                 </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Daily Expenses (Kharcha) & Net Profit */}
+      <div className="p-5 rounded-xl border border-border bg-card shadow-sm space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h2 className="text-sm font-extrabold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <Receipt className="h-4 w-4 text-[#FF6A00]" />
+              Daily Expenses (Kharcha) & Net Profit
+            </h2>
+            <p className="text-xs text-muted-foreground">
+              Record milk, vegetables, gas, packaging, and staff advance to see true daily profit.
+            </p>
+          </div>
+          <Input
+            type="date"
+            value={expenseDate}
+            onChange={(e) => setExpenseDate(e.target.value)}
+            className="h-9 w-auto text-xs font-semibold"
+          />
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="p-3 rounded-lg border border-border bg-muted/30">
+            <div className="text-[11px] font-semibold text-muted-foreground">Paid Sales</div>
+            <div className="text-base font-extrabold font-mono text-foreground mt-0.5">
+              {formatRupees(expenseSummary.sales_paise)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg border border-border bg-muted/30">
+            <div className="text-[11px] font-semibold text-muted-foreground">
+              Total Expenses (Cash: {formatRupees(expenseSummary.cash_paise)})
+            </div>
+            <div className="text-base font-extrabold font-mono text-amber-600 mt-0.5">
+              -{formatRupees(expenseSummary.total_paise)}
+            </div>
+          </div>
+          <div className="p-3 rounded-lg border border-border bg-muted/30">
+            <div className="text-[11px] font-semibold text-muted-foreground">
+              Net Profit (Sales − Expenses)
+            </div>
+            <div
+              className={`text-base font-extrabold font-mono mt-0.5 ${
+                expenseSummary.net_profit_paise >= 0 ? "text-emerald-600" : "text-destructive"
+              }`}
+            >
+              {formatRupees(expenseSummary.net_profit_paise)}
+            </div>
+          </div>
+        </div>
+
+        <form
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const paise = parseRupees(expAmount);
+            if (!expTitle.trim() || paise <= 0) return;
+            setExpSaving(true);
+            try {
+              await ordersApi.createExpense({
+                category: expCategory,
+                title: expTitle.trim(),
+                amount_paise: paise,
+                payment_method: expMethod,
+                expense_date: expenseDate,
+              });
+              setExpTitle("");
+              setExpAmount("");
+              loadExpenses(expenseDate);
+            } catch {
+              setErrorMessage("Failed to record expense.");
+            } finally {
+              setExpSaving(false);
+            }
+          }}
+          className="grid grid-cols-1 sm:grid-cols-5 gap-2.5 items-end"
+        >
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Category</label>
+            <select
+              value={expCategory}
+              onChange={(e) => setExpCategory(e.target.value)}
+              className="w-full h-9 mt-1 rounded-md border border-input bg-background px-2 text-xs font-semibold"
+            >
+              <option value="MILK_DAIRY">Milk & Dairy</option>
+              <option value="VEGETABLES">Vegetables & Fruits</option>
+              <option value="GROCERIES">Groceries & Spices</option>
+              <option value="GAS_FUEL">Gas & Fuel</option>
+              <option value="PACKAGING">Packaging</option>
+              <option value="STAFF_ADVANCE">Staff Advance / Wages</option>
+              <option value="REPAIR_MAINTENANCE">Repair & Maintenance</option>
+              <option value="OTHER">Other</option>
+            </select>
+          </div>
+          <div className="sm:col-span-2">
+            <label className="text-[11px] font-semibold text-muted-foreground">
+              Item / Description
+            </label>
+            <Input
+              type="text"
+              required
+              placeholder="e.g., 10L Milk / Tomatoes / Gas"
+              value={expTitle}
+              onChange={(e) => setExpTitle(e.target.value)}
+              className="h-9 mt-1 text-xs"
+            />
+          </div>
+          <div>
+            <label className="text-[11px] font-semibold text-muted-foreground">Amount (₹)</label>
+            <div className="flex gap-1.5 mt-1">
+              <Input
+                type="number"
+                required
+                min={1}
+                placeholder="₹"
+                value={expAmount}
+                onChange={(e) => setExpAmount(e.target.value)}
+                className="h-9 text-xs font-mono"
+              />
+              <select
+                value={expMethod}
+                onChange={(e) => setExpMethod(e.target.value as "CASH" | "UPI" | "CARD")}
+                className="h-9 rounded-md border border-input bg-background px-2 text-xs font-semibold"
+              >
+                <option value="CASH">Cash</option>
+                <option value="UPI">UPI</option>
+                <option value="CARD">Card</option>
+              </select>
+            </div>
+          </div>
+          <Button
+            type="submit"
+            disabled={expSaving || !expTitle.trim() || !expAmount}
+            className="h-9 text-xs font-bold bg-[#FF6A00] hover:bg-[#E55E00] text-white"
+          >
+            {expSaving ? "Adding..." : "Add Expense"}
+          </Button>
+        </form>
+
+        {expenses.length > 0 && (
+          <div className="space-y-1.5 pt-2 border-t border-border">
+            {expenses.map((exp) => (
+              <div
+                key={exp.id}
+                className="flex items-center justify-between gap-2 text-xs py-2 px-3 rounded-lg bg-muted/40"
+              >
+                <div className="flex items-center gap-2 min-w-0">
+                  <Badge variant="outline" className="text-[10px] shrink-0">
+                    {exp.category_label}
+                  </Badge>
+                  <span className="font-semibold text-foreground truncate">{exp.title}</span>
+                  <span className="text-[10px] text-muted-foreground shrink-0">
+                    ({exp.payment_method})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="font-mono font-bold text-amber-600">
+                    -{formatRupees(exp.amount_paise)}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Delete expense"
+                    onClick={async () => {
+                      await ordersApi.deleteExpense(exp.id);
+                      loadExpenses(expenseDate);
+                    }}
+                    className="p-1 rounded hover:bg-destructive/10 text-muted-foreground hover:text-destructive"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
             ))}
           </div>

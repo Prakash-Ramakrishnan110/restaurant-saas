@@ -817,3 +817,52 @@ class StampTransaction(TenantOwnedModel):
 
     def __str__(self) -> str:
         return f"{self.card.card_code}: {self.action} ({self.delta:+d})"
+
+
+class DailyExpenseCategory(models.TextChoices):
+    MILK_DAIRY = "MILK_DAIRY", "Milk & Dairy"
+    VEGETABLES = "VEGETABLES", "Vegetables & Fruits"
+    GROCERIES = "GROCERIES", "Groceries & Spices"
+    GAS_FUEL = "GAS_FUEL", "Gas & Fuel"
+    PACKAGING = "PACKAGING", "Packaging"
+    STAFF_ADVANCE = "STAFF_ADVANCE", "Staff Advance / Wages"
+    REPAIR_MAINTENANCE = "REPAIR_MAINTENANCE", "Repair & Maintenance"
+    OTHER = "OTHER", "Other"
+
+
+class DailyExpense(TenantOwnedModel):
+    """Daily petty cash and vendor expenses for true net profit tracking."""
+
+    branch = models.ForeignKey(
+        "tenants.Branch",
+        on_delete=models.CASCADE,
+        related_name="daily_expenses",
+    )
+    expense_date = models.DateField(db_index=True)
+    category = models.CharField(
+        max_length=32,
+        choices=DailyExpenseCategory.choices,
+        default=DailyExpenseCategory.OTHER,
+    )
+    title = models.CharField(max_length=140)
+    amount_paise = models.PositiveIntegerField()
+    payment_method = models.CharField(
+        max_length=16,
+        choices=PaymentMethod.choices,
+        default=PaymentMethod.CASH,
+    )
+    note = models.CharField(max_length=240, blank=True, default="")
+    recorded_by = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="recorded_expenses",
+    )
+
+    class Meta:
+        db_table = "orders_daily_expenses"
+        ordering = ["-expense_date", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.expense_date} {self.title} ({self.amount_paise}p)"
