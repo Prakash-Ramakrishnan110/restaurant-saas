@@ -27,6 +27,7 @@ from apps.venues.constants import (
     OpenedVia,
     QROrderingMode,
     QRSessionPolicy,
+    QRTargetType,
     SessionStatus,
 )
 from apps.venues.layout_templates import get_template_catalog
@@ -308,6 +309,13 @@ class DiningTableViewSet(viewsets.ModelViewSet):
         enforce_limit(tenant, "max_tables", current_count)
 
         instance = serializer.save(tenant=tenant)
+        generate_qr_code(
+            branch=instance.branch,
+            target_type=QRTargetType.TABLE,
+            table=instance,
+            actor=self.request.user,
+            request=self.request,
+        )
         log_audit_event(
             action="table.create",
             entity_type="DiningTable",

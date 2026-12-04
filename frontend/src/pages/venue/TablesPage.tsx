@@ -61,6 +61,7 @@ function suggestNextTableLabel(label: string): string {
 
 export interface DiningTableItem {
   id: string;
+  branch?: string;
   label: string;
   label_prefix: string;
   label_number: number;
@@ -797,7 +798,24 @@ export const TablesPage: React.FC = () => {
                       <Button
                         variant="ghost"
                         size="sm"
-                        onClick={() => navigate("/qr")}
+                        onClick={async () => {
+                          const branchId =
+                            table.branch ||
+                            sections.find((s) => s.id === table.section?.id)?.branch ||
+                            areas[0]?.branch;
+                          if (branchId) {
+                            try {
+                              await apiClient.post("/qr-codes/generate/", {
+                                branch_id: branchId,
+                                target_type: "TABLE",
+                                table_id: table.id,
+                              });
+                            } catch {
+                              // Navigate to QR page even if generation fails
+                            }
+                          }
+                          navigate("/qr");
+                        }}
                         className="h-8 px-2 text-muted-foreground"
                         title={t("tables.qrCode")}
                       >

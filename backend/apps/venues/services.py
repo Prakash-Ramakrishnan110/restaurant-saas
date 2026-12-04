@@ -807,6 +807,13 @@ def bulk_create_tables(
             shape=shape,
         )
         created_tables.append(table)
+        generate_qr_code(
+            branch=section.branch,
+            target_type=QRTargetType.TABLE,
+            table=table,
+            actor=actor,
+            request=request,
+        )
 
     log_audit_event(
         action="table.bulk_create",
