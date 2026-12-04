@@ -105,8 +105,7 @@ export const TablesPage: React.FC = () => {
   const [maxTables, setMaxTables] = useState<number>(50);
 
   // Filters
-  const [selectedAreaId, setSelectedAreaId] = useState<string>("");
-  const [selectedSectionId, setSelectedSectionId] = useState<string>("");
+  const [selectedLocation, setSelectedLocation] = useState<"" | "INDOOR" | "OUTDOOR">("");
   const [selectedStatus, setSelectedStatus] = useState<string>("");
   const [searchQuery, setSearchQuery] = useState<string>("");
 
@@ -154,8 +153,6 @@ export const TablesPage: React.FC = () => {
     setErrorMessage(null);
     try {
       const queryParams: Record<string, string> = {};
-      if (selectedAreaId) queryParams.area_id = selectedAreaId;
-      if (selectedSectionId) queryParams.section_id = selectedSectionId;
       if (selectedStatus) queryParams.status = selectedStatus;
       if (searchQuery.trim()) queryParams.search = searchQuery.trim();
 
@@ -194,7 +191,15 @@ export const TablesPage: React.FC = () => {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedAreaId, selectedSectionId, selectedStatus, searchQuery, activeTenant?.tenant_id]);
+  }, [selectedStatus, searchQuery, activeTenant?.tenant_id]);
+
+  const displayedTables = selectedLocation
+    ? tables.filter((tbl) =>
+        selectedLocation === "OUTDOOR"
+          ? isOutdoorSectionType(tbl.section?.section_type)
+          : !isOutdoorSectionType(tbl.section?.section_type)
+      )
+    : tables;
 
   const getMatchingSections = (location: "INDOOR" | "OUTDOOR") => {
     const active = sections.filter((s) => s.is_active !== false);
@@ -563,38 +568,20 @@ export const TablesPage: React.FC = () => {
 
       {/* Filter Toolbar */}
       <Card className="border border-border">
-        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
+        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
-            <label className="font-semibold block mb-1 text-muted-foreground">Area</label>
+            <label className="font-semibold block mb-1 text-muted-foreground">Location</label>
             <select
-              aria-label="Filter tables by area"
-              value={selectedAreaId}
-              onChange={(e) => setSelectedAreaId(e.target.value)}
+              aria-label="Filter tables by location"
+              value={selectedLocation}
+              onChange={(e) =>
+                setSelectedLocation(e.target.value as "" | "INDOOR" | "OUTDOOR")
+              }
               className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
             >
-              <option value="">{t("tables.filterArea")}</option>
-              {areas.map((a) => (
-                <option key={a.id} value={a.id}>
-                  {a.name}
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <div>
-            <label className="font-semibold block mb-1 text-muted-foreground">Section</label>
-            <select
-              aria-label="Filter tables by section"
-              value={selectedSectionId}
-              onChange={(e) => setSelectedSectionId(e.target.value)}
-              className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
-            >
-              <option value="">{t("tables.filterSection")}</option>
-              {sections.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
+              <option value="">All Locations (Indoor &amp; Outdoor)</option>
+              <option value="INDOOR">Indoor</option>
+              <option value="OUTDOOR">Outdoor</option>
             </select>
           </div>
 
@@ -636,17 +623,17 @@ export const TablesPage: React.FC = () => {
         <div className="p-12 text-center text-muted-foreground font-medium">
           {t("common.loading")}
         </div>
-      ) : tables.length === 0 ? (
+      ) : displayedTables.length === 0 ? (
         <Card>
           <CardContent className="p-12 text-center">
             <Utensils className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
             <h3 className="text-base font-bold text-foreground">
-              {tables.length === 0 && !selectedAreaId && !selectedSectionId && !selectedStatus && !searchQuery
+              {tables.length === 0 && !selectedLocation && !selectedStatus && !searchQuery
                 ? "No tables added yet"
                 : "No tables match your filter"}
             </h3>
             <p className="text-xs text-muted-foreground mt-1">
-              {tables.length === 0 && !selectedAreaId && !selectedSectionId && !selectedStatus && !searchQuery
+              {tables.length === 0 && !selectedLocation && !selectedStatus && !searchQuery
                 ? "Add your first Indoor or Outdoor table in seconds."
                 : "Try resetting filters or adding new dining tables."}
             </p>
@@ -704,7 +691,7 @@ export const TablesPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {tables.map((table) => (
+              {displayedTables.map((table) => (
                 <tr key={table.id} className="hover:bg-muted/10 transition">
                   <td className="p-3.5 font-bold text-foreground">
                     <span className="text-sm">{table.label}</span>

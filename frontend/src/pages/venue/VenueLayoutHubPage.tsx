@@ -1,11 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bed, Utensils, Layers, Zap } from "lucide-react";
+import { Bed, Utensils, Zap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { apiClient } from "../../api/client";
 import { TablesPage } from "./TablesPage";
 import { RoomsPage } from "./RoomsPage";
-import { AreasPage } from "./AreasPage";
 import { CountersPage } from "./CountersPage";
 
 interface LayoutTab {
@@ -84,12 +83,6 @@ export const VenueLayoutHubPage: React.FC = () => {
           description: "Fast-casual service counters, pickup windows, and digital tokens",
           icon: Zap,
         },
-        {
-          id: "areas",
-          label: "Service Areas",
-          description: "Kitchen, pickup counters, and takeaway staging zones",
-          icon: Layers,
-        },
       ];
     }
 
@@ -107,12 +100,6 @@ export const VenueLayoutHubPage: React.FC = () => {
           description: "Ground-floor restaurant, rooftop lounge, and banquet tables",
           icon: Utensils,
         },
-        {
-          id: "areas",
-          label: "Areas & Sections",
-          description: "Floors, wings, pool deck, and banquet zones",
-          icon: Layers,
-        },
       ];
     }
 
@@ -123,12 +110,6 @@ export const VenueLayoutHubPage: React.FC = () => {
         label: "Tables",
         description: "Dine-in tables, huts, seat capacities, and live table status",
         icon: Utensils,
-      },
-      {
-        id: "areas",
-        label: "Areas & Sections",
-        description: "Indoor hall, outdoor lawn, rooftop, and dining sections",
-        icon: Layers,
       },
     ];
   }, [isHotel, isQuickService]);
@@ -143,40 +124,41 @@ export const VenueLayoutHubPage: React.FC = () => {
 
   return (
     <div className="space-y-4">
-      {/* Top Unified Hub Subnavigation Bar */}
-      <div className="bg-card border border-border rounded-xl p-1.5 shadow-sm">
-        <div className="flex items-center gap-1 overflow-x-auto">
-          {tabs.map((tab) => {
-            const Icon = tab.icon;
-            const isActive = activeTabId === tab.id;
-            return (
-              <button
-                key={tab.id}
-                type="button"
-                onClick={() => handleSelectTab(tab.id)}
-                className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap min-h-[40px] ${
-                  isActive
-                    ? "bg-[#FF6A00] text-[#0B1F3B] shadow-sm font-black"
-                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
-                }`}
-                aria-label={`Switch to ${tab.label}`}
-                aria-current={isActive ? "page" : undefined}
-              >
-                <Icon
-                  className={`h-4 w-4 shrink-0 ${isActive ? "text-[#0B1F3B]" : "text-muted-foreground"}`}
-                />
-                <span>{tab.label}</span>
-              </button>
-            );
-          })}
+      {/* Top Unified Hub Subnavigation Bar (only shown when multiple tabs apply, e.g. Hotels) */}
+      {tabs.length > 1 && (
+        <div className="bg-card border border-border rounded-xl p-1.5 shadow-sm">
+          <div className="flex items-center gap-1 overflow-x-auto">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTabId === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  onClick={() => handleSelectTab(tab.id)}
+                  className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs sm:text-sm font-bold transition-all whitespace-nowrap min-h-[40px] ${
+                    isActive
+                      ? "bg-[#FF6A00] text-[#0B1F3B] shadow-sm font-black"
+                      : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                  }`}
+                  aria-label={`Switch to ${tab.label}`}
+                  aria-current={isActive ? "page" : undefined}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${isActive ? "text-[#0B1F3B]" : "text-muted-foreground"}`}
+                  />
+                  <span>{tab.label}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Tab Content Renderer */}
-      <div className="pt-1">
+      <div className={tabs.length > 1 ? "pt-1" : ""}>
         {activeTabId === "rooms" && <RoomsPage />}
         {activeTabId === "tables" && <TablesPage />}
-        {activeTabId === "areas" && <AreasPage />}
         {activeTabId === "counters" && <CountersPage />}
       </div>
     </div>
