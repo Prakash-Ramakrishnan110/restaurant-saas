@@ -17,9 +17,15 @@ import {
   Minimize2,
   BellRing,
   Gift,
+  Stamp,
+  Star,
+  Instagram,
+  Award,
+  ExternalLink,
 } from "lucide-react";
 import {
   NextVisitCouponData,
+  OrderStampCard,
   publicQrApi,
   PublicOrderReceiptResponse,
   PublicOrderTrackerResponse,
@@ -104,6 +110,11 @@ export const PublicOrderTrackerPage: React.FC = () => {
   const [couponConsent, setCouponConsent] = useState(true);
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
+  const [claimedStampCard, setClaimedStampCard] = useState<OrderStampCard | null>(null);
+  const [stampName, setStampName] = useState("");
+  const [stampPhone, setStampPhone] = useState("");
+  const [stampBusy, setStampBusy] = useState(false);
+  const [stampError, setStampError] = useState<string | null>(null);
   const timerRef = useRef<number | null>(null);
   const tokenBannerRef = useRef<HTMLDivElement | null>(null);
   const prevStatusRef = useRef<string | null>(null);
@@ -149,6 +160,9 @@ export const PublicOrderTrackerPage: React.FC = () => {
       setOrder(data);
       if (data.next_visit_coupon) {
         setClaimedCoupon(data.next_visit_coupon);
+      }
+      if (data.loyalty_stamp_card) {
+        setClaimedStampCard(data.loyalty_stamp_card);
       }
       setNotFound(false);
       setError(false);
@@ -833,6 +847,176 @@ export const PublicOrderTrackerPage: React.FC = () => {
                 </p>
               </div>
             )}
+
+            {/* Digital Loyalty Stamp Card (post-bill automatic loyalty + Google Review + Instagram) */}
+            {(order.show_bill || order.status === "BILLED" || order.status === "COMPLETED") &&
+              order.loyalty_stamp_program && (
+                <div
+                  data-testid="post-bill-stamp-card"
+                  className="print:hidden rounded-2xl border border-[#FF6A00]/35 bg-gradient-to-br from-[#FFF7EF] to-white dark:from-card dark:to-card p-5 space-y-4 shadow-sm"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="flex items-center gap-2.5">
+                      <div className="h-10 w-10 rounded-xl bg-[#FF6A00]/15 text-[#FF6A00] flex items-center justify-center shrink-0">
+                        <Stamp className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <h3 className="text-sm font-black text-foreground">
+                          {order.loyalty_stamp_program.title}
+                        </h3>
+                        <p className="text-xs text-muted-foreground">
+                          {claimedStampCard
+                            ? `${claimedStampCard.stamps_count} of ${order.loyalty_stamp_program.total_stamps} stamps collected`
+                            : "Collect +1 loyalty stamp for this bill"}
+                        </p>
+                      </div>
+                    </div>
+                    {claimedStampCard && (
+                      <span className="rounded-full bg-emerald-100 text-emerald-800 px-2.5 py-0.5 text-[11px] font-bold">
+                        {claimedStampCard.card_code}
+                      </span>
+                    )}
+                  </div>
+
+                  {claimedStampCard ? (
+                    <div className="space-y-3">
+                      <div className="grid grid-cols-5 gap-2">
+                        {Array.from({
+                          length: order.loyalty_stamp_program.total_stamps,
+                        }).map((_, idx) => {
+                          const filled = idx < claimedStampCard.stamps_count;
+                          const isMilestone =
+                            idx + 1 === order.loyalty_stamp_program?.reward_1_at ||
+                            idx + 1 === order.loyalty_stamp_program?.reward_2_at;
+                          return (
+                            <div
+                              key={idx}
+                              className={`h-10 rounded-xl border flex items-center justify-center text-xs font-bold transition ${
+                                filled
+                                  ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm"
+                                  : isMilestone
+                                    ? "bg-amber-50 border-amber-300 text-amber-700"
+                                    : "bg-background border-border text-muted-foreground"
+                              }`}
+                            >
+                              {filled ? "✓" : isMilestone ? "🎁" : idx + 1}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs">
+                        <div className="rounded-xl border border-border bg-background/80 px-3 py-2 flex items-center gap-2">
+                          <Award className="h-4 w-4 text-[#FF6A00] shrink-0" />
+                          <span>
+                            <strong>{order.loyalty_stamp_program.reward_1_at}th:</strong>{" "}
+                            {order.loyalty_stamp_program.reward_1_title}
+                          </span>
+                        </div>
+                        <div className="rounded-xl border border-border bg-background/80 px-3 py-2 flex items-center gap-2">
+                          <Gift className="h-4 w-4 text-[#FF6A00] shrink-0" />
+                          <span>
+                            <strong>{order.loyalty_stamp_program.reward_2_at}th:</strong>{" "}
+                            {order.loyalty_stamp_program.reward_2_title}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap gap-2 pt-1">
+                        {order.loyalty_stamp_program.google_review_url && (
+                          <a
+                            href={order.loyalty_stamp_program.google_review_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-border px-3 py-2 text-xs font-semibold hover:bg-muted/60"
+                          >
+                            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                            <span>Leave Google Review</span>
+                          </a>
+                        )}
+                        {order.loyalty_stamp_program.instagram_url && (
+                          <a
+                            href={order.loyalty_stamp_program.instagram_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-border px-3 py-2 text-xs font-semibold hover:bg-muted/60"
+                          >
+                            <Instagram className="h-3.5 w-3.5 text-pink-600" />
+                            <span>Follow on Instagram</span>
+                          </a>
+                        )}
+                        <Link
+                          to={`/l/card/${claimedStampCard.card_code}`}
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-[#0B1F3B] text-white px-3 py-2 text-xs font-semibold hover:opacity-90"
+                        >
+                          <span>View Full Card</span>
+                          <ExternalLink className="h-3.5 w-3.5" />
+                        </Link>
+                      </div>
+                    </div>
+                  ) : (
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault();
+                        if (!trackingToken) return;
+                        setStampError(null);
+                        setStampBusy(true);
+                        try {
+                          const res = await publicQrApi.claimOrderStamp(trackingToken, {
+                            name: stampName.trim() || undefined,
+                            phone: stampPhone.trim(),
+                          });
+                          setClaimedStampCard(res.data.card);
+                          const slug = res.data.program.tenant_slug;
+                          if (slug) {
+                            window.localStorage.setItem(
+                              `smf_stamp_card_${slug}`,
+                              res.data.card.card_code
+                            );
+                          }
+                        } catch (err: unknown) {
+                          setStampError(
+                            getHttpErrorMessage(err) || "Please enter a valid mobile number."
+                          );
+                        } finally {
+                          setStampBusy(false);
+                        }
+                      }}
+                      className="space-y-2.5"
+                    >
+                      {stampError && (
+                        <p className="text-xs font-medium text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-1.5">
+                          {stampError}
+                        </p>
+                      )}
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          value={stampName}
+                          onChange={(e) => setStampName(e.target.value)}
+                          placeholder="Your Name"
+                          className="w-full rounded-xl border border-input bg-white dark:bg-background px-3 py-2.5 text-sm"
+                        />
+                        <input
+                          type="tel"
+                          required
+                          value={stampPhone}
+                          onChange={(e) => setStampPhone(e.target.value)}
+                          placeholder="Mobile Number *"
+                          className="w-full rounded-xl border border-input bg-white dark:bg-background px-3 py-2.5 text-sm"
+                        />
+                      </div>
+                      <button
+                        type="submit"
+                        disabled={stampBusy}
+                        className="w-full rounded-xl bg-[#FF6A00] hover:bg-[#E55E00] text-white font-bold text-sm py-2.5 px-4 transition disabled:opacity-60"
+                      >
+                        {stampBusy ? "Adding Stamp..." : "Claim +1 Loyalty Stamp"}
+                      </button>
+                    </form>
+                  )}
+                </div>
+              )}
 
             {/* Next-Visit Reward Coupon Capture (optional post-order lead capture) */}
             {order.status !== "CANCELLED" && order.next_visit_offer_enabled !== false && (

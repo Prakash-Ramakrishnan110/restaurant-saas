@@ -16,6 +16,9 @@ from apps.core.context import get_current_tenant
 from apps.orders.models import (
     Customer,
     CustomerStampCard,
+    Order,
+    OrderPaymentStatus,
+    OrderStatus,
     StampProgram,
     StampTransaction,
     StampTransactionType,
@@ -428,6 +431,195 @@ class PublicStampCardDetailView(APIView):
             {
                 "program": _serialize_program(program, card.tenant, entitled),
                 "card": _serialize_card(card, program),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+def get_order_loyalty_payload(order: Order) -> dict[str, Any]:
+    """Return post-bill Digital Loyalty Stamp Card info for an eligible QR order."""
+    eligible = (
+        order.payment_status == OrderPaymentStatus.PAID
+        or order.status == OrderStatus.COMPLETED
+    )
+    if not eligible:
+        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
+
+    entitled = bool(get_entitlement(order.tenant, "loyalty_stamps", False))
+    if not entitled:
+        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
+
+    program = StampProgram.unscoped.filter(tenant=order.tenant).first()
+    if not program or not program.is_enabled:
+        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
+
+    existing_tx = (
+        StampTransaction.unscoped.select_related("card", "card__customer")
+        .filter(order=order, action=StampTransactionType.STAMP_ADD)
+        .first()
+    )
+    return {
+        "loyalty_stamp_program": _serialize_program(program, order.tenant, True),
+        "loyalty_stamp_card": _serialize_card(existing_tx.card, program) if existing_tx else None,
+    }
+
+
+class PublicOrderStampClaimView(APIView):
+    """Award +1 Digital Loyalty Stamp for a completed/paid QR order (idempotent per order)."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request: Request, tracking_token: str) -> Response:
+        order = (
+            Order.unscoped.select_related("branch", "tenant")
+            .filter(tracking_token=tracking_token)
+            .first()
+        )
+        if not order:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": "Order not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        eligible = (
+            order.payment_status == OrderPaymentStatus.PAID
+            or order.status == OrderStatus.COMPLETED
+        )
+        if not eligible:
+            return Response(
+                {
+                    "error": {
+                        "code": "ORDER_NOT_BILLED",
+                        "message": "Stamps can be claimed once your bill is generated or paid.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        tenant = order.tenant
+        entitled = bool(get_entitlement(tenant, "loyalty_stamps", False))
+        program = _get_or_init_program(tenant)
+        if not (entitled and program.is_enabled):
+            return Response(
+                {
+                    "error": {
+                        "code": "LOYALTY_DISABLED",
+                        "message": "Digital Stamp Card is not active for this restaurant.",
+                    }
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
+
+        existing_tx = (
+            StampTransaction.unscoped.select_related("card", "card__customer")
+            .filter(order=order, action=StampTransactionType.STAMP_ADD)
+            .first()
+        )
+        if existing_tx:
+            return Response(
+                {
+                    "program": _serialize_program(program, tenant, True),
+                    "card": _serialize_card(existing_tx.card, program),
+                    "already_claimed": True,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        raw_phone = str(request.data.get("phone", "")).strip()
+        digits = re.sub(r"\D+", "", raw_phone)
+        if len(digits) < 8:
+            return Response(
+                {
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "Please enter a valid mobile number.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        normalized_phone = digits[-10:] if len(digits) > 10 else digits
+        name = str(request.data.get("name", "")).strip()[:120] or "Guest"
+
+        with transaction.atomic():
+            # Lock order-level claim idempotency inside transaction
+            locked_tx = (
+                StampTransaction.unscoped.select_related("card", "card__customer")
+                .filter(order=order, action=StampTransactionType.STAMP_ADD)
+                .first()
+            )
+            if locked_tx:
+                return Response(
+                    {
+                        "program": _serialize_program(program, tenant, True),
+                        "card": _serialize_card(locked_tx.card, program),
+                        "already_claimed": True,
+                    },
+                    status=status.HTTP_200_OK,
+                )
+
+            customer = Customer.unscoped.filter(tenant=tenant, phone=normalized_phone).first()
+            if not customer:
+                customer = Customer.unscoped.create(
+                    tenant=tenant,
+                    phone=normalized_phone,
+                    name=name,
+                )
+            elif name != "Guest" and not customer.name:
+                customer.name = name
+                customer.save(update_fields=["name", "updated_at"])
+
+            card = (
+                CustomerStampCard.unscoped.select_related("customer")
+                .select_for_update()
+                .filter(tenant=tenant, customer=customer)
+                .first()
+            )
+            if not card:
+                card = CustomerStampCard.unscoped.create(
+                    tenant=tenant,
+                    customer=customer,
+                    card_code=_generate_card_code(),
+                )
+
+            if card.stamps_count >= program.total_stamps:
+                card.stamps_count = 0
+                card.reward_1_claimed = False
+                card.reward_2_claimed = False
+                StampTransaction.unscoped.create(
+                    tenant=tenant,
+                    card=card,
+                    action=StampTransactionType.CYCLE_RESET,
+                    delta=0,
+                    note="Completed full stamp card cycle",
+                )
+
+            card.stamps_count = min(program.total_stamps, card.stamps_count + 1)
+            card.total_visits += 1
+            card.last_stamped_at = timezone.now()
+            card.save(
+                update_fields=[
+                    "stamps_count",
+                    "total_visits",
+                    "reward_1_claimed",
+                    "reward_2_claimed",
+                    "last_stamped_at",
+                    "updated_at",
+                ]
+            )
+            StampTransaction.unscoped.create(
+                tenant=tenant,
+                card=card,
+                order=order,
+                action=StampTransactionType.STAMP_ADD,
+                delta=1,
+                note=f"QR Order #{order.order_number}",
+            )
+
+        return Response(
+            {
+                "program": _serialize_program(program, tenant, True),
+                "card": _serialize_card(card, program),
+                "already_claimed": False,
             },
             status=status.HTTP_200_OK,
         )

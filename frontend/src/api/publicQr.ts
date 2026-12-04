@@ -118,6 +118,39 @@ export interface PublicOrderTrackerItem {
   subtotal_paise: number;
 }
 
+export interface OrderStampProgram {
+  tenant_name: string;
+  tenant_slug: string;
+  logo_url: string;
+  entitled: boolean;
+  is_enabled: boolean;
+  title: string;
+  total_stamps: number;
+  reward_1_at: number;
+  reward_1_title: string;
+  reward_2_at: number;
+  reward_2_title: string;
+  google_review_url: string;
+  instagram_url: string;
+  pass_tagline: string;
+}
+
+export interface OrderStampCard {
+  id: string;
+  card_code: string;
+  customer_name: string;
+  customer_phone: string;
+  stamps_count: number;
+  total_stamps: number;
+  total_visits: number;
+  reward_1_at: number;
+  reward_1_title: string;
+  reward_1_claimed: boolean;
+  reward_2_at: number;
+  reward_2_title: string;
+  reward_2_claimed: boolean;
+}
+
 export interface NextVisitCouponData {
   code: string;
   offer_text: string;
@@ -144,6 +177,8 @@ export interface PublicOrderTrackerResponse {
   next_visit_offer_enabled?: boolean;
   next_visit_offer_text?: string;
   next_visit_coupon?: NextVisitCouponData | null;
+  loyalty_stamp_program?: OrderStampProgram | null;
+  loyalty_stamp_card?: OrderStampCard | null;
   placed_at: string | null;
   ready_at: string | null;
   served_at: string | null;
@@ -261,6 +296,13 @@ export const publicQrApi = {
       `/public/orders/${encodeURIComponent(trackingToken)}/claim-coupon/`,
       payload
     ),
+
+  claimOrderStamp: (trackingToken: string, payload: { phone: string; name?: string }) =>
+    publicHttp.post<{
+      program: OrderStampProgram;
+      card: OrderStampCard;
+      already_claimed: boolean;
+    }>(`/orders/public/loyalty/order/${encodeURIComponent(trackingToken)}/claim/`, payload),
 
   reorderPreview: (
     token: string,

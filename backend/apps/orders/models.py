@@ -786,6 +786,13 @@ class StampTransaction(TenantOwnedModel):
         on_delete=models.CASCADE,
         related_name="transactions",
     )
+    order = models.ForeignKey(
+        Order,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="stamp_transactions",
+    )
     action = models.CharField(max_length=24, choices=StampTransactionType.choices)
     delta = models.SmallIntegerField(default=1)
     staff_user = models.ForeignKey(
@@ -800,6 +807,13 @@ class StampTransaction(TenantOwnedModel):
     class Meta:
         db_table = "orders_stamp_transactions"
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order"],
+                condition=models.Q(order__isnull=False, action="STAMP_ADD"),
+                name="unique_stamp_add_per_order",
+            )
+        ]
 
     def __str__(self) -> str:
         return f"{self.card.card_code}: {self.action} ({self.delta:+d})"

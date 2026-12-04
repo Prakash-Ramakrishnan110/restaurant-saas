@@ -849,6 +849,10 @@ class PublicOrderTrackerView(APIView):
             else None
         )
 
+        from apps.orders.loyalty_views import get_order_loyalty_payload
+
+        loyalty_payload = get_order_loyalty_payload(order)
+
         return Response(
             {
                 "display_name": display_name,
@@ -869,6 +873,7 @@ class PublicOrderTrackerView(APIView):
                 "next_visit_offer_enabled": offer_enabled,
                 "next_visit_offer_text": offer_text,
                 "next_visit_coupon": coupon_payload,
+                **loyalty_payload,
                 "placed_at": order.placed_at.isoformat() if order.placed_at else None,
                 "ready_at": order.ready_at.isoformat() if order.ready_at else None,
                 "served_at": order.served_at.isoformat() if order.served_at else None,

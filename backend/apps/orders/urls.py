@@ -2,6 +2,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from apps.orders.loyalty_views import (
+    PublicOrderStampClaimView,
     PublicStampCardDetailView,
     PublicStampJoinView,
     PublicStampProgramView,
@@ -54,6 +55,11 @@ urlpatterns = [
         "public/loyalty/card/<str:card_code>/",
         PublicStampCardDetailView.as_view(),
         name="public-loyalty-card",
+    ),
+    path(
+        "public/loyalty/order/<str:tracking_token>/claim/",
+        PublicOrderStampClaimView.as_view(),
+        name="public-loyalty-order-claim",
     ),
     path("", include(router.urls)),
 ]
