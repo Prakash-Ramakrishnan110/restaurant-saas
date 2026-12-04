@@ -1,5 +1,17 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
-import { Search, Plus, RefreshCw, Heart, ShieldCheck, Edit2, Ticket } from "lucide-react";
+import {
+  Search,
+  Plus,
+  RefreshCw,
+  Heart,
+  ShieldCheck,
+  Edit2,
+  Ticket,
+  Stamp,
+  Copy,
+  ExternalLink,
+  Settings,
+} from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
 import { formatRupees } from "../../utils/currency";
@@ -21,6 +33,38 @@ interface Customer {
   lifetime_points_earned?: number;
   lifetime_points_redeemed?: number;
   last_visit_at: string;
+}
+
+interface StampProgramConfig {
+  tenant_name: string;
+  tenant_slug: string;
+  entitled: boolean;
+  is_enabled: boolean;
+  raw_is_enabled: boolean;
+  title: string;
+  total_stamps: number;
+  reward_1_at: number;
+  reward_1_title: string;
+  reward_2_at: number;
+  reward_2_title: string;
+  google_review_url: string;
+  instagram_url: string;
+}
+
+interface StampCardRow {
+  id: string;
+  card_code: string;
+  customer_name: string;
+  customer_phone: string;
+  stamps_count: number;
+  total_stamps: number;
+  total_visits: number;
+  reward_1_at: number;
+  reward_1_title: string;
+  reward_1_claimed: boolean;
+  reward_2_at: number;
+  reward_2_title: string;
+  reward_2_claimed: boolean;
 }
 
 export const CustomersPage: React.FC = () => {
@@ -50,12 +94,54 @@ export const CustomersPage: React.FC = () => {
   const [issueBusy, setIssueBusy] = useState(false);
   const [issuedResult, setIssuedResult] = useState<{ ok: boolean; text: string } | null>(null);
 
+  // Digital Loyalty Stamp Cards state
+  const [stampProgram, setStampProgram] = useState<StampProgramConfig | null>(null);
+  const [stampCards, setStampCards] = useState<StampCardRow[]>([]);
+  const [stampQuery, setStampQuery] = useState("");
+  const [stampBusyCode, setStampBusyCode] = useState<string | null>(null);
+  const [stampNotice, setStampNotice] = useState<{ ok: boolean; text: string } | null>(null);
+  const [isStampConfigOpen, setIsStampConfigOpen] = useState(false);
+  const [cfgEnabled, setCfgEnabled] = useState(false);
+  const [cfgTitle, setCfgTitle] = useState("Loyalty Stamp Card");
+  const [cfgTotalStamps, setCfgTotalStamps] = useState(10);
+  const [cfgReward1At, setCfgReward1At] = useState(5);
+  const [cfgReward1Title, setCfgReward1Title] = useState("Free Coffee / Dessert");
+  const [cfgReward2At, setCfgReward2At] = useState(10);
+  const [cfgReward2Title, setCfgReward2Title] = useState("Free Signature Treat");
+  const [cfgGoogleUrl, setCfgGoogleUrl] = useState("");
+  const [cfgInstaUrl, setCfgInstaUrl] = useState("");
+  const [cfgSaving, setCfgSaving] = useState(false);
+
   const fetchCustomers = useCallback(async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await apiClient.get<ListResponse<Customer>>("/customers/");
-      setCustomers(unwrapList(res.data));
+      const [custRes, progRes, cardsRes] = await Promise.allSettled([
+        apiClient.get<ListResponse<Customer>>("/customers/"),
+        apiClient.get<StampProgramConfig>("/orders/loyalty/program/"),
+        apiClient.get<StampCardRow[]>("/orders/loyalty/cards/"),
+      ]);
+      if (custRes.status === "fulfilled") {
+        setCustomers(unwrapList(custRes.value.data));
+      } else {
+        setError("Failed to load customer profiles.");
+      }
+      if (progRes.status === "fulfilled" && progRes.value?.data) {
+        const p = progRes.value.data;
+        setStampProgram(p);
+        setCfgEnabled(Boolean(p.raw_is_enabled));
+        setCfgTitle(p.title || "Loyalty Stamp Card");
+        setCfgTotalStamps(p.total_stamps || 10);
+        setCfgReward1At(p.reward_1_at || 5);
+        setCfgReward1Title(p.reward_1_title || "Free Coffee / Dessert");
+        setCfgReward2At(p.reward_2_at || 10);
+        setCfgReward2Title(p.reward_2_title || "Free Signature Treat");
+        setCfgGoogleUrl(p.google_review_url || "");
+        setCfgInstaUrl(p.instagram_url || "");
+      }
+      if (cardsRes.status === "fulfilled" && Array.isArray(cardsRes.value?.data)) {
+        setStampCards(cardsRes.value.data);
+      }
     } catch {
       setError("Failed to load customer profiles.");
     } finally {
@@ -249,6 +335,234 @@ export const CustomersPage: React.FC = () => {
           }`}
         >
           {redeemResult.text}
+        </div>
+      )}
+
+      {/* Digital Loyalty Stamp Cards */}
+      {stampProgram && (
+        <div className="rounded-xl border border-border bg-card p-4 space-y-3">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-2.5">
+              <div className="h-9 w-9 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] flex items-center justify-center shrink-0">
+                <Stamp className="w-5 h-5" />
+              </div>
+              <div>
+                <p className="text-sm font-bold text-foreground">
+                  Digital Loyalty Stamp Card
+                  {stampProgram.entitled && (
+                    <span
+                      className={`ml-2 text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                        stampProgram.is_enabled
+                          ? "bg-emerald-100 text-emerald-700"
+                          : "bg-muted text-muted-foreground"
+                      }`}
+                    >
+                      {stampProgram.is_enabled ? "ACTIVE" : "PAUSED"}
+                    </span>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {stampProgram.entitled
+                    ? `${stampProgram.total_stamps} stamps • ${stampProgram.reward_1_at}th: ${stampProgram.reward_1_title} • ${stampProgram.reward_2_at}th: ${stampProgram.reward_2_title}`
+                    : "Upgrade to a paid plan with Loyalty Stamps enabled to offer digital stamp cards, 1-click Google Reviews & Instagram follow."}
+                </p>
+              </div>
+            </div>
+
+            {stampProgram.entitled && (
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    const url = `${window.location.origin}/l/${stampProgram.tenant_slug}`;
+                    void navigator.clipboard?.writeText(url);
+                    setStampNotice({ ok: true, text: `Copied Counter QR Link: ${url}` });
+                  }}
+                  className="text-xs gap-1.5"
+                >
+                  <Copy className="w-3.5 h-3.5" />
+                  Copy Counter Link
+                </Button>
+                <a
+                  href={`/l/${stampProgram.tenant_slug}`}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-1 text-xs font-semibold px-2.5 py-1.5 rounded-md border border-border hover:bg-muted"
+                >
+                  <ExternalLink className="w-3.5 h-3.5" />
+                  Preview
+                </a>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => setIsStampConfigOpen(true)}
+                  className="bg-[#0B1F3B] text-white hover:bg-[#0B1F3B]/90 text-xs gap-1.5"
+                >
+                  <Settings className="w-3.5 h-3.5" />
+                  Configure
+                </Button>
+              </div>
+            )}
+          </div>
+
+          {stampNotice && (
+            <div
+              className={`p-2.5 rounded-lg border text-xs font-semibold ${
+                stampNotice.ok
+                  ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                  : "bg-red-50 border-red-200 text-red-700"
+              }`}
+            >
+              {stampNotice.text}
+            </div>
+          )}
+
+          {stampProgram.entitled && (
+            <div className="space-y-2.5 pt-1">
+              <div className="relative max-w-sm">
+                <Search className="w-3.5 h-3.5 text-muted-foreground absolute left-3 top-2.5" />
+                <input
+                  type="text"
+                  value={stampQuery}
+                  onChange={(e) => setStampQuery(e.target.value)}
+                  placeholder="Search card code (SMF-...), name, or phone..."
+                  className="w-full pl-8 pr-3 py-1.5 rounded-lg border border-input bg-background text-xs"
+                />
+              </div>
+
+              {stampCards.length === 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  No guest stamp cards yet. Share your counter link{" "}
+                  <span className="font-mono">/l/{stampProgram.tenant_slug}</span> for guests to
+                  join.
+                </p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {stampCards
+                    .filter((sc) => {
+                      const q = stampQuery.trim().toLowerCase();
+                      if (!q) return true;
+                      return (
+                        sc.card_code.toLowerCase().includes(q) ||
+                        sc.customer_name.toLowerCase().includes(q) ||
+                        sc.customer_phone.toLowerCase().includes(q)
+                      );
+                    })
+                    .slice(0, 8)
+                    .map((sc) => (
+                      <div
+                        key={sc.id}
+                        className="rounded-lg border border-border bg-background p-3 flex items-center justify-between gap-2 text-xs"
+                      >
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-bold text-foreground">{sc.customer_name}</span>
+                            <span className="font-mono text-[10px] px-1.5 py-0.5 rounded bg-muted">
+                              {sc.card_code}
+                            </span>
+                          </div>
+                          <div className="text-muted-foreground mt-0.5">
+                            {sc.customer_phone} •{" "}
+                            <strong className="text-[#FF6A00]">
+                              {sc.stamps_count} / {sc.total_stamps} stamps
+                            </strong>
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <Button
+                            type="button"
+                            size="sm"
+                            disabled={stampBusyCode === sc.card_code}
+                            onClick={async () => {
+                              setStampBusyCode(sc.card_code);
+                              setStampNotice(null);
+                              try {
+                                const res = await apiClient.post<StampCardRow>(
+                                  `/orders/loyalty/cards/${sc.card_code}/stamp/`,
+                                  { action: "STAMP" }
+                                );
+                                setStampNotice({
+                                  ok: true,
+                                  text: `+1 Stamp for ${res.data.customer_name} (${res.data.stamps_count}/${res.data.total_stamps})`,
+                                });
+                                await fetchCustomers();
+                              } catch (err: any) {
+                                setStampNotice({
+                                  ok: false,
+                                  text:
+                                    err?.response?.data?.error?.message || "Failed to add stamp.",
+                                });
+                              } finally {
+                                setStampBusyCode(null);
+                              }
+                            }}
+                            className="h-7 px-2.5 text-[11px] bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] font-bold"
+                          >
+                            +1 Stamp
+                          </Button>
+                          {sc.stamps_count >= sc.reward_1_at && !sc.reward_1_claimed && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={stampBusyCode === sc.card_code}
+                              onClick={async () => {
+                                setStampBusyCode(sc.card_code);
+                                try {
+                                  await apiClient.post(
+                                    `/orders/loyalty/cards/${sc.card_code}/stamp/`,
+                                    { action: "REDEEM_1" }
+                                  );
+                                  setStampNotice({
+                                    ok: true,
+                                    text: `Redeemed ${sc.reward_1_title} for ${sc.customer_name}!`,
+                                  });
+                                  await fetchCustomers();
+                                } finally {
+                                  setStampBusyCode(null);
+                                }
+                              }}
+                              className="h-7 px-2 text-[11px] font-bold text-emerald-700 border-emerald-300"
+                            >
+                              Redeem 1
+                            </Button>
+                          )}
+                          {sc.stamps_count >= sc.reward_2_at && !sc.reward_2_claimed && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              disabled={stampBusyCode === sc.card_code}
+                              onClick={async () => {
+                                setStampBusyCode(sc.card_code);
+                                try {
+                                  await apiClient.post(
+                                    `/orders/loyalty/cards/${sc.card_code}/stamp/`,
+                                    { action: "REDEEM_2" }
+                                  );
+                                  setStampNotice({
+                                    ok: true,
+                                    text: `Redeemed ${sc.reward_2_title} for ${sc.customer_name}! Card reset.`,
+                                  });
+                                  await fetchCustomers();
+                                } finally {
+                                  setStampBusyCode(null);
+                                }
+                              }}
+                              className="h-7 px-2 text-[11px] font-bold text-emerald-700 border-emerald-300"
+                            >
+                              Redeem 2
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       )}
 
@@ -590,6 +904,165 @@ export const CustomersPage: React.FC = () => {
                 className="bg-[#FF6A00] text-[#0B1F3B] hover:bg-[#FF6A00]/90 font-semibold"
               >
                 {isSaving ? "Saving..." : editingId ? "Update Profile" : "Save Profile"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Digital Stamp Card Settings Modal */}
+      <Dialog open={isStampConfigOpen} onOpenChange={setIsStampConfigOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Stamp className="w-5 h-5 text-[#FF6A00]" />
+              Configure Digital Loyalty Stamp Card
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              setCfgSaving(true);
+              setStampNotice(null);
+              try {
+                await apiClient.patch("/orders/loyalty/program/", {
+                  is_enabled: cfgEnabled,
+                  title: cfgTitle,
+                  total_stamps: cfgTotalStamps,
+                  reward_1_at: cfgReward1At,
+                  reward_1_title: cfgReward1Title,
+                  reward_2_at: cfgReward2At,
+                  reward_2_title: cfgReward2Title,
+                  google_review_url: cfgGoogleUrl,
+                  instagram_url: cfgInstaUrl,
+                });
+                setIsStampConfigOpen(false);
+                setStampNotice({ ok: true, text: "Digital Stamp Card settings saved!" });
+                await fetchCustomers();
+              } catch (err: any) {
+                setStampNotice({
+                  ok: false,
+                  text: err?.response?.data?.error?.message || "Failed to save settings.",
+                });
+              } finally {
+                setCfgSaving(false);
+              }
+            }}
+            className="space-y-3 pt-2 text-xs"
+          >
+            <label className="flex items-center gap-2 rounded-lg border border-border p-2.5 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={cfgEnabled}
+                onChange={(e) => setCfgEnabled(e.target.checked)}
+                className="rounded border-input text-[#FF6A00] focus:ring-[#FF6A00]"
+              />
+              <span className="font-bold text-foreground">
+                Enable Digital Stamp Card for Customers
+              </span>
+            </label>
+
+            <div className="grid grid-cols-2 gap-2.5">
+              <div>
+                <label className="font-bold text-foreground block mb-1">Card Title</label>
+                <input
+                  type="text"
+                  value={cfgTitle}
+                  onChange={(e) => setCfgTitle(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+              <div>
+                <label className="font-bold text-foreground block mb-1">Total Stamps</label>
+                <input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={cfgTotalStamps}
+                  onChange={(e) => setCfgTotalStamps(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="font-bold text-foreground block mb-1">1st Reward Stamp #</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={cfgTotalStamps}
+                  value={cfgReward1At}
+                  onChange={(e) => setCfgReward1At(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="font-bold text-foreground block mb-1">1st Reward Title</label>
+                <input
+                  type="text"
+                  value={cfgReward1Title}
+                  onChange={(e) => setCfgReward1Title(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div>
+                <label className="font-bold text-foreground block mb-1">2nd Reward Stamp #</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={cfgTotalStamps}
+                  value={cfgReward2At}
+                  onChange={(e) => setCfgReward2At(Number(e.target.value))}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+              <div className="col-span-2">
+                <label className="font-bold text-foreground block mb-1">2nd Reward Title</label>
+                <input
+                  type="text"
+                  value={cfgReward2Title}
+                  onChange={(e) => setCfgReward2Title(e.target.value)}
+                  className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+                />
+              </div>
+            </div>
+
+            <div>
+              <label className="font-bold text-foreground block mb-1">Google Review URL</label>
+              <input
+                type="url"
+                value={cfgGoogleUrl}
+                onChange={(e) => setCfgGoogleUrl(e.target.value)}
+                placeholder="https://g.page/r/..."
+                className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+              />
+            </div>
+
+            <div>
+              <label className="font-bold text-foreground block mb-1">Instagram Profile URL</label>
+              <input
+                type="url"
+                value={cfgInstaUrl}
+                onChange={(e) => setCfgInstaUrl(e.target.value)}
+                placeholder="https://instagram.com/yourcafe"
+                className="w-full px-3 py-1.5 rounded-lg border border-input bg-background"
+              />
+            </div>
+
+            <div className="pt-2 flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setIsStampConfigOpen(false)}>
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                disabled={cfgSaving}
+                className="bg-[#FF6A00] text-[#0B1F3B] hover:bg-[#FF6A00]/90 font-bold"
+              >
+                {cfgSaving ? "Saving..." : "Save Stamp Settings"}
               </Button>
             </div>
           </form>

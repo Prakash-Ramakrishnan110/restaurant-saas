@@ -1,6 +1,14 @@
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from apps.orders.loyalty_views import (
+    PublicStampCardDetailView,
+    PublicStampJoinView,
+    PublicStampProgramView,
+    StaffStampActionView,
+    StaffStampCardListView,
+    StampProgramView,
+)
 from apps.orders.views import (
     BillingViewSet,
     CustomerViewSet,
@@ -25,5 +33,27 @@ router.register(r"", OrderViewSet, basename="orders")
 
 urlpatterns = [
     path("ws-ticket/", WSTicketView.as_view(), name="orders-ws-ticket"),
+    path("loyalty/program/", StampProgramView.as_view(), name="loyalty-program"),
+    path("loyalty/cards/", StaffStampCardListView.as_view(), name="loyalty-cards-list"),
+    path(
+        "loyalty/cards/<str:card_code>/stamp/",
+        StaffStampActionView.as_view(),
+        name="loyalty-card-stamp",
+    ),
+    path(
+        "public/loyalty/<slug:tenant_slug>/",
+        PublicStampProgramView.as_view(),
+        name="public-loyalty-program",
+    ),
+    path(
+        "public/loyalty/<slug:tenant_slug>/join/",
+        PublicStampJoinView.as_view(),
+        name="public-loyalty-join",
+    ),
+    path(
+        "public/loyalty/card/<str:card_code>/",
+        PublicStampCardDetailView.as_view(),
+        name="public-loyalty-card",
+    ),
     path("", include(router.urls)),
 ]

@@ -716,3 +716,90 @@ class BranchNotificationEvent(BranchOwnedModel):
 
     def __str__(self) -> str:
         return f"[{self.seq}] {self.event_type} ({self.target_label or self.branch_id})"
+
+
+class StampProgram(TenantOwnedModel):
+    """Per-tenant Digital Loyalty Stamp Card configuration."""
+
+    is_enabled = models.BooleanField(default=False)
+    title = models.CharField(max_length=120, default="Loyalty Stamp Card")
+    total_stamps = models.PositiveSmallIntegerField(default=10)
+    reward_1_at = models.PositiveSmallIntegerField(default=5)
+    reward_1_title = models.CharField(max_length=120, default="Free Coffee / Dessert")
+    reward_2_at = models.PositiveSmallIntegerField(default=10)
+    reward_2_title = models.CharField(max_length=120, default="Free Signature Treat")
+    google_review_url = models.URLField(max_length=500, blank=True, default="")
+    instagram_url = models.URLField(max_length=500, blank=True, default="")
+    pass_tagline = models.CharField(
+        max_length=160,
+        default="You're close — come in for a treat!",
+    )
+
+    class Meta:
+        db_table = "orders_stamp_programs"
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant"],
+                name="unique_stamp_program_per_tenant",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.tenant.name} Stamp Program ({'ON' if self.is_enabled else 'OFF'})"
+
+
+class CustomerStampCard(TenantOwnedModel):
+    """Digital stamp card linked to a CRM Customer."""
+
+    customer = models.OneToOneField(
+        Customer,
+        on_delete=models.CASCADE,
+        related_name="stamp_card",
+    )
+    card_code = models.CharField(max_length=24, unique=True, db_index=True)
+    stamps_count = models.PositiveSmallIntegerField(default=0)
+    total_visits = models.PositiveIntegerField(default=0)
+    reward_1_claimed = models.BooleanField(default=False)
+    reward_2_claimed = models.BooleanField(default=False)
+    last_stamped_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = "orders_customer_stamp_cards"
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"{self.card_code} ({self.stamps_count} stamps)"
+
+
+class StampTransactionType(models.TextChoices):
+    STAMP_ADD = "STAMP_ADD", "Stamp Added"
+    REWARD_1_REDEEM = "REWARD_1_REDEEM", "Reward 1 Redeemed"
+    REWARD_2_REDEEM = "REWARD_2_REDEEM", "Reward 2 Redeemed"
+    CYCLE_RESET = "CYCLE_RESET", "Card Reset"
+
+
+class StampTransaction(TenantOwnedModel):
+    """Immutable audit log of every stamp added or reward redeemed."""
+
+    card = models.ForeignKey(
+        CustomerStampCard,
+        on_delete=models.CASCADE,
+        related_name="transactions",
+    )
+    action = models.CharField(max_length=24, choices=StampTransactionType.choices)
+    delta = models.SmallIntegerField(default=1)
+    staff_user = models.ForeignKey(
+        "accounts.User",
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="stamp_transactions",
+    )
+    note = models.CharField(max_length=160, blank=True, default="")
+
+    class Meta:
+        db_table = "orders_stamp_transactions"
+        ordering = ["-created_at"]
+
+    def __str__(self) -> str:
+        return f"{self.card.card_code}: {self.action} ({self.delta:+d})"

@@ -157,6 +157,7 @@ def get_tenant_entitlements_summary(tenant: Any) -> dict[str, Any]:
     allows_room_service = bool(get_entitlement(tenant, "allows_room_service", False))
     allows_room_folio = bool(get_entitlement(tenant, "allows_room_folio", False))
     kds_multi_station = bool(get_entitlement(tenant, "kds_multi_station", False))
+    loyalty_stamps = bool(get_entitlement(tenant, "loyalty_stamps", False))
     inventory_enabled = bool(get_entitlement(tenant, "inventory", True))
     max_inventory_items = get_entitlement(tenant, "max_inventory_items", 200)
     inventory_advanced = bool(get_entitlement(tenant, "inventory_advanced", False))
@@ -228,6 +229,7 @@ def get_tenant_entitlements_summary(tenant: Any) -> dict[str, Any]:
             "allows_room_service": {"enabled": allows_room_service},
             "allows_room_folio": {"enabled": allows_room_folio},
             "kds_multi_station": {"enabled": kds_multi_station},
+            "loyalty_stamps": {"enabled": loyalty_stamps},
             "inventory": {"enabled": inventory_enabled},
             "inventory_advanced": {"enabled": inventory_advanced},
             "max_inventory_items": {

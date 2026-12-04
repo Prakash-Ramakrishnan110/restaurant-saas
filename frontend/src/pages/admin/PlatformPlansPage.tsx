@@ -51,6 +51,7 @@ export interface PlanRecord {
     floor_editor?: boolean;
     table_merge?: boolean;
     courses?: boolean;
+    loyalty_stamps?: boolean;
     reports?: boolean;
     allows_huts?: boolean;
     allows_waiter_call?: boolean;
@@ -161,6 +162,7 @@ export const PlatformPlansPage: React.FC = () => {
   const [formFloorEditor, setFormFloorEditor] = useState(true);
   const [formTableMerge, setFormTableMerge] = useState(true);
   const [formCourses, setFormCourses] = useState(false);
+  const [formLoyaltyStamps, setFormLoyaltyStamps] = useState(false);
 
   const [isSaving, setIsSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -187,6 +189,7 @@ export const PlatformPlansPage: React.FC = () => {
     setFormFloorEditor(true);
     setFormTableMerge(true);
     setFormCourses(false);
+    setFormLoyaltyStamps(false);
     setFormError(null);
     setIsEditorOpen(true);
   };
@@ -213,6 +216,7 @@ export const PlatformPlansPage: React.FC = () => {
     setFormFloorEditor(!!p.entitlements.floor_editor);
     setFormTableMerge(!!p.entitlements.table_merge);
     setFormCourses(!!p.entitlements.courses);
+    setFormLoyaltyStamps(!!p.entitlements.loyalty_stamps);
     setFormError(null);
     setIsEditorOpen(true);
   };
@@ -346,6 +350,7 @@ export const PlatformPlansPage: React.FC = () => {
         floor_editor: formFloorEditor,
         table_merge: formTableMerge,
         courses: formCourses,
+        loyalty_stamps: formLoyaltyStamps,
       },
     };
 
@@ -1581,6 +1586,15 @@ export const PlatformPlansPage: React.FC = () => {
                       className="rounded border-input text-[#FF6A00] focus:ring-[#FF6A00]"
                     />
                     <span>Course Pacing (KOT)</span>
+                  </label>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={formLoyaltyStamps}
+                      onChange={(e) => setFormLoyaltyStamps(e.target.checked)}
+                      className="rounded border-input text-[#FF6A00] focus:ring-[#FF6A00]"
+                    />
+                    <span>Digital Loyalty Stamp Card</span>
                   </label>
                 </div>
               </div>
