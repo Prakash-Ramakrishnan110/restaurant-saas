@@ -162,10 +162,14 @@ export const PublicOrderTrackerPage: React.FC = () => {
       setOrder(data);
       if (token && trackingToken && data.order_number) {
         try {
-          sessionStorage.setItem(
-            `smf_active_order_${token}`,
-            JSON.stringify({ tracking_token: trackingToken, order_number: data.order_number })
-          );
+          const payload = JSON.stringify({
+            tracking_token: trackingToken,
+            order_number: data.order_number,
+          });
+          sessionStorage.setItem(`smf_active_order_${token}`, payload);
+          if (localStorage.getItem("smf_qr_history_optin") !== "false") {
+            localStorage.setItem(`smf_active_order_${token}`, payload);
+          }
         } catch {
           // Ignore storage errors
         }

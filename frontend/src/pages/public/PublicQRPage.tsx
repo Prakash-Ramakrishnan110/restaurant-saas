@@ -84,9 +84,9 @@ const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
 
 function readHistoryOptIn(): boolean {
   try {
-    return localStorage.getItem(HISTORY_OPTIN_KEY) === "true";
+    return localStorage.getItem(HISTORY_OPTIN_KEY) !== "false";
   } catch {
-    return false;
+    return true;
   }
 }
 
@@ -540,6 +540,15 @@ export const PublicQRPage: React.FC = () => {
             order_number: res.data.order_number,
           })
         );
+        if (historyOptIn) {
+          localStorage.setItem(
+            `smf_active_order_${token}`,
+            JSON.stringify({
+              tracking_token: res.data.tracking_token,
+              order_number: res.data.order_number,
+            })
+          );
+        }
       } catch {
         // Ignore
       }
@@ -784,6 +793,17 @@ export const PublicQRPage: React.FC = () => {
           } catch {
             // ignore
           }
+          if (!activeOrder) {
+            try {
+              const rawLocal = localStorage.getItem(`smf_active_order_${token}`);
+              if (rawLocal) {
+                const parsed = JSON.parse(rawLocal);
+                if (parsed?.tracking_token) activeOrder = parsed;
+              }
+            } catch {
+              // ignore
+            }
+          }
           if (!activeOrder && orderHistory.length > 0) {
             activeOrder = {
               tracking_token: orderHistory[0].tracking_token,
@@ -934,6 +954,7 @@ export const PublicQRPage: React.FC = () => {
                   onClick={() => {
                     try {
                       localStorage.removeItem(`smf_qr_history_${token}`);
+                      localStorage.removeItem(`smf_active_order_${token}`);
                     } catch {
                       // Ignore
                     }
