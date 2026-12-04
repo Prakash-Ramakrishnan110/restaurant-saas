@@ -452,11 +452,6 @@ export const DashboardPage: React.FC = () => {
               <Bed className="h-4 w-4 mr-1.5 text-[#FF6A00]" />
               Rooms & Tables
             </Button>
-          ) : isDhaba ? (
-            <Button variant="outline" size="sm" onClick={() => navigate("/venue?tab=tables")}>
-              <Tent className="h-4 w-4 mr-1.5 text-[#FF6A00]" />
-              Huts & Tables
-            </Button>
           ) : isQuickService ? (
             <Button variant="outline" size="sm" onClick={() => navigate("/venue?tab=counters")}>
               <Zap className="h-4 w-4 mr-1.5 text-[#FF6A00]" />
@@ -1027,7 +1022,7 @@ export const DashboardPage: React.FC = () => {
             <LayoutGrid className="h-6 w-6 text-[#FF6A00] mb-3 group-hover:scale-110 transition-transform" />
           )}
           <h4 className="font-bold text-foreground text-sm font-heading">
-            {isHotel ? "Hotel Rooms & Tables" : isDhaba ? "Huts & Tables" : "Venue Layout"}
+            {isHotel ? "Hotel Rooms & Tables" : "Venue Layout"}
           </h4>
           <p className="text-xs text-muted-foreground mt-1">
             Manage spaces, capacities, and visual layout editor in one unified hub.

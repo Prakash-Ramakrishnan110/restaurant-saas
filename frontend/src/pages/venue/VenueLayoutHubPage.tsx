@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Bed, Utensils, Layers, Zap, Tent } from "lucide-react";
+import { Bed, Utensils, Layers, Zap } from "lucide-react";
 import { useAuth } from "../../context/AuthContext";
 import { apiClient } from "../../api/client";
 import { TablesPage } from "./TablesPage";
@@ -66,8 +66,6 @@ export const VenueLayoutHubPage: React.FC = () => {
     businessInfo.allows_room_service === true ||
     activeTenant?.allows_room_service === true;
 
-  const isDhaba = businessType === "DHABA";
-
   const isQuickService =
     !usesTables ||
     businessType === "TEA_SHOP" ||
@@ -105,52 +103,35 @@ export const VenueLayoutHubPage: React.FC = () => {
         },
         {
           id: "tables",
-          label: "Dining Tables",
+          label: "Tables",
           description: "Ground-floor restaurant, rooftop lounge, and banquet tables",
           icon: Utensils,
         },
         {
           id: "areas",
-          label: "Service Areas",
+          label: "Areas & Sections",
           description: "Floors, wings, pool deck, and banquet zones",
           icon: Layers,
         },
       ];
     }
 
-    if (isDhaba) {
-      return [
-        {
-          id: "tables",
-          label: "Huts & Tables",
-          description: "Private outdoor family huts, cabanas, and lawn charpai tables",
-          icon: Tent,
-        },
-        {
-          id: "areas",
-          label: "Outdoor Areas",
-          description: "Main lawn, family garden, and highway front zones",
-          icon: Layers,
-        },
-      ];
-    }
-
-    // Default Restaurant & Café
+    // Restaurant, Café & Dhaba
     return [
       {
         id: "tables",
-        label: "Dining Tables",
-        description: "Dine-in tables, seat capacities, and live table status",
+        label: "Tables",
+        description: "Dine-in tables, huts, seat capacities, and live table status",
         icon: Utensils,
       },
       {
         id: "areas",
-        label: "Service Areas",
-        description: "AC hall, non-AC dining, rooftop, and outdoor patio",
+        label: "Areas & Sections",
+        description: "Indoor hall, outdoor lawn, rooftop, and dining sections",
         icon: Layers,
       },
     ];
-  }, [isHotel, isDhaba, isQuickService]);
+  }, [isHotel, isQuickService]);
 
   // Determine active tab
   const rawTab = searchParams.get("tab") || "";
