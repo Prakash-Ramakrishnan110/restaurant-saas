@@ -94,5 +94,3 @@ backups/
 config.bat
 
 # Local environment secrets
-.env
-.env.local
