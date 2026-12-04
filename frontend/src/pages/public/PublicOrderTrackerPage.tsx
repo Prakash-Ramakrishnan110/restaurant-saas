@@ -882,20 +882,80 @@ export const PublicOrderTrackerPage: React.FC = () => {
                   {claimedStampCard ? (
                     <div className="space-y-3">
                       {stampAnimMode !== "none" && (
-                        <div className="rounded-2xl bg-white border border-[#FF6A00]/25 p-3 text-center space-y-1.5 shadow-sm">
-                          <video
-                            src={
-                              stampAnimMode === "reward"
-                                ? "/animations/reward-unlocked.mp4"
-                                : "/animations/stamp-added.mp4"
+                        <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white dark:from-card dark:to-card border border-[#FF6A00]/30 p-4 text-center space-y-2 shadow-sm overflow-hidden">
+                          <style>{`
+                            @keyframes smfStampDrop {
+                              0% { transform: translateY(-28px) scale(1.45) rotate(-14deg); opacity: 0; }
+                              55% { transform: translateY(2px) scale(0.92) rotate(4deg); opacity: 1; }
+                              78% { transform: translateY(-3px) scale(1.06) rotate(-2deg); }
+                              100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
                             }
-                            autoPlay
-                            muted
-                            playsInline
-                            onEnded={() => setStampAnimMode("none")}
-                            className="h-36 w-36 mx-auto rounded-xl object-contain mix-blend-multiply"
-                          />
-                          <p className="text-xs font-extrabold text-[#FF6A00]">
+                            @keyframes smfStampRipple {
+                              0% { transform: scale(0.6); opacity: 0.75; }
+                              100% { transform: scale(1.75); opacity: 0; }
+                            }
+                            @keyframes smfSparklePop {
+                              0% { transform: scale(0); opacity: 0; }
+                              45% { transform: scale(1.2); opacity: 1; }
+                              100% { transform: scale(1) translateY(-4px); opacity: 0.9; }
+                            }
+                          `}</style>
+                          <div className="relative h-24 w-24 mx-auto flex items-center justify-center">
+                            <span
+                              className={`absolute inset-2 rounded-full border-2 ${
+                                stampAnimMode === "reward"
+                                  ? "border-emerald-400"
+                                  : "border-[#FF6A00]"
+                              }`}
+                              style={{ animation: "smfStampRipple 1.1s ease-out infinite" }}
+                            />
+                            <div
+                              className={`relative h-16 w-16 rounded-full flex items-center justify-center shadow-lg ${
+                                stampAnimMode === "reward"
+                                  ? "bg-gradient-to-br from-emerald-500 to-amber-500 text-white"
+                                  : "bg-gradient-to-br from-[#FF6A00] to-amber-500 text-white"
+                              }`}
+                              style={{
+                                animation:
+                                  "smfStampDrop 0.65s cubic-bezier(0.22, 1, 0.36, 1) forwards",
+                              }}
+                            >
+                              {stampAnimMode === "reward" ? (
+                                <Gift className="h-8 w-8" />
+                              ) : (
+                                <Stamp className="h-8 w-8" />
+                              )}
+                            </div>
+                            <span
+                              className="absolute top-1 left-2 text-amber-500 text-sm font-bold"
+                              style={{ animation: "smfSparklePop 0.7s ease-out 0.2s both" }}
+                            >
+                              ✦
+                            </span>
+                            <span
+                              className="absolute top-2 right-1 text-[#FF6A00] text-base font-bold"
+                              style={{ animation: "smfSparklePop 0.7s ease-out 0.3s both" }}
+                            >
+                              ✦
+                            </span>
+                            <span
+                              className="absolute bottom-1 left-3 text-emerald-500 text-xs font-bold"
+                              style={{ animation: "smfSparklePop 0.7s ease-out 0.35s both" }}
+                            >
+                              ★
+                            </span>
+                            <span
+                              className="absolute bottom-2 right-2 text-amber-400 text-sm font-bold"
+                              style={{ animation: "smfSparklePop 0.7s ease-out 0.4s both" }}
+                            >
+                              ★
+                            </span>
+                          </div>
+                          <p
+                            className={`text-xs font-extrabold ${
+                              stampAnimMode === "reward" ? "text-emerald-700" : "text-[#FF6A00]"
+                            }`}
+                          >
                             {stampAnimMode === "reward"
                               ? "🎉 Reward Unlocked! Show this card at the counter!"
                               : `🎉 +1 Stamp Added! (${claimedStampCard.stamps_count} of ${order.loyalty_stamp_program.total_stamps})`}
@@ -1011,6 +1071,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             (res.data.card.stamps_count === res.data.program.reward_1_at &&
                               !res.data.card.reward_1_claimed);
                           setStampAnimMode(hitReward ? "reward" : "stamp");
+                          window.setTimeout(() => setStampAnimMode("none"), 2800);
                           const slug = res.data.program.tenant_slug;
                           if (slug) {
                             window.localStorage.setItem(

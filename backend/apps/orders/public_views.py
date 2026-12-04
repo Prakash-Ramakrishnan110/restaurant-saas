@@ -852,6 +852,7 @@ class PublicOrderTrackerView(APIView):
         from apps.orders.loyalty_views import get_order_loyalty_payload
 
         loyalty_payload = get_order_loyalty_payload(order)
+        effective_offer_enabled = False if loyalty_payload.get("loyalty_stamp_program") else offer_enabled
 
         return Response(
             {
@@ -870,7 +871,7 @@ class PublicOrderTrackerView(APIView):
                 "rejected_reason": order.rejected_reason,
                 "show_bill": show_bill,
                 "total_paise": order.total_paise,
-                "next_visit_offer_enabled": offer_enabled,
+                "next_visit_offer_enabled": effective_offer_enabled,
                 "next_visit_offer_text": offer_text,
                 "next_visit_coupon": coupon_payload,
                 **loyalty_payload,
