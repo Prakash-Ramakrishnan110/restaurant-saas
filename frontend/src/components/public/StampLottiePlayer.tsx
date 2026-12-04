@@ -10,6 +10,11 @@ interface StampLottiePlayerProps {
 
 export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onComplete }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const onCompleteRef = useRef(onComplete);
+
+  useEffect(() => {
+    onCompleteRef.current = onComplete;
+  }, [onComplete]);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -28,7 +33,7 @@ export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onCo
     }
 
     const handleComplete = () => {
-      onComplete?.();
+      onCompleteRef.current?.();
     };
     anim.addEventListener("complete", handleComplete);
 
@@ -36,7 +41,7 @@ export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({ mode, onCo
       anim.removeEventListener("complete", handleComplete);
       anim.destroy();
     };
-  }, [mode, onComplete]);
+  }, [mode]);
 
-  return <div ref={containerRef} className="h-32 w-full max-w-[240px] mx-auto" />;
+  return <div ref={containerRef} className="h-36 w-full max-w-[260px] mx-auto" />;
 };
