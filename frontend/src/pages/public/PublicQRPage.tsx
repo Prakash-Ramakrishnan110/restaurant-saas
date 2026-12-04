@@ -529,10 +529,17 @@ export const PublicQRPage: React.FC = () => {
         writeOrderHistory(token, updated);
       }
 
-      // Clear cart from sessionStorage and navigate to tracker
+      // Clear cart from sessionStorage and save active order link for quick return to bill
       setCart({ items: [], notes: "" });
       try {
         sessionStorage.removeItem(getCartStorageKey(token));
+        sessionStorage.setItem(
+          `smf_active_order_${token}`,
+          JSON.stringify({
+            tracking_token: res.data.tracking_token,
+            order_number: res.data.order_number,
+          })
+        );
       } catch {
         // Ignore
       }
@@ -764,6 +771,49 @@ export const PublicQRPage: React.FC = () => {
             <div className="text-muted-foreground">{copy.staffRequiredBody}</div>
           </div>
         )}
+
+        {/* Quick Return to Active Order & Bill */}
+        {(() => {
+          let activeOrder: { tracking_token: string; order_number: string } | null = null;
+          try {
+            const raw = sessionStorage.getItem(`smf_active_order_${token}`);
+            if (raw) {
+              const parsed = JSON.parse(raw);
+              if (parsed?.tracking_token) activeOrder = parsed;
+            }
+          } catch {
+            // ignore
+          }
+          if (!activeOrder && orderHistory.length > 0) {
+            activeOrder = {
+              tracking_token: orderHistory[0].tracking_token,
+              order_number: orderHistory[0].order_number,
+            };
+          }
+          if (!activeOrder) return null;
+          return (
+            <div className="rounded-xl border border-[#FF6A00]/35 bg-[#FFF7EF] dark:bg-card px-3.5 py-2.5 flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-xs font-bold text-foreground truncate">
+                  {lang === "ta"
+                    ? `உங்கள் ஆர்டர் #${activeOrder.order_number}`
+                    : `Your Order #${activeOrder.order_number}`}
+                </p>
+                <p className="text-[11px] text-muted-foreground truncate">
+                  {lang === "ta"
+                    ? "ஆர்டர் நிலை & பில்லை இங்கே பார்க்கலாம்"
+                    : "Track live status & view your bill anytime"}
+                </p>
+              </div>
+              <Link
+                to={`/q/${encodeURIComponent(token)}/o/${encodeURIComponent(activeOrder.tracking_token)}`}
+                className="shrink-0 rounded-lg bg-[#FF6A00] hover:bg-[#E55E00] text-white text-xs font-bold px-3 py-2 transition"
+              >
+                {lang === "ta" ? "ஆர்டர் / பில்" : "View Order & Bill"}
+              </Link>
+            </div>
+          );
+        })()}
 
         {/* Quick Service Requests */}
         {!menu.qr_ordering_paused && menu.allows_service_requests !== false && (

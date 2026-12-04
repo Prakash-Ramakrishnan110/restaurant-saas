@@ -852,7 +852,9 @@ class PublicOrderTrackerView(APIView):
         from apps.orders.loyalty_views import get_order_loyalty_payload
 
         loyalty_payload = get_order_loyalty_payload(order)
-        effective_offer_enabled = False if loyalty_payload.get("loyalty_stamp_program") else offer_enabled
+        effective_offer_enabled = (
+            False if loyalty_payload.get("loyalty_program_active") else offer_enabled
+        )
 
         return Response(
             {

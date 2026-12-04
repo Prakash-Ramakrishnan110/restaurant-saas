@@ -186,6 +186,20 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       venueProfile: activeTenant?.venue_profile,
     });
 
+    if (typeof ordersApi.getSoundDefaults === "function") {
+      void ordersApi
+        .getSoundDefaults()
+        .then((res) => {
+          const branchLang = res?.data?.voice_language;
+          if (branchLang && soundEngine.getPreferences().voiceLanguage === "AUTO") {
+            soundEngine.updatePreferences({ voiceLanguage: branchLang });
+          }
+        })
+        .catch(() => {
+          // Ignore sound defaults fetch errors
+        });
+    }
+
     let cancelled = false;
     let timerId: number | undefined;
     latestSeqRef.current = null;

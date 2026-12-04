@@ -438,20 +438,27 @@ class PublicStampCardDetailView(APIView):
 
 def get_order_loyalty_payload(order: Order) -> dict[str, Any]:
     """Return post-bill Digital Loyalty Stamp Card info for an eligible QR order."""
+    entitled = bool(get_entitlement(order.tenant, "loyalty_stamps", False))
+    program = StampProgram.unscoped.filter(tenant=order.tenant).first() if entitled else None
+    program_active = bool(entitled and program and program.is_enabled)
+
+    if not program_active or not program:
+        return {
+            "loyalty_program_active": False,
+            "loyalty_stamp_program": None,
+            "loyalty_stamp_card": None,
+        }
+
     eligible = (
         order.payment_status == OrderPaymentStatus.PAID
         or order.status == OrderStatus.COMPLETED
     )
     if not eligible:
-        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
-
-    entitled = bool(get_entitlement(order.tenant, "loyalty_stamps", False))
-    if not entitled:
-        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
-
-    program = StampProgram.unscoped.filter(tenant=order.tenant).first()
-    if not program or not program.is_enabled:
-        return {"loyalty_stamp_program": None, "loyalty_stamp_card": None}
+        return {
+            "loyalty_program_active": True,
+            "loyalty_stamp_program": None,
+            "loyalty_stamp_card": None,
+        }
 
     existing_tx = (
         StampTransaction.unscoped.select_related("card", "card__customer")
@@ -459,6 +466,7 @@ def get_order_loyalty_payload(order: Order) -> dict[str, Any]:
         .first()
     )
     return {
+        "loyalty_program_active": True,
         "loyalty_stamp_program": _serialize_program(program, order.tenant, True),
         "loyalty_stamp_card": _serialize_card(existing_tx.card, program) if existing_tx else None,
     }

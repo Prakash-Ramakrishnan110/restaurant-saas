@@ -160,6 +160,16 @@ export const PublicOrderTrackerPage: React.FC = () => {
       const res = await publicQrApi.trackOrder(trackingToken);
       const data = res.data;
       setOrder(data);
+      if (token && trackingToken && data.order_number) {
+        try {
+          sessionStorage.setItem(
+            `smf_active_order_${token}`,
+            JSON.stringify({ tracking_token: trackingToken, order_number: data.order_number })
+          );
+        } catch {
+          // Ignore storage errors
+        }
+      }
       if (data.next_visit_coupon) {
         setClaimedCoupon(data.next_visit_coupon);
       }
