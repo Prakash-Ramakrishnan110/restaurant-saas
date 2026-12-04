@@ -138,6 +138,7 @@ class Command(BaseCommand):
                     "floor_editor": False,
                     "table_merge": False,
                     "courses": False,
+                    "loyalty_stamps": False,
                 },
             },
             {
@@ -151,6 +152,7 @@ class Command(BaseCommand):
                     "floor_editor": True,
                     "table_merge": True,
                     "courses": False,
+                    "loyalty_stamps": True,
                 },
             },
             {
@@ -164,6 +166,7 @@ class Command(BaseCommand):
                     "floor_editor": True,
                     "table_merge": True,
                     "courses": True,
+                    "loyalty_stamps": True,
                 },
             },
             {
@@ -177,12 +180,13 @@ class Command(BaseCommand):
                     "floor_editor": True,
                     "table_merge": True,
                     "courses": True,
+                    "loyalty_stamps": True,
                 },
             },
         ]
         plans: dict[str, Plan] = {}
         for p in plans_data:
-            plan_obj, _ = Plan.objects.get_or_create(
+            plan_obj, created = Plan.objects.get_or_create(
                 slug=p["slug"],
                 defaults={
                     "name": p["name"],
@@ -191,8 +195,19 @@ class Command(BaseCommand):
                     "is_active": True,
                 },
             )
-            plan_obj.entitlements = p["entitlements"]
-            plan_obj.save(update_fields=["entitlements"])
+            if not created:
+                # Preserve admin-edited entitlements across deploys; only backfill missing keys.
+                current = dict(plan_obj.entitlements or {})
+                default_entitlements = p["entitlements"]
+                changed = False
+                if isinstance(default_entitlements, dict):
+                    for k, v in default_entitlements.items():
+                        if k not in current:
+                            current[k] = v
+                            changed = True
+                if changed:
+                    plan_obj.entitlements = current
+                    plan_obj.save(update_fields=["entitlements"])
             plans[str(p["slug"])] = plan_obj
 
         # 3. Demo Tenants Specification
