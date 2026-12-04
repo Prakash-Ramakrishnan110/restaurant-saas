@@ -88,6 +88,7 @@ export const BillingPage: React.FC = () => {
   >({});
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
   const [billData, setBillData] = useState<BillCalculation | null>(null);
+  const [applyAcCharge, setApplyAcCharge] = useState<boolean>(false);
   const [settling, setSettling] = useState<boolean>(false);
 
   // Settlement Form (Full Payment Only)
@@ -257,9 +258,10 @@ export const BillingPage: React.FC = () => {
     }
   };
 
-  const loadSessionBill = async (sessionId: string) => {
+  const loadSessionBill = async (sessionId: string, acChargeOverride?: boolean) => {
     try {
-      const res = await ordersApi.getSessionBill(sessionId);
+      const useAc = acChargeOverride !== undefined ? acChargeOverride : applyAcCharge;
+      const res = await ordersApi.getSessionBill(sessionId, false, useAc);
       setBillData(res.data);
       const wholeRupees = Math.trunc(res.data.total_paise / 100);
       setAmountTendered(String(wholeRupees));
@@ -290,7 +292,15 @@ export const BillingPage: React.FC = () => {
 
   const handleSelectSession = (sId: string) => {
     setSelectedSessionId(sId);
-    loadSessionBill(sId);
+    setApplyAcCharge(false);
+    loadSessionBill(sId, false);
+  };
+
+  const handleToggleAcCharge = () => {
+    if (!selectedSessionId) return;
+    const next = !applyAcCharge;
+    setApplyAcCharge(next);
+    void loadSessionBill(selectedSessionId, next);
   };
 
   const loyaltyDiscountPaise =
@@ -301,8 +311,18 @@ export const BillingPage: React.FC = () => {
     ? Math.round(((billData?.subtotal_paise || 0) * (appliedCoupon.discount_percent || 0)) / 100)
     : 0;
   const totalDiscountPaise = discountPaise + loyaltyDiscountPaise + couponDiscountPaise;
-  const discountedBasePaise = Math.max(0, (billData?.subtotal_paise || 0) - totalDiscountPaise);
-  const grandTotalPaise = discountedBasePaise;
+  const acChargePaise = applyAcCharge
+    ? (billData?.ac_charge_paise ?? billData?.default_ac_charge_paise ?? 0)
+    : 0;
+  const defaultAcChargePaise = billData?.default_ac_charge_paise ?? 0;
+  const discountedBasePaise = Math.max(
+    0,
+    (billData?.subtotal_paise || 0) - totalDiscountPaise + acChargePaise
+  );
+  const grandTotalPaise =
+    totalDiscountPaise === 0 && billData?.total_paise !== undefined
+      ? billData.total_paise
+      : discountedBasePaise;
   const tenderedPaise = parseRupees(amountTendered) || grandTotalPaise;
   const changeDuePaise = Math.max(0, tenderedPaise - grandTotalPaise);
 
@@ -344,6 +364,7 @@ export const BillingPage: React.FC = () => {
         discount_paise: discountPaise + couponDiscountPaise,
         customer_id: matchedGuest?.id || null,
         redeem_loyalty_points: matchedGuest && matchedGuest.consent_given ? redeemLoyaltyPoints : 0,
+        apply_ac_charge: applyAcCharge,
         notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
       });
 
@@ -487,6 +508,33 @@ export const BillingPage: React.FC = () => {
                   <span>Subtotal</span>
                   <span className="tabular-nums">{formatRupees(billData.subtotal_paise)}</span>
                 </div>
+                {defaultAcChargePaise > 0 && (
+                  <div className="flex items-center justify-between pt-1">
+                    <button
+                      type="button"
+                      onClick={handleToggleAcCharge}
+                      className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-bold transition ${
+                        applyAcCharge
+                          ? "border-[#FF6A00] bg-[#FF6A00]/15 text-[#FF6A00]"
+                          : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      <span>{applyAcCharge ? "✓ AC Charge ON" : "+ Add AC Charge"}</span>
+                      <span>
+                        (
+                        {billData.ac_charge_type === "PERCENT"
+                          ? `${Number(billData.ac_charge_value || 0)}%`
+                          : formatRupees(defaultAcChargePaise)}
+                        )
+                      </span>
+                    </button>
+                    {acChargePaise > 0 && (
+                      <span className="font-bold tabular-nums text-[#FF6A00]">
+                        +{formatRupees(acChargePaise)}
+                      </span>
+                    )}
+                  </div>
+                )}
                 <div className="pt-1 flex items-center justify-between">
                   <span className="text-base font-extrabold text-foreground">Total</span>
                   <span className="text-xl font-extrabold tabular-nums text-foreground">
@@ -555,6 +603,7 @@ export const BillingPage: React.FC = () => {
                         discount_paise: 0,
                         customer_id: null,
                         redeem_loyalty_points: 0,
+                        apply_ac_charge: applyAcCharge,
                         notes: "",
                       });
                       setSettledInvoice(res.data);
@@ -596,6 +645,7 @@ export const BillingPage: React.FC = () => {
                     discount_paise: 0,
                     customer_id: null,
                     redeem_loyalty_points: 0,
+                    apply_ac_charge: applyAcCharge,
                     notes: "",
                   });
                   setNativeUpiQrOpen(false);
@@ -1072,6 +1122,33 @@ export const BillingPage: React.FC = () => {
                       <span className="font-mono">-{formatRupees(totalDiscountPaise)}</span>
                     </div>
                   )}
+                  {defaultAcChargePaise > 0 && (
+                    <div className="flex items-center justify-between pt-1">
+                      <button
+                        type="button"
+                        onClick={handleToggleAcCharge}
+                        className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-bold transition ${
+                          applyAcCharge
+                            ? "border-[#FF6A00] bg-[#FF6A00]/15 text-[#FF6A00]"
+                            : "border-border bg-muted/40 text-muted-foreground hover:bg-muted"
+                        }`}
+                      >
+                        <span>{applyAcCharge ? "✓ AC Charge ON" : "+ Add AC Charge"}</span>
+                        <span>
+                          (
+                          {billData.ac_charge_type === "PERCENT"
+                            ? `${Number(billData.ac_charge_value || 0)}%`
+                            : formatRupees(defaultAcChargePaise)}
+                          )
+                        </span>
+                      </button>
+                      {acChargePaise > 0 && (
+                        <span className="font-mono font-bold text-[#FF6A00]">
+                          +{formatRupees(acChargePaise)}
+                        </span>
+                      )}
+                    </div>
+                  )}
                   <div className="flex justify-between text-base font-extrabold text-foreground pt-2 border-t border-border">
                     <span>Grand Total:</span>
                     <span className="font-mono text-xl text-foreground">
@@ -1346,6 +1423,7 @@ export const BillingPage: React.FC = () => {
             <ReceiptTaxBreakdown
               subtotalPaise={settledInvoice?.subtotal_paise || 0}
               discountPaise={settledInvoice?.discount_paise || 0}
+              acChargePaise={settledInvoice?.ac_charge_paise || 0}
               taxablePaise={settledInvoice?.taxable_paise || 0}
               cgstPaise={settledInvoice?.cgst_paise || 0}
               sgstPaise={settledInvoice?.sgst_paise || 0}

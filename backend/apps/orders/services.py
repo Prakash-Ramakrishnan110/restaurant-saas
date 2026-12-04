@@ -754,6 +754,8 @@ def calculate_bill(
     discount_paise: int = 0,
     is_hotel_room: bool | None = None,
     by_seat: bool = False,
+    apply_ac_charge: bool = False,
+    ac_charge_paise_override: int | None = None,
 ) -> dict[str, Any]:
     """Calculates authoritative bill breakdown for an active table/room session in whole paise."""
     from apps.tenants.models import BusinessSettings
@@ -817,7 +819,39 @@ def calculate_bill(
         )
 
         clean_discount = min(subtotal_paise, max(0, int(discount_paise)))
-        tax_info = _compute_tax_breakdown(subtotal_paise - clean_discount, gst_rate, tax_mode)
+
+        ac_charge_type = (
+            getattr(biz_settings, "ac_charge_type", "FIXED") if biz_settings else "FIXED"
+        )
+        ac_charge_value = (
+            getattr(biz_settings, "ac_charge_value", Decimal("0.00"))
+            if biz_settings
+            else Decimal("0.00")
+        )
+        if ac_charge_type == "PERCENT":
+            default_ac_charge_paise = int(
+                (Decimal(subtotal_paise) * Decimal(ac_charge_value) / Decimal("100")).quantize(
+                    Decimal("1")
+                )
+            )
+        else:
+            default_ac_charge_paise = int(
+                (Decimal(ac_charge_value) * Decimal("100")).quantize(Decimal("1"))
+            )
+        default_ac_charge_paise = max(0, default_ac_charge_paise)
+
+        if apply_ac_charge:
+            clean_ac_charge = (
+                max(0, int(ac_charge_paise_override))
+                if ac_charge_paise_override is not None
+                else default_ac_charge_paise
+            )
+        else:
+            clean_ac_charge = 0
+
+        tax_info = _compute_tax_breakdown(
+            max(0, subtotal_paise - clean_discount + clean_ac_charge), gst_rate, tax_mode
+        )
 
         result: dict[str, Any] = {
             "table_label": (table_session.table.label if table_session.table else "N/A"),
@@ -827,6 +861,10 @@ def calculate_bill(
             "items_count": sum(it["quantity"] for it in items_summary),
             "subtotal_paise": subtotal_paise,
             "discount_paise": clean_discount,
+            "ac_charge_paise": clean_ac_charge,
+            "default_ac_charge_paise": default_ac_charge_paise,
+            "ac_charge_type": ac_charge_type,
+            "ac_charge_value": str(ac_charge_value),
             "tax_mode": tax_info["tax_mode"],
             "tax_rate_percent": str(tax_info["tax_rate_percent"]),
             "taxable_paise": tax_info["taxable_paise"],
@@ -866,6 +904,8 @@ def settle_bill(
     customer_id: Any = None,
     redeem_loyalty_points: int = 0,
     payment_reference: str = "",
+    apply_ac_charge: bool = False,
+    ac_charge_paise: int | None = None,
 ) -> BillInvoice:
     """Settles an active table bill, processes guest loyalty points, generates invoice, and frees the table."""
     from apps.orders.models import Customer
@@ -916,6 +956,8 @@ def settle_bill(
             table_session,
             discount_paise=discount_paise,
             is_hotel_room=(True if payment_method == PaymentMethod.ROOM_FOLIO else None),
+            apply_ac_charge=apply_ac_charge,
+            ac_charge_paise_override=ac_charge_paise,
         )
         total_paise = final_calc["total_paise"]
 
@@ -980,6 +1022,7 @@ def settle_bill(
             invoice_number=invoice_number,
             subtotal_paise=final_calc["subtotal_paise"],
             discount_paise=final_calc["discount_paise"],
+            ac_charge_paise=final_calc["ac_charge_paise"],
             tax_mode=final_calc["tax_mode"],
             tax_rate_percent=Decimal(final_calc["tax_rate_percent"]),
             taxable_paise=final_calc["taxable_paise"],
@@ -1068,8 +1111,12 @@ def settle_order_bill(
     discount_paise: int = 0,
     notes: str = "",
     payment_reference: str = "",
+    apply_ac_charge: bool = False,
+    ac_charge_paise: int | None = None,
 ) -> BillInvoice:
     """Settles a direct counter / takeaway order without table session."""
+    from apps.tenants.models import BusinessSettings
+
     prev_tenant = get_current_tenant()
     token = set_current_tenant(order.tenant) if prev_tenant != order.tenant else None
 
@@ -1077,7 +1124,30 @@ def settle_order_bill(
         if order.status == OrderStatus.COMPLETED:
             raise ValidationError({"order": "Order is already settled and completed."})
 
-        total_paise = max(0, order.total_paise - discount_paise)
+        clean_ac_charge = 0
+        if apply_ac_charge:
+            if ac_charge_paise is not None:
+                clean_ac_charge = max(0, int(ac_charge_paise))
+            else:
+                biz_settings = BusinessSettings.objects.filter(tenant=order.tenant).first()
+                if biz_settings:
+                    if biz_settings.ac_charge_type == "PERCENT":
+                        clean_ac_charge = int(
+                            (
+                                Decimal(order.total_paise)
+                                * Decimal(biz_settings.ac_charge_value)
+                                / Decimal("100")
+                            ).quantize(Decimal("1"))
+                        )
+                    else:
+                        clean_ac_charge = int(
+                            (Decimal(biz_settings.ac_charge_value) * Decimal("100")).quantize(
+                                Decimal("1")
+                            )
+                        )
+                    clean_ac_charge = max(0, clean_ac_charge)
+
+        total_paise = max(0, order.total_paise - discount_paise + clean_ac_charge)
         clean_ref = (payment_reference or "").strip()
         if (
             payment_method == PaymentMethod.UPI
@@ -1131,6 +1201,7 @@ def settle_order_bill(
             invoice_number=invoice_number,
             subtotal_paise=order.total_paise,
             discount_paise=discount_paise,
+            ac_charge_paise=clean_ac_charge,
             total_paise=total_paise,
             snapshot_lines=snapshot_lines,
             payment_method=payment_method,

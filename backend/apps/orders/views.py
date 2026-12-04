@@ -433,7 +433,12 @@ class BillingViewSet(viewsets.ViewSet):
         if not session:
             raise NotFound("Active table session not found.")
         by_seat = request.query_params.get("by") == "seat"
-        bill = calculate_bill(session, by_seat=by_seat)
+        apply_ac_charge = str(request.query_params.get("ac_charge", "")).lower() in (
+            "1",
+            "true",
+            "yes",
+        )
+        bill = calculate_bill(session, by_seat=by_seat, apply_ac_charge=apply_ac_charge)
         return Response(bill)
 
     @action(detail=False, methods=["post"], url_path="session/(?P<session_id>[^/.]+)/settle")
@@ -465,6 +470,8 @@ class BillingViewSet(viewsets.ViewSet):
             customer_id=data.get("customer_id"),
             redeem_loyalty_points=data.get("redeem_loyalty_points", 0),
             payment_reference=data.get("payment_reference", ""),
+            apply_ac_charge=data.get("apply_ac_charge", False),
+            ac_charge_paise=data.get("ac_charge_paise"),
         )
         if invoice.payment_method == PaymentMethod.UPI:
             log_audit_event(
@@ -606,6 +613,8 @@ class BillingViewSet(viewsets.ViewSet):
             user_membership=membership,
             discount_paise=data.get("discount_paise", 0),
             notes=data.get("notes", ""),
+            apply_ac_charge=data.get("apply_ac_charge", False),
+            ac_charge_paise=data.get("ac_charge_paise"),
         )
 
         out_serializer = BillInvoiceSerializer(invoice)

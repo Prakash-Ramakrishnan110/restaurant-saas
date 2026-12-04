@@ -22,6 +22,8 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "tax_mode",
             "food_gst_percent",
             "hotel_gst_percent",
+            "ac_charge_type",
+            "ac_charge_value",
             "review_qr_url",
             "review_qr_label",
             "invoice_prefix",
@@ -118,6 +120,19 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
         source="business_settings.hotel_gst_percent",
         required=False,
     )
+    ac_charge_type = serializers.ChoiceField(
+        choices=BusinessSettings.ACChargeType.choices,
+        source="business_settings.ac_charge_type",
+        required=False,
+    )
+    ac_charge_value = serializers.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        min_value=Decimal("0.00"),
+        max_value=Decimal("10000.00"),
+        source="business_settings.ac_charge_value",
+        required=False,
+    )
     review_qr_url = serializers.URLField(
         max_length=500,
         source="business_settings.review_qr_url",
@@ -159,6 +174,8 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
             "tax_mode",
             "food_gst_percent",
             "hotel_gst_percent",
+            "ac_charge_type",
+            "ac_charge_value",
             "review_qr_url",
             "review_qr_label",
             "next_visit_offer_enabled",

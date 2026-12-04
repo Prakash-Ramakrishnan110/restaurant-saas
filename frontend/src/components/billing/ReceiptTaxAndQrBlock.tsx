@@ -5,6 +5,7 @@ import { formatRupees } from "../../utils/currency";
 interface TaxBreakdownProps {
   subtotalPaise: number;
   discountPaise?: number;
+  acChargePaise?: number;
   taxablePaise?: number;
   cgstPaise?: number;
   sgstPaise?: number;
@@ -17,6 +18,7 @@ interface TaxBreakdownProps {
 export const ReceiptTaxBreakdown: React.FC<TaxBreakdownProps> = ({
   subtotalPaise,
   discountPaise = 0,
+  acChargePaise = 0,
   taxablePaise = 0,
   cgstPaise = 0,
   sgstPaise = 0,
@@ -39,6 +41,12 @@ export const ReceiptTaxBreakdown: React.FC<TaxBreakdownProps> = ({
         <div className="flex justify-between">
           <span>Discount:</span>
           <span>-{formatRupees(discountPaise)}</span>
+        </div>
+      )}
+      {acChargePaise > 0 && (
+        <div className="flex justify-between">
+          <span>AC Charge:</span>
+          <span>+{formatRupees(acChargePaise)}</span>
         </div>
       )}
       {showGst && (

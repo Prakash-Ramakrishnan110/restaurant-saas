@@ -36,6 +36,8 @@ interface BusinessSettingsData {
   tax_mode?: "INCLUSIVE" | "EXCLUSIVE";
   food_gst_percent?: string | number;
   hotel_gst_percent?: string | number;
+  ac_charge_type?: "FIXED" | "PERCENT";
+  ac_charge_value?: string | number;
   review_qr_url?: string;
   review_qr_label?: string;
   next_visit_offer_enabled?: boolean;
@@ -80,6 +82,8 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [taxMode, setTaxMode] = useState<"INCLUSIVE" | "EXCLUSIVE">("INCLUSIVE");
   const [foodGstPercent, setFoodGstPercent] = useState("5.00");
   const [hotelGstPercent, setHotelGstPercent] = useState("12.00");
+  const [acChargeType, setAcChargeType] = useState<"FIXED" | "PERCENT">("FIXED");
+  const [acChargeValue, setAcChargeValue] = useState("0.00");
   const [reviewQrUrl, setReviewQrUrl] = useState("");
   const [reviewQrLabel, setReviewQrLabel] = useState("Scan to leave us a review");
   const [nextVisitOfferEnabled, setNextVisitOfferEnabled] = useState(true);
@@ -130,6 +134,8 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         setTaxMode(b.tax_mode || "INCLUSIVE");
         setFoodGstPercent(String(b.food_gst_percent ?? "5.00"));
         setHotelGstPercent(String(b.hotel_gst_percent ?? "12.00"));
+        setAcChargeType((b.ac_charge_type as "FIXED" | "PERCENT") || "FIXED");
+        setAcChargeValue(String(b.ac_charge_value ?? "0.00"));
         setReviewQrUrl(b.review_qr_url || "");
         setReviewQrLabel(b.review_qr_label || "Scan to leave us a review");
         setNextVisitOfferEnabled(b.next_visit_offer_enabled !== false);
@@ -255,6 +261,8 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         tax_mode: taxMode,
         food_gst_percent: Number(foodGstPercent || 0).toFixed(2),
         hotel_gst_percent: Number(hotelGstPercent || 0).toFixed(2),
+        ac_charge_type: acChargeType,
+        ac_charge_value: Math.max(0, Number(acChargeValue) || 0).toFixed(2),
         review_qr_url: reviewQrUrl.trim(),
         review_qr_label: reviewQrLabel.trim() || "Scan to leave us a review",
         next_visit_offer_enabled: nextVisitOfferEnabled,
@@ -712,6 +720,59 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                       </div>
                     </div>
                   )}
+                </div>
+
+                {/* Default AC Charge Settings */}
+                <div className="pt-2 border-t border-border/60 space-y-3">
+                  <div className="space-y-1">
+                    <label className="text-xs font-semibold text-foreground block">
+                      Default AC Charge (Optional)
+                    </label>
+                    <p className="text-[11px] text-muted-foreground">
+                      Set your default AC charge (₹ or %). Cashiers can turn{" "}
+                      <strong>+ Add AC Charge</strong> ON or OFF on each bill. Set to 0 to disable.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="branding-ac-charge-type"
+                        className="text-xs font-semibold text-foreground"
+                      >
+                        Charge Type
+                      </label>
+                      <select
+                        id="branding-ac-charge-type"
+                        value={acChargeType}
+                        onChange={(e) =>
+                          setAcChargeType(e.target.value as "FIXED" | "PERCENT")
+                        }
+                        className="w-full rounded-md border border-input bg-card p-2 text-xs min-h-[44px]"
+                      >
+                        <option value="FIXED">Fixed Amount (₹)</option>
+                        <option value="PERCENT">Percentage (% of Food Total)</option>
+                      </select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <label
+                        htmlFor="branding-ac-charge-value"
+                        className="text-xs font-semibold text-foreground"
+                      >
+                        {acChargeType === "PERCENT" ? "AC Charge (%)" : "AC Charge (₹)"}
+                      </label>
+                      <Input
+                        id="branding-ac-charge-value"
+                        type="number"
+                        min={0}
+                        max={acChargeType === "PERCENT" ? 100 : 10000}
+                        step="1"
+                        value={acChargeValue}
+                        onChange={(e) => setAcChargeValue(e.target.value)}
+                        placeholder={acChargeType === "PERCENT" ? "e.g. 10" : "e.g. 50"}
+                        className="min-h-[44px] font-mono"
+                      />
+                    </div>
+                  </div>
                 </div>
 
                 {/* Review QR Settings */}

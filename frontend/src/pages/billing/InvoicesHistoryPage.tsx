@@ -622,6 +622,7 @@ export const InvoicesHistoryPage: React.FC = () => {
                 <ReceiptTaxBreakdown
                   subtotalPaise={reprintInvoice?.subtotal_paise || 0}
                   discountPaise={reprintInvoice?.discount_paise || 0}
+                  acChargePaise={reprintInvoice?.ac_charge_paise || 0}
                   taxablePaise={reprintInvoice?.taxable_paise || 0}
                   cgstPaise={reprintInvoice?.cgst_paise || 0}
                   sgstPaise={reprintInvoice?.sgst_paise || 0}

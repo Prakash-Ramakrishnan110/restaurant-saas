@@ -281,6 +281,7 @@ class BillInvoice(BranchOwnedModel):
     invoice_number = models.CharField(max_length=64, db_index=True)
     subtotal_paise = models.BigIntegerField(default=0)
     discount_paise = models.BigIntegerField(default=0)
+    ac_charge_paise = models.BigIntegerField(default=0)
     tax_mode = models.CharField(max_length=20, blank=True, default="INCLUSIVE")
     tax_rate_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("0.00"))
     taxable_paise = models.BigIntegerField(default=0)

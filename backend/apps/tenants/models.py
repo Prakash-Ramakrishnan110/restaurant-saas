@@ -108,6 +108,10 @@ class BusinessSettings(TenantOwnedModel):
         EN = "EN", "English"
         EN_TA = "EN_TA", "English and Tamil"
 
+    class ACChargeType(models.TextChoices):
+        FIXED = "FIXED", "Fixed Amount"
+        PERCENT = "PERCENT", "Percentage"
+
     # BusinessSettings is 1-to-1 with Tenant
     tenant = models.OneToOneField(
         Tenant,
@@ -140,6 +144,16 @@ class BusinessSettings(TenantOwnedModel):
         max_digits=5,
         decimal_places=2,
         default=Decimal("12.00"),
+    )
+    ac_charge_type = models.CharField(
+        max_length=12,
+        choices=ACChargeType.choices,
+        default=ACChargeType.FIXED,
+    )
+    ac_charge_value = models.DecimalField(
+        max_digits=8,
+        decimal_places=2,
+        default=Decimal("0.00"),
     )
     review_qr_url = models.URLField(max_length=500, blank=True, default="")
     review_qr_label = models.CharField(

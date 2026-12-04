@@ -353,6 +353,8 @@ def update_business_profile(
         "tax_mode": settings.tax_mode,
         "food_gst_percent": str(settings.food_gst_percent),
         "hotel_gst_percent": str(settings.hotel_gst_percent),
+        "ac_charge_type": settings.ac_charge_type,
+        "ac_charge_value": str(settings.ac_charge_value),
         "review_qr_url": settings.review_qr_url,
         "review_qr_label": settings.review_qr_label,
     }
@@ -376,6 +378,8 @@ def update_business_profile(
         "tax_mode",
         "food_gst_percent",
         "hotel_gst_percent",
+        "ac_charge_type",
+        "ac_charge_value",
         "review_qr_url",
         "review_qr_label",
     ]
@@ -419,6 +423,8 @@ def update_business_profile(
         "tax_mode": settings.tax_mode,
         "food_gst_percent": str(settings.food_gst_percent),
         "hotel_gst_percent": str(settings.hotel_gst_percent),
+        "ac_charge_type": settings.ac_charge_type,
+        "ac_charge_value": str(settings.ac_charge_value),
         "review_qr_url": settings.review_qr_url,
         "review_qr_label": settings.review_qr_label,
     }

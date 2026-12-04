@@ -128,6 +128,10 @@ export interface BillCalculation {
   items_count: number;
   subtotal_paise: number;
   discount_paise?: number;
+  ac_charge_paise?: number;
+  default_ac_charge_paise?: number;
+  ac_charge_type?: "FIXED" | "PERCENT";
+  ac_charge_value?: string;
   tax_mode?: "INCLUSIVE" | "EXCLUSIVE";
   tax_rate_percent?: string;
   taxable_paise?: number;
@@ -235,6 +239,7 @@ export interface BillInvoice {
   invoice_number: string;
   subtotal_paise: number;
   discount_paise?: number;
+  ac_charge_paise?: number;
   tax_mode?: "INCLUSIVE" | "EXCLUSIVE";
   tax_rate_percent?: string | number;
   taxable_paise?: number;
@@ -277,6 +282,8 @@ export interface SettleBillPayload {
   payment_reference?: string;
   amount_tendered_paise?: number;
   discount_paise?: number;
+  apply_ac_charge?: boolean;
+  ac_charge_paise?: number;
   customer_id?: string | null;
   redeem_loyalty_points?: number;
   notes?: string;
@@ -371,9 +378,12 @@ export const ordersApi = {
   bumpKDSTicket: (orderId: string) =>
     apiClient.post<{ order_id: string; status: string }>(`/orders/kds/${orderId}/bump/`),
 
-  getSessionBill: (sessionId: string, bySeat = false) =>
+  getSessionBill: (sessionId: string, bySeat = false, applyAcCharge = false) =>
     apiClient.get<BillCalculation>(`/orders/billing/session/${sessionId}/`, {
-      params: bySeat ? { by: "seat" } : undefined,
+      params: {
+        ...(bySeat ? { by: "seat" } : {}),
+        ...(applyAcCharge ? { ac_charge: "true" } : {}),
+      },
     }),
 
   getTableSessionBill: (sessionId: string, bySeat = true) =>
