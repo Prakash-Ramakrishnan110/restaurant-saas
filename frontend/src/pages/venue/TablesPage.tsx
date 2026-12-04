@@ -18,6 +18,7 @@ import {
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
+import { TableChairsVisual } from "../../components/venue/TableChairsVisual";
 import {
   Dialog,
   DialogContent,
@@ -1014,6 +1015,21 @@ export const TablesPage: React.FC = () => {
                   />
                 </div>
               </div>
+
+              {/* Live Seat Preview */}
+              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-muted/20 border border-border/50">
+                <span className="text-[11px] font-semibold text-muted-foreground mb-1">
+                  Seat Layout Preview ({bulkForm.capacity} Seats •{" "}
+                  {bulkLocation === "OUTDOOR" ? "Outdoor" : "Indoor"})
+                </span>
+                <TableChairsVisual
+                  label={(bulkForm.prefix || "T") + (bulkForm.start_number || 1)}
+                  shape={bulkForm.shape}
+                  capacity={bulkForm.capacity}
+                  status="AVAILABLE"
+                  size="sm"
+                />
+              </div>
             </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setIsBulkOpen(false)}>
@@ -1177,6 +1193,21 @@ export const TablesPage: React.FC = () => {
                     className="w-full rounded-md border border-input bg-card px-2 text-center font-semibold h-10"
                   />
                 </div>
+              </div>
+
+              {/* Live Seat Preview */}
+              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-muted/20 border border-border/50">
+                <span className="text-[11px] font-semibold text-muted-foreground mb-1">
+                  Seat Layout Preview ({singleForm.capacity} Seats •{" "}
+                  {singleLocation === "OUTDOOR" ? "Outdoor" : "Indoor"})
+                </span>
+                <TableChairsVisual
+                  label={singleForm.label.trim() || "T1"}
+                  shape={singleForm.shape}
+                  capacity={singleForm.capacity}
+                  status="AVAILABLE"
+                  size="sm"
+                />
               </div>
 
               <div className="pt-1 text-center">

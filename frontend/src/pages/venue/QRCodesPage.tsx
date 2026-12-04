@@ -427,9 +427,23 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           | Array<{ id: string; area_type?: string; is_active?: boolean }>
         >(`/service-areas/?branch_id=${activeBranchId}&is_active=true`);
         const areas = Array.isArray(areaRes.data) ? areaRes.data : areaRes.data?.results || [];
-        const preferred =
-          areas.find((a) => a.area_type === "COUNTER" || a.area_type === "TAKEAWAY") || areas[0];
-        if (preferred?.id) serviceAreaId = preferred.id;
+        const preferred = areas.find(
+          (a) => a.area_type === "TAKEAWAY" || a.area_type === "COUNTER"
+        );
+        if (preferred?.id) {
+          serviceAreaId = preferred.id;
+        } else {
+          try {
+            const createdArea = await apiClient.post<{ id?: string }>("/service-areas/", {
+              branch: activeBranchId,
+              name: "Parcel Counter",
+              area_type: "TAKEAWAY",
+            });
+            if (createdArea.data?.id) serviceAreaId = createdArea.data.id;
+          } catch {
+            // Fall back to branch-level Parcel/Counter QR if user lacks area.manage permission
+          }
+        }
       } catch {
         // Proceed with branch-level counter QR if service-areas lookup fails
       }
@@ -440,7 +454,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         ...(serviceAreaId ? { service_area_id: serviceAreaId } : {}),
       });
       await fetchQrCodes();
-      setSuccessMessage("Counter QR code generated and ready to print!");
+      setSuccessMessage("Parcel / Counter QR code generated and ready to print!");
     } catch (err: unknown) {
       const apiErr = err as { error?: { message?: string }; message?: string };
       setErrorMessage(

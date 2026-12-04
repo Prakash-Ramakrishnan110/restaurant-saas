@@ -364,9 +364,14 @@ export function resolveTableIdentity(options: {
   } else if (type === "COUNTER") {
     const match = rawLabel.match(/^Counter\s*([0-9A-Za-z_-]+)$/i) || rawLabel.match(/^([0-9]+)$/);
     const cNum = numberStr || (match ? match[1] : rawLabel);
-    numberHeading = cNum.toUpperCase().startsWith("COUNTER")
-      ? cNum.toUpperCase()
-      : `COUNTER NO. ${cNum.toUpperCase()}`;
+    const upper = cNum.toUpperCase();
+    if (!upper || upper === "COUNTER") {
+      numberHeading = "PARCEL COUNTER";
+    } else if (upper.includes("PARCEL") || upper.includes("TAKEAWAY") || upper.startsWith("COUNTER")) {
+      numberHeading = upper;
+    } else {
+      numberHeading = `COUNTER NO. ${upper}`;
+    }
     tamilHeading = `கவுண்டர் எண்: ${cNum}`;
   } else {
     const matchT = rawLabel.match(/^T([0-9]+)$/i);
