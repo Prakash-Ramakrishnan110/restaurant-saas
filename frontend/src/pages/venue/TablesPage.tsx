@@ -11,11 +11,13 @@ import {
   Trash2,
   Armchair,
   Bed,
+  Home,
+  Trees,
+  CheckCircle2,
 } from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
-import { TableChairsVisual } from "../../components/venue/TableChairsVisual";
 import {
   Dialog,
   DialogContent,
@@ -41,6 +43,22 @@ function extractTableError(err: any): string {
   return mapBackendErrorCode(err);
 }
 
+function isOutdoorSectionType(sectionType?: string): boolean {
+  return (
+    sectionType === "OUTDOOR" ||
+    sectionType === "GARDEN_HUTS" ||
+    sectionType === "DHABA_LAWN"
+  );
+}
+
+function suggestNextTableLabel(label: string): string {
+  const match = label.trim().match(/^(.*?)(\d+)$/);
+  if (!match) return "";
+  const [, prefix, numStr] = match;
+  const nextNum = String(Number(numStr) + 1).padStart(numStr.length, "0");
+  return `${prefix}${nextNum}`;
+}
+
 export interface DiningTableItem {
   id: string;
   label: string;
@@ -55,6 +73,7 @@ export interface DiningTableItem {
   section: {
     id: string;
     name: string;
+    section_type?: string;
     service_area?: {
       id: string;
       name: string;
@@ -97,6 +116,12 @@ export const TablesPage: React.FC = () => {
   const [deactivateTarget, setDeactivateTarget] = useState<DiningTableItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DiningTableItem | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
+  const [modalError, setModalError] = useState<string | null>(null);
+  const [lastAddedLabel, setLastAddedLabel] = useState<string | null>(null);
+
+  // Location toggle (Indoor / Outdoor)
+  const [bulkLocation, setBulkLocation] = useState<"INDOOR" | "OUTDOOR">("INDOOR");
+  const [singleLocation, setSingleLocation] = useState<"INDOOR" | "OUTDOOR">("INDOOR");
 
   // Bulk form
   const [bulkForm, setBulkForm] = useState({
@@ -170,6 +195,60 @@ export const TablesPage: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedAreaId, selectedSectionId, selectedStatus, searchQuery, activeTenant?.tenant_id]);
 
+  const getMatchingSections = (location: "INDOOR" | "OUTDOOR") => {
+    const active = sections.filter((s) => s.is_active !== false);
+    return active.filter((s) =>
+      location === "OUTDOOR"
+        ? isOutdoorSectionType(s.section_type)
+        : !isOutdoorSectionType(s.section_type)
+    );
+  };
+
+  const resolveOrCreateSection = async (
+    location: "INDOOR" | "OUTDOOR",
+    explicitSectionId?: string
+  ): Promise<{ id: string; branch: string }> => {
+    if (explicitSectionId) {
+      const existing = sections.find((s) => s.id === explicitSectionId);
+      if (existing) return { id: existing.id, branch: existing.branch || "" };
+    }
+
+    const matching = getMatchingSections(location);
+    const preferred = matching.find((s) => s.section_type === location) || matching[0];
+    if (preferred) {
+      return { id: preferred.id, branch: preferred.branch || "" };
+    }
+
+    // Auto-create an Indoor or Outdoor section so the user never gets blocked
+    let targetArea =
+      areas.find((a) =>
+        location === "OUTDOOR" ? a.area_type === "OUTDOOR" : a.area_type === "DINING"
+      ) || areas[0];
+
+    if (!targetArea) {
+      const branchRes = await apiClient.get<any>("/branches/");
+      const branches = branchRes.data?.results || branchRes.data || [];
+      const branchId = branches[0]?.id;
+      if (!branchId) {
+        throw new Error("Please create a branch first before adding tables.");
+      }
+      const areaRes = await apiClient.post<any>("/service-areas/", {
+        branch: branchId,
+        name: location === "OUTDOOR" ? "Outdoor Area" : "Dining Area",
+        area_type: location === "OUTDOOR" ? "OUTDOOR" : "DINING",
+      });
+      targetArea = areaRes.data;
+    }
+
+    const secRes = await apiClient.post<any>("/sections/", {
+      branch: targetArea.branch,
+      service_area: targetArea.id,
+      name: location === "OUTDOOR" ? "Outdoor" : "Indoor",
+      section_type: location,
+    });
+    return { id: secRes.data.id, branch: secRes.data.branch || targetArea.branch };
+  };
+
   // Bulk label preview computation
   const getBulkPreviewString = () => {
     const count = Math.min(Math.max(bulkForm.count, 1), 100);
@@ -183,15 +262,49 @@ export const TablesPage: React.FC = () => {
 
   const handleBulkSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!bulkForm.section_id) return;
     setActionLoading(true);
-    setErrorMessage(null);
+    setModalError(null);
     try {
-      await apiClient.post("/tables/bulk-create/", bulkForm);
+      const resolved = await resolveOrCreateSection(bulkLocation, bulkForm.section_id);
+      await apiClient.post("/tables/bulk-create/", {
+        ...bulkForm,
+        section_id: resolved.id,
+      });
       setIsBulkOpen(false);
       await fetchData();
     } catch (err: any) {
-      setErrorMessage(extractTableError(err));
+      setModalError(err?.message && !err?.response ? err.message : extractTableError(err));
+    } finally {
+      setActionLoading(false);
+    }
+  };
+
+  const submitSingleTable = async (keepOpen: boolean) => {
+    if (!singleForm.label.trim()) return;
+    setActionLoading(true);
+    setModalError(null);
+    try {
+      const resolved = await resolveOrCreateSection(singleLocation, singleForm.section_id);
+      const createdLabel = singleForm.label.trim();
+      await apiClient.post("/tables/", {
+        ...singleForm,
+        label: createdLabel,
+        branch: resolved.branch,
+        section: resolved.id,
+      });
+      if (keepOpen) {
+        setLastAddedLabel(createdLabel);
+        setSingleForm((prev) => ({
+          ...prev,
+          section_id: resolved.id,
+          label: suggestNextTableLabel(createdLabel),
+        }));
+      } else {
+        setIsAddOpen(false);
+      }
+      await fetchData();
+    } catch (err: any) {
+      setModalError(err?.message && !err?.response ? err.message : extractTableError(err));
     } finally {
       setActionLoading(false);
     }
@@ -199,24 +312,7 @@ export const TablesPage: React.FC = () => {
 
   const handleSingleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!singleForm.section_id) return;
-    setActionLoading(true);
-    setErrorMessage(null);
-    try {
-      // Find branch from selected section
-      const sec = sections.find((s) => s.id === singleForm.section_id);
-      await apiClient.post("/tables/", {
-        ...singleForm,
-        branch: sec?.branch || "",
-        section: singleForm.section_id,
-      });
-      setIsAddOpen(false);
-      await fetchData();
-    } catch (err: any) {
-      setErrorMessage(extractTableError(err));
-    } finally {
-      setActionLoading(false);
-    }
+    await submitSingleTable(false);
   };
 
   const handleStatusChange = async (table: DiningTableItem, newStatus: string) => {
@@ -355,29 +451,47 @@ export const TablesPage: React.FC = () => {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    const active = sections.filter((s) => s.is_active !== false);
+                    const defaultLoc: "INDOOR" | "OUTDOOR" =
+                      getMatchingSections("INDOOR").length > 0
+                        ? "INDOOR"
+                        : getMatchingSections("OUTDOOR").length > 0
+                          ? "OUTDOOR"
+                          : "INDOOR";
+                    const matching = getMatchingSections(defaultLoc);
+                    setBulkLocation(defaultLoc);
+                    setModalError(null);
                     setBulkForm({
                       ...bulkForm,
-                      section_id: active[0]?.id || sections[0]?.id || "",
+                      section_id: matching[0]?.id || "",
                     });
                     setIsBulkOpen(true);
                   }}
-                  disabled={loading || sections.length === 0}
+                  disabled={loading}
                   className="min-h-[44px]"
                 >
                   <Copy className="w-4 h-4 mr-1.5" />
-                  {t("tables.bulkCreate")}
+                  Add Multiple Tables
                 </Button>
                 <Button
                   onClick={() => {
-                    const active = sections.filter((s) => s.is_active !== false);
+                    const defaultLoc: "INDOOR" | "OUTDOOR" =
+                      getMatchingSections("INDOOR").length > 0
+                        ? "INDOOR"
+                        : getMatchingSections("OUTDOOR").length > 0
+                          ? "OUTDOOR"
+                          : "INDOOR";
+                    const matching = getMatchingSections(defaultLoc);
+                    setSingleLocation(defaultLoc);
+                    setModalError(null);
+                    setLastAddedLabel(null);
                     setSingleForm({
                       ...singleForm,
-                      section_id: active[0]?.id || sections[0]?.id || "",
+                      label: "",
+                      section_id: matching[0]?.id || "",
                     });
                     setIsAddOpen(true);
                   }}
-                  disabled={loading || sections.length === 0}
+                  disabled={loading}
                   className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px]"
                 >
                   <Plus className="w-4 h-4 mr-1.5" />
@@ -525,10 +639,53 @@ export const TablesPage: React.FC = () => {
         <Card>
           <CardContent className="p-12 text-center">
             <Utensils className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
-            <h3 className="text-base font-bold text-foreground">No tables match your filter</h3>
+            <h3 className="text-base font-bold text-foreground">
+              {tables.length === 0 && !selectedAreaId && !selectedSectionId && !selectedStatus && !searchQuery
+                ? "No tables added yet"
+                : "No tables match your filter"}
+            </h3>
             <p className="text-xs text-muted-foreground mt-1">
-              Try resetting filters or adding new dining tables.
+              {tables.length === 0 && !selectedAreaId && !selectedSectionId && !selectedStatus && !searchQuery
+                ? "Add your first Indoor or Outdoor table in seconds."
+                : "Try resetting filters or adding new dining tables."}
             </p>
+            {canManage && (
+              <div className="flex items-center justify-center gap-2 mt-4 flex-wrap">
+                <Button
+                  onClick={() => {
+                    setSingleLocation("INDOOR");
+                    setModalError(null);
+                    setLastAddedLabel(null);
+                    setSingleForm({
+                      ...singleForm,
+                      label: "",
+                      section_id: getMatchingSections("INDOOR")[0]?.id || "",
+                    });
+                    setIsAddOpen(true);
+                  }}
+                  className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px]"
+                >
+                  <Plus className="w-4 h-4 mr-1.5" />
+                  Add Table
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setBulkLocation("INDOOR");
+                    setModalError(null);
+                    setBulkForm({
+                      ...bulkForm,
+                      section_id: getMatchingSections("INDOOR")[0]?.id || "",
+                    });
+                    setIsBulkOpen(true);
+                  }}
+                  className="min-h-[44px]"
+                >
+                  <Copy className="w-4 h-4 mr-1.5" />
+                  Add Multiple Tables
+                </Button>
+              </div>
+            )}
           </CardContent>
         </Card>
       ) : (
@@ -537,7 +694,7 @@ export const TablesPage: React.FC = () => {
             <thead>
               <tr className="border-b border-border bg-muted/30 text-muted-foreground font-semibold">
                 <th className="p-3.5">Label</th>
-                <th className="p-3.5">Section</th>
+                <th className="p-3.5">Location</th>
                 <th className="p-3.5">Seats</th>
                 <th className="p-3.5">Type & Shape</th>
                 <th className="p-3.5">Status</th>
@@ -556,7 +713,26 @@ export const TablesPage: React.FC = () => {
                       </span>
                     )}
                   </td>
-                  <td className="p-3.5 text-muted-foreground">{table.section?.name || "-"}</td>
+                  <td className="p-3.5 text-muted-foreground">
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      <span
+                        className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold ${
+                          isOutdoorSectionType(table.section?.section_type)
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                            : "bg-sky-500/10 text-sky-700 dark:text-sky-300"
+                        }`}
+                      >
+                        {isOutdoorSectionType(table.section?.section_type) ? "Outdoor" : "Indoor"}
+                      </span>
+                      {table.section?.name &&
+                        table.section.name.toLowerCase() !== "indoor" &&
+                        table.section.name.toLowerCase() !== "outdoor" && (
+                          <span className="text-xs text-muted-foreground">
+                            ({table.section.name})
+                          </span>
+                        )}
+                    </div>
+                  </td>
                   <td className="p-3.5 font-medium">
                     <div className="flex items-center gap-1.5">
                       <Armchair className="w-3.5 h-3.5 text-muted-foreground" />
@@ -665,42 +841,94 @@ export const TablesPage: React.FC = () => {
         <DialogContent className="max-w-md">
           <form onSubmit={handleBulkSubmit}>
             <DialogHeader>
-              <DialogTitle>
-                {isHotelVenue ? "Bulk Create Dining Tables" : t("tables.bulkCreate")}
-              </DialogTitle>
+              <DialogTitle>Add Multiple Tables</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4 text-xs">
+              {modalError && (
+                <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive font-medium">
+                  {modalError}
+                </div>
+              )}
+
+              {/* Indoor / Outdoor Toggle */}
               <div>
-                <label className="font-semibold block mb-1 text-foreground">Section *</label>
-                <select
-                  required
-                  value={bulkForm.section_id}
-                  onChange={(e) => setBulkForm({ ...bulkForm, section_id: e.target.value })}
-                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
-                >
-                  {sections.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.is_active === false}>
-                      {s.name}
-                      {s.is_active === false ? " (Inactive)" : ""}
-                    </option>
-                  ))}
-                </select>
+                <label className="font-semibold block mb-1.5 text-foreground">
+                  Where are these tables? *
+                </label>
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkLocation("INDOOR");
+                      setBulkForm({
+                        ...bulkForm,
+                        section_id: getMatchingSections("INDOOR")[0]?.id || "",
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-lg border p-3 font-bold transition min-h-[44px] ${
+                      bulkLocation === "INDOOR"
+                        ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted/40"
+                    }`}
+                  >
+                    <Home className="w-4 h-4" />
+                    Indoor
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkLocation("OUTDOOR");
+                      setBulkForm({
+                        ...bulkForm,
+                        section_id: getMatchingSections("OUTDOOR")[0]?.id || "",
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-lg border p-3 font-bold transition min-h-[44px] ${
+                      bulkLocation === "OUTDOOR"
+                        ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted/40"
+                    }`}
+                  >
+                    <Trees className="w-4 h-4" />
+                    Outdoor
+                  </button>
+                </div>
               </div>
+
+              {getMatchingSections(bulkLocation).length > 1 && (
+                <div>
+                  <label className="font-semibold block mb-1 text-muted-foreground">
+                    Section (Optional)
+                  </label>
+                  <select
+                    value={bulkForm.section_id}
+                    onChange={(e) => setBulkForm({ ...bulkForm, section_id: e.target.value })}
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    {getMatchingSections(bulkLocation).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
                   <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.prefix")}
+                    Prefix
                   </label>
                   <input
                     value={bulkForm.prefix}
                     onChange={(e) => setBulkForm({ ...bulkForm, prefix: e.target.value })}
+                    placeholder="T"
                     className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                   />
                 </div>
                 <div>
                   <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.startNumber")}
+                    Start From
                   </label>
                   <input
                     type="number"
@@ -714,7 +942,7 @@ export const TablesPage: React.FC = () => {
                 </div>
                 <div>
                   <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.count")}
+                    How Many
                   </label>
                   <input
                     type="number"
@@ -730,106 +958,56 @@ export const TablesPage: React.FC = () => {
               {/* Label Preview */}
               <div className="p-3 rounded-lg bg-muted/40 border border-border text-xs">
                 <span className="font-bold text-muted-foreground block mb-0.5">
-                  {t("tables.bulkPreview")}:
+                  Will create:
                 </span>
                 <span className="font-mono text-primary font-bold">{getBulkPreviewString()}</span>
               </div>
 
-              {/* Seating Presets */}
+              {/* Seats */}
               <div>
-                <label className="font-semibold block mb-1 text-foreground flex items-center gap-1.5">
+                <label className="font-semibold block mb-1.5 text-foreground flex items-center gap-1.5">
                   <Armchair className="w-3.5 h-3.5 text-[#FF6A00]" />
-                  Seating Preset (Chairs)
+                  Seats per Table
                 </label>
-                <div className="grid grid-cols-4 gap-1.5 mb-2">
-                  <Button
-                    type="button"
-                    variant={bulkForm.capacity === 4 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBulkForm({ ...bulkForm, capacity: 4, shape: "SQUARE" })}
-                    className={`h-8 text-xs font-bold ${
-                      bulkForm.capacity === 4 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    4-Seater
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={bulkForm.capacity === 6 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBulkForm({ ...bulkForm, capacity: 6, shape: "RECTANGLE" })}
-                    className={`h-8 text-xs font-bold ${
-                      bulkForm.capacity === 6 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    6-Seater
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={bulkForm.capacity === 2 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBulkForm({ ...bulkForm, capacity: 2, shape: "SQUARE" })}
-                    className={`h-8 text-xs font-bold ${
-                      bulkForm.capacity === 2 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    2-Seater
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={bulkForm.capacity === 8 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setBulkForm({ ...bulkForm, capacity: 8, shape: "RECTANGLE" })}
-                    className={`h-8 text-xs font-bold ${
-                      bulkForm.capacity === 8 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    8-Seater
-                  </Button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.seats")} / Chairs
-                  </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[2, 4, 6, 8].map((cap) => (
+                    <Button
+                      key={cap}
+                      type="button"
+                      variant={bulkForm.capacity === cap ? "default" : "outline"}
+                      size="sm"
+                      onClick={() =>
+                        setBulkForm({
+                          ...bulkForm,
+                          capacity: cap,
+                          shape: cap >= 6 ? "RECT" : "SQUARE",
+                        })
+                      }
+                      className={`h-10 text-xs font-bold ${
+                        bulkForm.capacity === cap
+                          ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]"
+                          : ""
+                      }`}
+                    >
+                      {cap} Seats
+                    </Button>
+                  ))}
                   <input
                     type="number"
                     min="1"
+                    aria-label="Custom seats"
                     value={bulkForm.capacity}
-                    onChange={(e) => setBulkForm({ ...bulkForm, capacity: Number(e.target.value) })}
-                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                    onChange={(e) => {
+                      const cap = Math.max(1, Number(e.target.value) || 1);
+                      setBulkForm({
+                        ...bulkForm,
+                        capacity: cap,
+                        shape: cap >= 6 ? "RECT" : "SQUARE",
+                      });
+                    }}
+                    className="w-full rounded-md border border-input bg-card px-2 text-center font-semibold h-10"
                   />
                 </div>
-                <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.shape")}
-                  </label>
-                  <select
-                    value={bulkForm.shape}
-                    onChange={(e) => setBulkForm({ ...bulkForm, shape: e.target.value })}
-                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
-                  >
-                    <option value="SQUARE">Square</option>
-                    <option value="ROUND">Round</option>
-                    <option value="RECTANGLE">Rectangle</option>
-                  </select>
-                </div>
-              </div>
-
-              {/* Live Visual Preview */}
-              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-muted/20 border border-border/50">
-                <span className="text-[11px] font-semibold text-muted-foreground mb-1">
-                  Live Seating Preview ({bulkForm.capacity} Chairs)
-                </span>
-                <TableChairsVisual
-                  label={bulkForm.prefix + (bulkForm.start_number || 1)}
-                  shape={bulkForm.shape}
-                  capacity={bulkForm.capacity}
-                  status="AVAILABLE"
-                  size="sm"
-                />
               </div>
             </div>
             <DialogFooter>
@@ -841,7 +1019,7 @@ export const TablesPage: React.FC = () => {
                 disabled={actionLoading}
                 className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px]"
               >
-                {actionLoading ? t("common.saving") : t("common.save")}
+                {actionLoading ? t("common.saving") : `Create ${bulkForm.count || 1} Tables`}
               </Button>
             </DialogFooter>
           </form>
@@ -856,149 +1034,184 @@ export const TablesPage: React.FC = () => {
               <DialogTitle>{isHotelVenue ? "Add Dining Table" : t("tables.addTable")}</DialogTitle>
             </DialogHeader>
             <div className="space-y-4 py-4 text-xs">
-              <div>
-                <label className="font-semibold block mb-1 text-foreground">Section *</label>
-                <select
-                  required
-                  value={singleForm.section_id}
-                  onChange={(e) => setSingleForm({ ...singleForm, section_id: e.target.value })}
-                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
-                >
-                  {sections.map((s) => (
-                    <option key={s.id} value={s.id} disabled={s.is_active === false}>
-                      {s.name}
-                      {s.is_active === false ? " (Inactive)" : ""}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              {lastAddedLabel && (
+                <div className="p-2.5 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold flex items-center gap-2">
+                  <CheckCircle2 className="w-4 h-4 flex-shrink-0" />
+                  <span>
+                    Added <strong>{lastAddedLabel}</strong>! Enter the next table name below.
+                  </span>
+                </div>
+              )}
+
+              {modalError && (
+                <div className="p-2.5 rounded-lg bg-destructive/10 border border-destructive/30 text-destructive font-medium">
+                  {modalError}
+                </div>
+              )}
 
               <div>
                 <label className="font-semibold block mb-1 text-foreground">
-                  {t("tables.label")} *
+                  Table Name / Number *
                 </label>
                 <input
                   required
+                  autoFocus
                   value={singleForm.label}
                   onChange={(e) => setSingleForm({ ...singleForm, label: e.target.value })}
-                  placeholder="e.g. T15 or VIP-1"
-                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  placeholder="e.g. T1, Table 1, Hut 1"
+                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px] text-sm font-semibold"
                 />
               </div>
 
-              {/* Seating Presets */}
+              {/* Indoor / Outdoor Toggle */}
               <div>
-                <label className="font-semibold block mb-1 text-foreground flex items-center gap-1.5">
-                  <Armchair className="w-3.5 h-3.5 text-[#FF6A00]" />
-                  Seating Preset (Chairs)
+                <label className="font-semibold block mb-1.5 text-foreground">
+                  Indoor or Outdoor *
                 </label>
-                <div className="grid grid-cols-4 gap-1.5 mb-2">
-                  <Button
+                <div className="grid grid-cols-2 gap-2">
+                  <button
                     type="button"
-                    variant={singleForm.capacity === 4 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setSingleForm({ ...singleForm, capacity: 4, shape: "SQUARE" })}
-                    className={`h-8 text-xs font-bold ${
-                      singleForm.capacity === 4 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
+                    onClick={() => {
+                      setSingleLocation("INDOOR");
+                      setSingleForm({
+                        ...singleForm,
+                        section_id: getMatchingSections("INDOOR")[0]?.id || "",
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-lg border p-3 font-bold transition min-h-[44px] ${
+                      singleLocation === "INDOOR"
+                        ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted/40"
                     }`}
                   >
-                    4-Seater
-                  </Button>
-                  <Button
+                    <Home className="w-4 h-4" />
+                    Indoor
+                  </button>
+                  <button
                     type="button"
-                    variant={singleForm.capacity === 6 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() =>
-                      setSingleForm({ ...singleForm, capacity: 6, shape: "RECTANGLE" })
-                    }
-                    className={`h-8 text-xs font-bold ${
-                      singleForm.capacity === 6 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
+                    onClick={() => {
+                      setSingleLocation("OUTDOOR");
+                      setSingleForm({
+                        ...singleForm,
+                        section_id: getMatchingSections("OUTDOOR")[0]?.id || "",
+                      });
+                    }}
+                    className={`flex items-center justify-center gap-2 rounded-lg border p-3 font-bold transition min-h-[44px] ${
+                      singleLocation === "OUTDOOR"
+                        ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]"
+                        : "border-border bg-card text-muted-foreground hover:bg-muted/40"
                     }`}
                   >
-                    6-Seater
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={singleForm.capacity === 2 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() => setSingleForm({ ...singleForm, capacity: 2, shape: "SQUARE" })}
-                    className={`h-8 text-xs font-bold ${
-                      singleForm.capacity === 2 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    2-Seater
-                  </Button>
-                  <Button
-                    type="button"
-                    variant={singleForm.capacity === 8 ? "default" : "outline"}
-                    size="sm"
-                    onClick={() =>
-                      setSingleForm({ ...singleForm, capacity: 8, shape: "RECTANGLE" })
-                    }
-                    className={`h-8 text-xs font-bold ${
-                      singleForm.capacity === 8 ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
-                    }`}
-                  >
-                    8-Seater
-                  </Button>
+                    <Trees className="w-4 h-4" />
+                    Outdoor
+                  </button>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-2">
+              {getMatchingSections(singleLocation).length > 1 && (
                 <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.seats")} / Chairs
+                  <label className="font-semibold block mb-1 text-muted-foreground">
+                    Section (Optional)
                   </label>
+                  <select
+                    value={singleForm.section_id}
+                    onChange={(e) => setSingleForm({ ...singleForm, section_id: e.target.value })}
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    {getMatchingSections(singleLocation).map((s) => (
+                      <option key={s.id} value={s.id}>
+                        {s.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              )}
+
+              {/* Seats */}
+              <div>
+                <label className="font-semibold block mb-1.5 text-foreground flex items-center gap-1.5">
+                  <Armchair className="w-3.5 h-3.5 text-[#FF6A00]" />
+                  Seats
+                </label>
+                <div className="grid grid-cols-5 gap-1.5">
+                  {[2, 4, 6, 8].map((cap) => (
+                    <Button
+                      key={cap}
+                      type="button"
+                      variant={singleForm.capacity === cap ? "default" : "outline"}
+                      size="sm"
+                      onClick={() =>
+                        setSingleForm({
+                          ...singleForm,
+                          capacity: cap,
+                          shape: cap >= 6 ? "RECT" : "SQUARE",
+                        })
+                      }
+                      className={`h-10 text-xs font-bold ${
+                        singleForm.capacity === cap
+                          ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]"
+                          : ""
+                      }`}
+                    >
+                      {cap} Seats
+                    </Button>
+                  ))}
                   <input
                     type="number"
                     min="1"
+                    aria-label="Custom seats"
                     value={singleForm.capacity}
-                    onChange={(e) =>
-                      setSingleForm({ ...singleForm, capacity: Number(e.target.value) })
-                    }
-                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                    onChange={(e) => {
+                      const cap = Math.max(1, Number(e.target.value) || 1);
+                      setSingleForm({
+                        ...singleForm,
+                        capacity: cap,
+                        shape: cap >= 6 ? "RECT" : "SQUARE",
+                      });
+                    }}
+                    className="w-full rounded-md border border-input bg-card px-2 text-center font-semibold h-10"
                   />
-                </div>
-                <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    {t("tables.shape")}
-                  </label>
-                  <select
-                    value={singleForm.shape}
-                    onChange={(e) => setSingleForm({ ...singleForm, shape: e.target.value })}
-                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
-                  >
-                    <option value="SQUARE">Square</option>
-                    <option value="ROUND">Round</option>
-                    <option value="RECTANGLE">Rectangle</option>
-                  </select>
                 </div>
               </div>
 
-              {/* Live Preview */}
-              <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-muted/20 border border-border/50">
-                <span className="text-[11px] font-semibold text-muted-foreground mb-1">
-                  Live Seating Preview ({singleForm.capacity} Chairs)
-                </span>
-                <TableChairsVisual
-                  label={singleForm.label || "T-NEW"}
-                  shape={singleForm.shape}
-                  capacity={singleForm.capacity}
-                  status="AVAILABLE"
-                  size="md"
-                />
+              <div className="pt-1 text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsAddOpen(false);
+                    setBulkLocation(singleLocation);
+                    setModalError(null);
+                    setBulkForm({
+                      ...bulkForm,
+                      section_id: getMatchingSections(singleLocation)[0]?.id || "",
+                    });
+                    setIsBulkOpen(true);
+                  }}
+                  className="text-xs font-semibold text-[#FF6A00] hover:underline"
+                >
+                  Adding many tables? Create Multiple Tables at once →
+                </button>
               </div>
             </div>
-            <DialogFooter>
+            <DialogFooter className="gap-2 sm:gap-2">
               <Button type="button" variant="outline" onClick={() => setIsAddOpen(false)}>
                 {t("common.cancel")}
               </Button>
               <Button
+                type="button"
+                variant="outline"
+                disabled={actionLoading || !singleForm.label.trim()}
+                onClick={() => submitSingleTable(true)}
+                className="min-h-[44px] font-semibold"
+              >
+                Save &amp; Add Another
+              </Button>
+              <Button
                 type="submit"
-                disabled={actionLoading}
+                disabled={actionLoading || !singleForm.label.trim()}
                 className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px]"
               >
-                {actionLoading ? t("common.saving") : t("common.save")}
+                {actionLoading ? t("common.saving") : "Save Table"}
               </Button>
             </DialogFooter>
           </form>
