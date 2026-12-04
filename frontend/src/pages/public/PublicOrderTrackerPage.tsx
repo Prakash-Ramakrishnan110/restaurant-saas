@@ -34,6 +34,7 @@ import { formatRupees } from "../../utils/currency";
 import { playReadyAlert } from "../../utils/soundAlerts";
 import { soundEngine } from "../../sound/engine";
 import { CustomerWaitHub } from "../../components/public/CustomerWaitHub";
+import { StampLottiePlayer } from "../../components/public/StampLottiePlayer";
 import { PUBLIC_QR_COPY, CustomerLang, getCustomerInitialLang } from "./publicQrStrings";
 
 const TERMINAL_STATUSES = new Set(["BILLED", "COMPLETED", "CANCELLED"]);
@@ -882,91 +883,11 @@ export const PublicOrderTrackerPage: React.FC = () => {
                   {claimedStampCard ? (
                     <div className="space-y-3">
                       {stampAnimMode !== "none" && (
-                        <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white dark:from-card dark:to-card border border-[#FF6A00]/30 p-4 text-center space-y-2 shadow-sm overflow-hidden">
-                          <style>{`
-                            @keyframes smfStampDrop {
-                              0% { transform: translateY(-24px) scale(1.4) rotate(-12deg); opacity: 0; }
-                              55% { transform: translateY(2px) scale(0.94) rotate(3deg); opacity: 1; }
-                              78% { transform: translateY(-2px) scale(1.05) rotate(-1deg); }
-                              100% { transform: translateY(0) scale(1) rotate(0deg); opacity: 1; }
-                            }
-                            @keyframes smfStampRipple {
-                              0% { transform: scale(0.65); opacity: 0.7; }
-                              100% { transform: scale(1.7); opacity: 0; }
-                            }
-                            @keyframes smfDrawStroke {
-                              0% { stroke-dashoffset: 36; }
-                              100% { stroke-dashoffset: 0; }
-                            }
-                            @keyframes smfRaysPop {
-                              0% { transform: scale(0.4); opacity: 0; }
-                              45% { transform: scale(1.08); opacity: 1; }
-                              100% { transform: scale(1.18); opacity: 0; }
-                            }
-                          `}</style>
-                          <div className="relative h-24 w-24 mx-auto flex items-center justify-center">
-                            <span
-                              className={`absolute inset-2 rounded-full border-2 ${
-                                stampAnimMode === "reward"
-                                  ? "border-emerald-400"
-                                  : "border-[#FF6A00]"
-                              }`}
-                              style={{ animation: "smfStampRipple 1.1s ease-out infinite" }}
-                            />
-                            <svg
-                              viewBox="0 0 96 96"
-                              className="absolute inset-0 h-24 w-24 pointer-events-none"
-                              style={{ animation: "smfRaysPop 0.9s ease-out 0.15s forwards" }}
-                            >
-                              <g
-                                stroke={stampAnimMode === "reward" ? "#10B981" : "#FF6A00"}
-                                strokeWidth="2.5"
-                                strokeLinecap="round"
-                              >
-                                <line x1="48" y1="4" x2="48" y2="12" />
-                                <line x1="48" y1="84" x2="48" y2="92" />
-                                <line x1="4" y1="48" x2="12" y2="48" />
-                                <line x1="84" y1="48" x2="92" y2="48" />
-                                <line x1="17" y1="17" x2="23" y2="23" />
-                                <line x1="73" y1="73" x2="79" y2="79" />
-                                <line x1="79" y1="17" x2="73" y2="23" />
-                                <line x1="23" y1="73" x2="17" y2="79" />
-                              </g>
-                            </svg>
-                            <div
-                              className={`relative h-16 w-16 rounded-full flex items-center justify-center shadow-lg ${
-                                stampAnimMode === "reward"
-                                  ? "bg-gradient-to-br from-emerald-500 to-amber-500 text-white"
-                                  : "bg-gradient-to-br from-[#FF6A00] to-amber-500 text-white"
-                              }`}
-                              style={{
-                                animation:
-                                  "smfStampDrop 0.6s cubic-bezier(0.22, 1, 0.36, 1) forwards",
-                              }}
-                            >
-                              {stampAnimMode === "reward" ? (
-                                <Award className="h-8 w-8" />
-                              ) : (
-                                <svg
-                                  viewBox="0 0 32 32"
-                                  className="h-8 w-8"
-                                  fill="none"
-                                  stroke="currentColor"
-                                  strokeWidth="3.2"
-                                  strokeLinecap="round"
-                                  strokeLinejoin="round"
-                                >
-                                  <path
-                                    d="M8 16.5l5.5 5.5L24 10.5"
-                                    strokeDasharray="36"
-                                    style={{
-                                      animation: "smfDrawStroke 0.4s ease-out 0.25s both",
-                                    }}
-                                  />
-                                </svg>
-                              )}
-                            </div>
-                          </div>
+                        <div className="rounded-2xl bg-gradient-to-b from-[#FFF7EF] to-white dark:from-card dark:to-card border border-[#FF6A00]/30 p-3 text-center space-y-1 shadow-sm overflow-hidden">
+                          <StampLottiePlayer
+                            mode={stampAnimMode}
+                            onComplete={() => setStampAnimMode("none")}
+                          />
                           <p
                             className={`text-xs font-extrabold ${
                               stampAnimMode === "reward" ? "text-emerald-700" : "text-[#FF6A00]"
@@ -1093,7 +1014,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             (res.data.card.stamps_count === res.data.program.reward_1_at &&
                               !res.data.card.reward_1_claimed);
                           setStampAnimMode(hitReward ? "reward" : "stamp");
-                          window.setTimeout(() => setStampAnimMode("none"), 2800);
+                          window.setTimeout(() => setStampAnimMode("none"), 4500);
                           const slug = res.data.program.tenant_slug;
                           if (slug) {
                             window.localStorage.setItem(
