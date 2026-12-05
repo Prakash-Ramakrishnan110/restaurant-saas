@@ -38,6 +38,12 @@ interface BusinessSettingsData {
   hotel_gst_percent?: string | number;
   ac_charge_type?: "FIXED" | "PERCENT";
   ac_charge_value?: string | number;
+  happy_hour_enabled?: boolean;
+  happy_hour_label?: string;
+  happy_hour_discount_percent?: number;
+  happy_hour_start_time?: string | null;
+  happy_hour_end_time?: string | null;
+  happy_hour_days?: string[];
   review_qr_url?: string;
   review_qr_label?: string;
   next_visit_offer_enabled?: boolean;
@@ -84,6 +90,12 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [hotelGstPercent, setHotelGstPercent] = useState("12.00");
   const [acChargeType, setAcChargeType] = useState<"FIXED" | "PERCENT">("FIXED");
   const [acChargeValue, setAcChargeValue] = useState("0.00");
+  const [happyHourEnabled, setHappyHourEnabled] = useState(false);
+  const [happyHourLabel, setHappyHourLabel] = useState("Happy Hour Offer");
+  const [happyHourDiscountPercent, setHappyHourDiscountPercent] = useState("10");
+  const [happyHourStartTime, setHappyHourStartTime] = useState("15:00");
+  const [happyHourEndTime, setHappyHourEndTime] = useState("18:00");
+  const [happyHourDays, setHappyHourDays] = useState<string[]>([]);
   const [reviewQrUrl, setReviewQrUrl] = useState("");
   const [reviewQrLabel, setReviewQrLabel] = useState("Scan to leave us a review");
   const [nextVisitOfferEnabled, setNextVisitOfferEnabled] = useState(true);
@@ -136,6 +148,16 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         setHotelGstPercent(String(b.hotel_gst_percent ?? "12.00"));
         setAcChargeType((b.ac_charge_type as "FIXED" | "PERCENT") || "FIXED");
         setAcChargeValue(String(b.ac_charge_value ?? "0.00"));
+        setHappyHourEnabled(Boolean(b.happy_hour_enabled));
+        setHappyHourLabel(b.happy_hour_label || "Happy Hour Offer");
+        setHappyHourDiscountPercent(String(b.happy_hour_discount_percent ?? 10));
+        setHappyHourStartTime(
+          b.happy_hour_start_time ? String(b.happy_hour_start_time).slice(0, 5) : "15:00"
+        );
+        setHappyHourEndTime(
+          b.happy_hour_end_time ? String(b.happy_hour_end_time).slice(0, 5) : "18:00"
+        );
+        setHappyHourDays(Array.isArray(b.happy_hour_days) ? b.happy_hour_days : []);
         setReviewQrUrl(b.review_qr_url || "");
         setReviewQrLabel(b.review_qr_label || "Scan to leave us a review");
         setNextVisitOfferEnabled(b.next_visit_offer_enabled !== false);
@@ -263,6 +285,15 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         hotel_gst_percent: Number(hotelGstPercent || 0).toFixed(2),
         ac_charge_type: acChargeType,
         ac_charge_value: Math.max(0, Number(acChargeValue) || 0).toFixed(2),
+        happy_hour_enabled: happyHourEnabled,
+        happy_hour_label: happyHourLabel.trim() || "Happy Hour Offer",
+        happy_hour_discount_percent: Math.max(
+          0,
+          Math.min(50, Number(happyHourDiscountPercent) || 0)
+        ),
+        happy_hour_start_time: happyHourStartTime || null,
+        happy_hour_end_time: happyHourEndTime || null,
+        happy_hour_days: happyHourDays,
         review_qr_url: reviewQrUrl.trim(),
         review_qr_label: reviewQrLabel.trim() || "Scan to leave us a review",
         next_visit_offer_enabled: nextVisitOfferEnabled,
@@ -773,6 +804,122 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                       />
                     </div>
                   </div>
+                </div>
+
+                {/* Festival / Happy Hour Auto-Discount */}
+                <div className="pt-2 border-t border-border/60 space-y-3">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <label className="text-xs font-semibold text-foreground block">
+                        Festival / Happy Hour Auto-Discount
+                      </label>
+                      <p className="text-[11px] text-muted-foreground">
+                        Automatically applies a % discount during selected hours &amp; days and shows a banner on the QR menu.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant={happyHourEnabled ? "default" : "outline"}
+                      onClick={() => setHappyHourEnabled(!happyHourEnabled)}
+                      className={
+                        happyHourEnabled
+                          ? "bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold"
+                          : ""
+                      }
+                    >
+                      {happyHourEnabled ? "Active: ON" : "OFF"}
+                    </Button>
+                  </div>
+
+                  {happyHourEnabled && (
+                    <div className="space-y-3 p-3 rounded-xl border border-[#FF6A00]/30 bg-[#FF6A00]/5">
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Offer Name
+                          </label>
+                          <Input
+                            value={happyHourLabel}
+                            onChange={(e) => setHappyHourLabel(e.target.value)}
+                            placeholder="e.g. Happy Hour / Festival Special"
+                            className="h-10 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Discount (%)
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            max={50}
+                            value={happyHourDiscountPercent}
+                            onChange={(e) => setHappyHourDiscountPercent(e.target.value)}
+                            className="h-10 text-xs font-mono"
+                          />
+                        </div>
+                      </div>
+                      <div className="grid grid-cols-2 gap-3">
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Start Time
+                          </label>
+                          <Input
+                            type="time"
+                            value={happyHourStartTime}
+                            onChange={(e) => setHappyHourStartTime(e.target.value)}
+                            className="h-10 text-xs"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            End Time
+                          </label>
+                          <Input
+                            type="time"
+                            value={happyHourEndTime}
+                            onChange={(e) => setHappyHourEndTime(e.target.value)}
+                            className="h-10 text-xs"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setHappyHourDays([])}
+                          className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
+                            happyHourDays.length === 0
+                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                              : "border-border bg-card text-muted-foreground"
+                          }`}
+                        >
+                          All Days
+                        </button>
+                        {["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"].map((d) => {
+                          const on = happyHourDays.includes(d);
+                          return (
+                            <button
+                              key={d}
+                              type="button"
+                              onClick={() =>
+                                setHappyHourDays((prev) =>
+                                  prev.includes(d) ? prev.filter((x) => x !== d) : [...prev, d]
+                                )
+                              }
+                              className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold ${
+                                on
+                                  ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                                  : "border-border bg-card text-muted-foreground"
+                              }`}
+                            >
+                              {d}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
 
                 {/* Review QR Settings */}

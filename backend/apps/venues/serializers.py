@@ -19,6 +19,7 @@ from apps.venues.models import (
     ServiceArea,
     StaffSectionAssignment,
     TableGroup,
+    TableReservation,
     TableSession,
 )
 
@@ -448,3 +449,24 @@ class LayoutTemplateApplyResponseSerializer(serializers.Serializer):
     created = serializers.DictField(required=False)
     plan_allows = serializers.BooleanField(required=False)
     limits = serializers.DictField(required=False)
+
+
+class TableReservationSerializer(serializers.ModelSerializer[TableReservation]):
+    table_label = serializers.CharField(source="table.label", read_only=True, default="")
+
+    class Meta:
+        model = TableReservation
+        fields = [
+            "id",
+            "branch",
+            "table",
+            "table_label",
+            "guest_name",
+            "guest_phone",
+            "party_size",
+            "reserved_for",
+            "status",
+            "notes",
+            "created_at",
+        ]
+        read_only_fields = ["id", "table_label", "created_at"]

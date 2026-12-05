@@ -168,6 +168,12 @@ class BusinessSettings(TenantOwnedModel):
     next_visit_offer_enabled = models.BooleanField(default=True)
     next_visit_offer_text = models.CharField(max_length=120, blank=True, default="")
     next_visit_discount_percent = models.PositiveSmallIntegerField(default=10)
+    happy_hour_enabled = models.BooleanField(default=False)
+    happy_hour_label = models.CharField(max_length=80, blank=True, default="Happy Hour Offer")
+    happy_hour_discount_percent = models.PositiveSmallIntegerField(default=10)
+    happy_hour_start_time = models.TimeField(null=True, blank=True)
+    happy_hour_end_time = models.TimeField(null=True, blank=True)
+    happy_hour_days = models.JSONField(default=list, blank=True)
 
     class Meta:
         verbose_name_plural = "Business settings"

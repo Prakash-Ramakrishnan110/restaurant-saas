@@ -385,10 +385,28 @@ class PublicQRMenuView(APIView):
                             }
                         )
 
+            from apps.orders.services import is_happy_hour_active
+
+            hh_active = is_happy_hour_active(biz_settings)
+            hh_payload = {
+                "active": hh_active,
+                "label": (
+                    (getattr(biz_settings, "happy_hour_label", "") or "Happy Hour Offer")
+                    if hh_active
+                    else ""
+                ),
+                "discount_percent": (
+                    int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0)
+                    if hh_active
+                    else 0
+                ),
+            }
+
             payload = {
                 "display_name": display_name,
                 "logo_url": logo_url,
                 "brand_primary_color": brand_color,
+                "happy_hour": hh_payload,
                 "branch_name": qr.branch.name,
                 "area_name": (
                     qr.table.section.service_area.name

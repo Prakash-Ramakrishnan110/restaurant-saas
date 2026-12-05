@@ -39,6 +39,7 @@ from apps.venues.models import (
     ServiceArea,
     StaffSectionAssignment,
     TableGroup,
+    TableReservation,
     TableSession,
 )
 from apps.venues.presets import VENUE_CAPABILITY_PRESETS
@@ -61,6 +62,7 @@ from apps.venues.serializers import (
     TableGroupSerializer,
     TableJoinSerializer,
     TableLayoutUpdateSerializer,
+    TableReservationSerializer,
     TableSessionSerializer,
     TableSplitSerializer,
     TableStatusTransitionSerializer,
@@ -1186,3 +1188,47 @@ class QRCodeAnalyticsView(APIView):
                 }
             )
         return Response({"rows": rows})
+
+
+class TableReservationViewSet(viewsets.ModelViewSet):
+    """CRUD and seating action for advance table reservations."""
+
+    http_method_names = ["get", "post", "patch", "delete", "head", "options"]
+    serializer_class = TableReservationSerializer
+    permission_classes = [IsAuthenticated]
+
+    def get_queryset(self) -> Any:
+        qs = TableReservation.objects.all().select_related("table", "branch")
+        status_param = self.request.query_params.get("status")
+        if status_param:
+            qs = qs.filter(status=status_param)
+        return qs.order_by("reserved_for")
+
+    def perform_create(self, serializer: Any) -> None:
+        tenant = getattr(self.request, "tenant", None) or get_current_tenant()
+        branch = serializer.validated_data.get("branch")
+        verify_tenant_and_branch_access(self.request.user, branch)
+        instance = serializer.save(tenant=tenant)
+        if instance.table and instance.table.status == "AVAILABLE":
+            instance.table.status = "RESERVED"
+            instance.table.save(update_fields=["status", "updated_at"])
+
+    @action(detail=True, methods=["post"], url_path="seat")
+    def seat(self, request: Request, pk: str | None = None) -> Response:
+        reservation = self.get_object()
+        reservation.status = TableReservation.ReservationStatus.SEATED
+        reservation.save(update_fields=["status", "updated_at"])
+        if reservation.table:
+            reservation.table.status = "OCCUPIED"
+            reservation.table.save(update_fields=["status", "updated_at"])
+        return Response(TableReservationSerializer(reservation).data)
+
+    @action(detail=True, methods=["post"], url_path="cancel")
+    def cancel(self, request: Request, pk: str | None = None) -> Response:
+        reservation = self.get_object()
+        reservation.status = TableReservation.ReservationStatus.CANCELLED
+        reservation.save(update_fields=["status", "updated_at"])
+        if reservation.table and reservation.table.status == "RESERVED":
+            reservation.table.status = "AVAILABLE"
+            reservation.table.save(update_fields=["status", "updated_at"])
+        return Response(TableReservationSerializer(reservation).data)

@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { ChefHat, Clock, CheckCircle2, Volume2, VolumeX, Flame, Search } from "lucide-react";
+import { ChefHat, Clock, CheckCircle2, Volume2, VolumeX, Flame, Search, Printer } from "lucide-react";
+import { printKotTicket } from "../../lib/kotPrint";
 import { ordersApi, KDSTicket } from "../../api/orders";
 import { unwrapList } from "../../api/pagination";
 import { useAuth } from "../../context/AuthContext";
@@ -204,15 +205,27 @@ export const KDSPage: React.FC = () => {
                       Note: {ticket.notes}
                     </div>
                   )}
-                  {ticket.status !== "READY" && (
+                  <div className="flex items-center gap-2">
                     <Button
                       type="button"
-                      onClick={() => void handleBump(ticket.id)}
-                      className="w-full min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                      variant="outline"
+                      onClick={() => printKotTicket(ticket)}
+                      className="min-h-[56px] rounded-xl font-bold text-xs gap-1.5 px-3"
+                      title="Print Kitchen Order Ticket"
                     >
-                      {ticket.status === "PLACED" ? "Start cooking" : "Ready"}
+                      <Printer className="h-4 w-4" />
+                      KOT
                     </Button>
-                  )}
+                    {ticket.status !== "READY" && (
+                      <Button
+                        type="button"
+                        onClick={() => void handleBump(ticket.id)}
+                        className="flex-1 min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-base"
+                      >
+                        {ticket.status === "PLACED" ? "Start cooking" : "Ready"}
+                      </Button>
+                    )}
+                  </div>
                 </div>
               );
             })}
@@ -473,11 +486,20 @@ export const KDSPage: React.FC = () => {
                 </div>
 
                 {/* Bump Action */}
-                <div className="p-3.5 border-t border-border bg-muted/20">
+                <div className="p-3.5 border-t border-border bg-muted/20 flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => printKotTicket(t)}
+                    className="h-11 px-3 font-bold text-xs gap-1.5 shrink-0"
+                    title="Print Kitchen Order Ticket (KOT)"
+                  >
+                    <Printer className="h-4 w-4" /> KOT
+                  </Button>
                   {t.status === "PLACED" && (
                     <Button
                       onClick={() => handleBump(t.id)}
-                      className="w-full h-11 font-bold text-sm bg-[#FF6A00] hover:bg-[#E05D00] text-[#0B1F3B] gap-2"
+                      className="flex-1 h-11 font-bold text-sm bg-[#FF6A00] hover:bg-[#E05D00] text-[#0B1F3B] gap-2"
                     >
                       <Flame className="h-4 w-4" /> Start Cooking
                     </Button>
@@ -485,7 +507,7 @@ export const KDSPage: React.FC = () => {
                   {t.status === "PREPARING" && (
                     <Button
                       onClick={() => handleBump(t.id)}
-                      className="w-full h-11 font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
+                      className="flex-1 h-11 font-bold text-sm bg-emerald-600 hover:bg-emerald-700 text-white gap-2"
                     >
                       <CheckCircle2 className="h-4 w-4" /> Mark Ready
                     </Button>

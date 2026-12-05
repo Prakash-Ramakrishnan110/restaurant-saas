@@ -382,6 +382,12 @@ def update_business_profile(
         "ac_charge_value",
         "review_qr_url",
         "review_qr_label",
+        "happy_hour_enabled",
+        "happy_hour_label",
+        "happy_hour_discount_percent",
+        "happy_hour_start_time",
+        "happy_hour_end_time",
+        "happy_hour_days",
     ]
 
     for field in settings_fields:

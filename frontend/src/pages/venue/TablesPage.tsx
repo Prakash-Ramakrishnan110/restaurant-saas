@@ -14,7 +14,9 @@ import {
   Home,
   Trees,
   CheckCircle2,
+  CalendarClock,
 } from "lucide-react";
+import { ReservationsModal } from "../../components/venue/ReservationsModal";
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -114,6 +116,7 @@ export const TablesPage: React.FC = () => {
   const [isBulkOpen, setIsBulkOpen] = useState<boolean>(false);
   const [isAddOpen, setIsAddOpen] = useState<boolean>(false);
   const [isJoinOpen, setIsJoinOpen] = useState<boolean>(false);
+  const [isReservationsOpen, setIsReservationsOpen] = useState<boolean>(false);
   const [deactivateTarget, setDeactivateTarget] = useState<DiningTableItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<DiningTableItem | null>(null);
   const [actionLoading, setActionLoading] = useState<boolean>(false);
@@ -455,6 +458,15 @@ export const TablesPage: React.FC = () => {
             )}
             {canManage && (
               <>
+                <Button
+                  variant="outline"
+                  onClick={() => setIsReservationsOpen(true)}
+                  disabled={loading}
+                  className="min-h-[44px]"
+                >
+                  <CalendarClock className="w-4 h-4 mr-1.5 text-[#FF6A00]" />
+                  Reservations
+                </Button>
                 <Button
                   variant="outline"
                   onClick={() => {
@@ -1350,6 +1362,15 @@ export const TablesPage: React.FC = () => {
         variant="destructive"
         isLoading={actionLoading}
         onConfirm={handleDeleteTable}
+      />
+
+      {/* Table Reservations Modal */}
+      <ReservationsModal
+        open={isReservationsOpen}
+        onOpenChange={setIsReservationsOpen}
+        tables={tables}
+        defaultBranchId={areas[0]?.branch}
+        onTableStatusChanged={() => void fetchData()}
       />
     </div>
   );

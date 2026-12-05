@@ -754,6 +754,32 @@ def _compute_tax_breakdown(
     }
 
 
+def is_happy_hour_active(biz_settings: Any) -> bool:
+    """Returns True when Festival / Happy Hour auto-discount is active right now."""
+    if not biz_settings or not getattr(biz_settings, "happy_hour_enabled", False):
+        return False
+    pct = int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0)
+    if pct <= 0:
+        return False
+    now_local = timezone.localtime()
+    days = [str(d).upper() for d in (getattr(biz_settings, "happy_hour_days", None) or [])]
+    if days:
+        weekday_codes = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+        if weekday_codes[now_local.weekday()] not in days:
+            return False
+    start_t = getattr(biz_settings, "happy_hour_start_time", None)
+    end_t = getattr(biz_settings, "happy_hour_end_time", None)
+    if start_t and end_t:
+        cur_t = now_local.time()
+        if start_t <= end_t:
+            if not (start_t <= cur_t <= end_t):
+                return False
+        else:
+            if not (cur_t >= start_t or cur_t <= end_t):
+                return False
+    return True
+
+
 def calculate_bill(
     table_session: TableSession,
     discount_paise: int = 0,
@@ -823,7 +849,16 @@ def calculate_bill(
             else Decimal("0.00")
         )
 
-        clean_discount = min(subtotal_paise, max(0, int(discount_paise)))
+        hh_active = is_happy_hour_active(biz_settings)
+        hh_percent = int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0) if hh_active else 0
+        hh_label = (getattr(biz_settings, "happy_hour_label", "") or "Happy Hour Offer") if hh_active else ""
+        hh_discount_paise = (
+            int((Decimal(subtotal_paise) * Decimal(hh_percent) / Decimal("100")).quantize(Decimal("1")))
+            if hh_active and hh_percent > 0
+            else 0
+        )
+
+        clean_discount = min(subtotal_paise, max(0, int(discount_paise)) + hh_discount_paise)
 
         ac_charge_type = (
             getattr(biz_settings, "ac_charge_type", "FIXED") if biz_settings else "FIXED"
@@ -866,6 +901,10 @@ def calculate_bill(
             "items_count": sum(it["quantity"] for it in items_summary),
             "subtotal_paise": subtotal_paise,
             "discount_paise": clean_discount,
+            "happy_hour_active": hh_active,
+            "happy_hour_label": hh_label,
+            "happy_hour_discount_percent": hh_percent,
+            "happy_hour_discount_paise": hh_discount_paise,
             "ac_charge_paise": clean_ac_charge,
             "default_ac_charge_paise": default_ac_charge_paise,
             "ac_charge_type": ac_charge_type,

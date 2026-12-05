@@ -1099,6 +1099,17 @@ export const PublicQRPage: React.FC = () => {
             })}
           </div>
 
+          {menu.happy_hour?.active && menu.happy_hour.discount_percent > 0 && (
+            <div className="rounded-xl border border-[#FF6A00]/40 bg-[#FF6A00]/10 px-3.5 py-2.5 flex items-center justify-between gap-2 text-xs">
+              <span className="font-extrabold text-[#0B1F3B] dark:text-foreground">
+                {menu.happy_hour.label || "Happy Hour Offer"}
+              </span>
+              <span className="px-2 py-0.5 rounded-full bg-[#FF6A00] text-[#0B1F3B] font-black">
+                {menu.happy_hour.discount_percent}% OFF
+              </span>
+            </div>
+          )}
+
           {visibleCategories.length > 0 && (
             <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
               <button

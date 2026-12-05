@@ -27,6 +27,7 @@ from apps.venues.views import (
     ServiceAreaViewSet,
     StaffSectionAssignmentViewSet,
     TableGroupViewSet,
+    TableReservationViewSet,
     TableSessionViewSet,
     VenuePresetsView,
 )
@@ -40,6 +41,7 @@ router.register(r"table-sessions", TableSessionViewSet, basename="table-session"
 router.register(r"sessions", TableSessionViewSet, basename="session-alias")
 router.register(r"staff-assignments", StaffSectionAssignmentViewSet, basename="staff-assignment")
 router.register(r"qr-codes", QRCodeViewSet, basename="qr-code")
+router.register(r"reservations", TableReservationViewSet, basename="table-reservation")
 
 urlpatterns = [
     path("venues/presets/", VenuePresetsView.as_view(), name="venue-presets"),

@@ -84,6 +84,11 @@ export interface PublicQRMenuResponse {
   display_name: string;
   logo_url: string;
   brand_primary_color: string;
+  happy_hour?: {
+    active: boolean;
+    label: string;
+    discount_percent: number;
+  };
   branch_name: string;
   area_name: string;
   target_type: "TABLE" | "COUNTER" | "ROOM" | string;

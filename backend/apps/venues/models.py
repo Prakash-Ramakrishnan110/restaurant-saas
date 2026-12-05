@@ -404,3 +404,38 @@ class TokenCounter(BranchOwnedModel):
 
     def __str__(self) -> str:
         return f"Token #{self.last_number} on {self.service_date} ({self.branch.name})"
+
+
+class TableReservation(BranchOwnedModel):
+    """Advance table booking by guest name, phone, party size, and time."""
+
+    class ReservationStatus(models.TextChoices):
+        CONFIRMED = "CONFIRMED", "Confirmed"
+        SEATED = "SEATED", "Seated"
+        CANCELLED = "CANCELLED", "Cancelled"
+        NO_SHOW = "NO_SHOW", "No Show"
+
+    table = models.ForeignKey(
+        DiningTable,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="reservations",
+    )
+    guest_name = models.CharField(max_length=120)
+    guest_phone = models.CharField(max_length=32, blank=True, default="")
+    party_size = models.PositiveIntegerField(default=2)
+    reserved_for = models.DateTimeField(db_index=True)
+    status = models.CharField(
+        max_length=20,
+        choices=ReservationStatus.choices,
+        default=ReservationStatus.CONFIRMED,
+        db_index=True,
+    )
+    notes = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        ordering = ["reserved_for"]
+
+    def __str__(self) -> str:
+        return f"{self.guest_name} ({self.party_size}) @ {self.reserved_for}"

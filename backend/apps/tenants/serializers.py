@@ -39,6 +39,12 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "next_visit_offer_enabled",
             "next_visit_offer_text",
             "next_visit_discount_percent",
+            "happy_hour_enabled",
+            "happy_hour_label",
+            "happy_hour_discount_percent",
+            "happy_hour_start_time",
+            "happy_hour_end_time",
+            "happy_hour_days",
         )
 
 
@@ -145,6 +151,32 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
     )
+    happy_hour_enabled = serializers.BooleanField(
+        source="business_settings.happy_hour_enabled", required=False
+    )
+    happy_hour_label = serializers.CharField(
+        max_length=80,
+        source="business_settings.happy_hour_label",
+        required=False,
+        allow_blank=True,
+    )
+    happy_hour_discount_percent = serializers.IntegerField(
+        min_value=0,
+        max_value=50,
+        source="business_settings.happy_hour_discount_percent",
+        required=False,
+    )
+    happy_hour_start_time = serializers.TimeField(
+        source="business_settings.happy_hour_start_time", required=False, allow_null=True
+    )
+    happy_hour_end_time = serializers.TimeField(
+        source="business_settings.happy_hour_end_time", required=False, allow_null=True
+    )
+    happy_hour_days = serializers.ListField(
+        child=serializers.CharField(),
+        source="business_settings.happy_hour_days",
+        required=False,
+    )
     subscription_status = serializers.CharField(source="subscription.status", read_only=True)
 
     class Meta:
@@ -181,6 +213,12 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
             "next_visit_offer_enabled",
             "next_visit_offer_text",
             "next_visit_discount_percent",
+            "happy_hour_enabled",
+            "happy_hour_label",
+            "happy_hour_discount_percent",
+            "happy_hour_start_time",
+            "happy_hour_end_time",
+            "happy_hour_days",
             "created_at",
             "updated_at",
         )
