@@ -60,6 +60,8 @@ class MenuItem(models.Model):
     )
     prep_minutes = models.PositiveIntegerField(null=True, blank=True)
     is_bestseller = models.BooleanField(default=False)
+    is_combo = models.BooleanField(default=False, db_index=True)
+    combo_compare_price_paise = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
 
@@ -116,6 +118,37 @@ class ItemVariant(models.Model):
 
     def __str__(self) -> str:
         return f"{self.item.name} - {self.name}"
+
+
+class ComboItem(models.Model):
+    """Links 2+ existing menu items into a single combo offer MenuItem."""
+
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    combo = models.ForeignKey(
+        MenuItem,
+        on_delete=models.CASCADE,
+        related_name="combo_items",
+    )
+    item = models.ForeignKey(
+        MenuItem,
+        on_delete=models.CASCADE,
+        related_name="included_in_combos",
+    )
+    quantity = models.PositiveIntegerField(default=1)
+    sort_order = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        db_table = "menu_combo_items"
+        ordering = ["sort_order", "id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["combo", "item"],
+                name="unique_combo_component_item",
+            )
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.combo.name} -> {self.quantity}x {self.item.name}"
 
 
 class OptionGroup(models.Model):

@@ -68,6 +68,8 @@ interface MenuItemData {
   base_price_paise: number;
   food_type: "VEG" | "NON_VEG" | "EGG" | "VEGAN";
   is_active: boolean;
+  is_combo?: boolean;
+  combo_compare_price_paise?: number;
   prep_minutes?: number;
 }
 
@@ -1523,7 +1525,14 @@ export const FloorPOSPage: React.FC = () => {
                           />
                         </span>
                         <div className="min-w-0">
-                          <p className="text-sm font-bold text-foreground truncate">{item.name}</p>
+                          <div className="flex items-center gap-1.5">
+                            <p className="text-sm font-bold text-foreground truncate">{item.name}</p>
+                            {item.is_combo && (
+                              <span className="px-1.5 py-0.5 rounded bg-[#FF6A00]/15 text-[#FF6A00] text-[10px] font-black shrink-0">
+                                COMBO
+                              </span>
+                            )}
+                          </div>
                           {isOutOfStock ? (
                             <p className="text-xs font-semibold text-rose-600">Sold out</p>
                           ) : (

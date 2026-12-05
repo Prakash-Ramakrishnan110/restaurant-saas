@@ -234,6 +234,7 @@ class PublicQRMenuView(APIView):
                     .prefetch_related(
                         "variants",
                         "gallery_images",
+                        "combo_items__item",
                         Prefetch(
                             "item_option_groups",
                             queryset=ItemOptionGroup.objects.filter(group__is_active=True)
@@ -302,6 +303,26 @@ class PublicQRMenuView(APIView):
                         for g in item.gallery_images.all()
                     ]
 
+                    combo_items_list = (
+                        [
+                            {
+                                "id": str(ci.id),
+                                "item_id": str(ci.item_id),
+                                "item_name": ci.item.name,
+                                "quantity": ci.quantity,
+                                "price_paise": ci.item.base_price_paise,
+                                "food_type": ci.item.food_type,
+                                "image_card": ci.item.image_card,
+                                "image_thumb": ci.item.image_thumb,
+                            }
+                            for ci in sorted(
+                                item.combo_items.all(), key=lambda x: (x.sort_order, str(x.id))
+                            )
+                        ]
+                        if item.is_combo
+                        else []
+                    )
+
                     items_by_cat.setdefault(str(item.category_id), []).append(
                         {
                             "id": str(item.id),
@@ -322,6 +343,9 @@ class PublicQRMenuView(APIView):
                             "price_paise": item.base_price_paise,
                             "food_type": item.food_type,
                             "is_bestseller": item.is_bestseller,
+                            "is_combo": item.is_combo,
+                            "combo_compare_price_paise": item.combo_compare_price_paise,
+                            "combo_items": combo_items_list,
                             "image_card": item.image_card,
                             "image_thumb": item.image_thumb,
                             "gallery": gallery_list,

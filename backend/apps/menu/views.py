@@ -182,7 +182,10 @@ class MenuItemViewSet(viewsets.ModelViewSet):
             MenuItem.objects.filter(tenant=tenant)
             .select_related("category")
             .prefetch_related(
-                "variants", "item_option_groups__group__options", "branch_availabilities"
+                "variants",
+                "item_option_groups__group__options",
+                "branch_availabilities",
+                "combo_items__item",
             )
         )
 
@@ -230,7 +233,8 @@ class MenuItemViewSet(viewsets.ModelViewSet):
         enforce_limit(tenant, "max_menu_items", current_count)
 
         item = serializer.save(tenant=tenant)
-        apply_catalog_photo_if_missing(item)
+        if not item.is_combo:
+            apply_catalog_photo_if_missing(item)
         log_audit_event(
             action="menu.item.create",
             entity_type="MenuItem",

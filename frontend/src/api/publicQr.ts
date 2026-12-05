@@ -39,6 +39,17 @@ export interface PublicMenuOptionGroup {
   options: PublicMenuOption[];
 }
 
+export interface PublicComboItem {
+  id: string;
+  item_id: string;
+  item_name: string;
+  quantity: number;
+  price_paise: number;
+  food_type: FoodType;
+  image_card: string;
+  image_thumb: string;
+}
+
 export interface PublicMenuItem {
   id: string;
   name: string;
@@ -48,6 +59,9 @@ export interface PublicMenuItem {
   price_paise: number;
   food_type: FoodType;
   is_bestseller: boolean;
+  is_combo?: boolean;
+  combo_compare_price_paise?: number;
+  combo_items?: PublicComboItem[];
   ingredients_note?: string;
   allergen_note?: string;
   image_card: string;

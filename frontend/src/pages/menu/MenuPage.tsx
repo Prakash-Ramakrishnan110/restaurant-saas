@@ -17,6 +17,8 @@ import { ItemEditorSheet } from "../../components/menu/ItemEditorSheet";
 import { QuickAddDialog } from "../../components/menu/QuickAddDialog";
 import { BulkPhotoUploadModal } from "../../components/menu/BulkPhotoUploadModal";
 import { FoodCatalogModal } from "../../components/menu/FoodCatalogModal";
+import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
+import { ComboOfferModal } from "../../components/menu/ComboOfferModal";
 import { formatPaise } from "../../lib/money";
 import {
   UtensilsCrossed,
@@ -32,6 +34,7 @@ import {
   ChevronUp,
   ChevronDown,
   BookOpen,
+  Sparkles,
 } from "lucide-react";
 
 export const MenuPage: React.FC = () => {
@@ -63,6 +66,10 @@ export const MenuPage: React.FC = () => {
 
   // Quick Add Dialog
   const [quickAddOpen, setQuickAddOpen] = useState(false);
+
+  // Combo Offer Modal
+  const [comboModalOpen, setComboModalOpen] = useState(false);
+  const [editingCombo, setEditingCombo] = useState<any | null>(null);
 
   // Bulk Photo Upload Modal (Stage B1)
   const [bulkPhotosOpen, setBulkPhotosOpen] = useState(false);
@@ -392,6 +399,18 @@ export const MenuPage: React.FC = () => {
                 Quick Add (Paste)
               </Button>
               <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setEditingCombo(null);
+                  setComboModalOpen(true);
+                }}
+                className="gap-1.5 text-xs font-semibold border-[#FF6A00]/40 text-[#FF6A00] hover:bg-[#FF6A00]/10"
+              >
+                <Sparkles className="w-4 h-4" />
+                Add Combo Offer
+              </Button>
+              <Button
                 size="sm"
                 onClick={() => {
                   setEditingItem(null);
@@ -630,9 +649,15 @@ export const MenuPage: React.FC = () => {
                   key={item.id}
                   className="border border-border rounded-xl bg-card overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
                 >
-                  {/* Item Image / Fallback */}
+                  {/* Item Image / Combined Combo Collage */}
                   <div className="relative h-36 bg-muted/30 overflow-hidden">
-                    {item.image_card || item.image_thumb ? (
+                    {item.is_combo ? (
+                      <ComboImageCollage
+                        customImage={item.image_card || item.image_thumb}
+                        comboItems={item.combo_items || []}
+                        alt={item.name}
+                      />
+                    ) : item.image_card || item.image_thumb ? (
                       <img
                         src={item.image_card || item.image_thumb}
                         alt={item.name}
@@ -649,11 +674,17 @@ export const MenuPage: React.FC = () => {
                       <FoodTypeBadge type={item.food_type} />
                     </div>
 
-                    {/* Bestseller Badge */}
-                    {item.is_bestseller && (
-                      <div className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
-                        <Flame className="w-3 h-3 fill-white" /> Bestseller
+                    {/* Combo or Bestseller Badge */}
+                    {item.is_combo ? (
+                      <div className="absolute top-2 right-2 bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-black px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                        <Sparkles className="w-3 h-3" /> COMBO
                       </div>
+                    ) : (
+                      item.is_bestseller && (
+                        <div className="absolute top-2 right-2 bg-amber-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full flex items-center gap-1 shadow-sm">
+                          <Flame className="w-3 h-3 fill-white" /> Bestseller
+                        </div>
+                      )
                     )}
                   </div>
 
@@ -700,11 +731,16 @@ export const MenuPage: React.FC = () => {
                         <div className="flex items-center gap-1">
                           <button
                             onClick={() => {
-                              setEditingItem(item);
-                              setItemSheetOpen(true);
+                              if (item.is_combo) {
+                                setEditingCombo(item);
+                                setComboModalOpen(true);
+                              } else {
+                                setEditingItem(item);
+                                setItemSheetOpen(true);
+                              }
                             }}
                             className="p-1.5 rounded hover:bg-muted text-muted-foreground hover:text-foreground"
-                            title="Edit Item"
+                            title={item.is_combo ? "Edit Combo Offer" : "Edit Item"}
                           >
                             <Edit2 className="w-3.5 h-3.5" />
                           </button>
@@ -811,6 +847,19 @@ export const MenuPage: React.FC = () => {
         onOpenChange={setBulkPhotosOpen}
         menuItems={items.map((it: any) => ({ id: it.id, name: it.name }))}
         onComplete={fetchData}
+      />
+
+      {/* Combo Offer Modal */}
+      <ComboOfferModal
+        open={comboModalOpen}
+        onOpenChange={setComboModalOpen}
+        editingCombo={editingCombo}
+        menuItems={items}
+        categories={categories}
+        onSaved={(msg) => {
+          setSuccessMsg(msg);
+          void fetchData();
+        }}
       />
 
       {/* Master Food Library Picker (2,860 dishes with photos) */}

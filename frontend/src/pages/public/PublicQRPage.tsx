@@ -17,6 +17,7 @@ import {
   RotateCcw,
 } from "lucide-react";
 import { publicQrApi, PublicQRMenuResponse, PublicMenuItem, FoodType } from "../../api/publicQr";
+import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
 import { formatRupees } from "../../utils/currency";
 import { evaluateBrandColor } from "../../lib/colorUtils";
 import {
@@ -1173,6 +1174,11 @@ export const PublicQRPage: React.FC = () => {
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
                           <FoodTypeBadge foodType={item.food_type} lang={lang} />
+                          {item.is_combo && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF6A00]/15 text-[#FF6A00] text-xs font-extrabold">
+                              COMBO
+                            </span>
+                          )}
                           {item.is_bestseller && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 text-xs font-bold">
                               <Sparkles className="h-3 w-3" />
@@ -1188,27 +1194,55 @@ export const PublicQRPage: React.FC = () => {
                             {desc}
                           </p>
                         )}
-                        <div className="pt-1 font-extrabold text-sm text-foreground">
-                          {formatRupees(item.price_paise)}
+                        <div className="pt-1 flex items-center gap-2 flex-wrap">
+                          <span className="font-extrabold text-sm text-foreground">
+                            {formatRupees(item.price_paise)}
+                          </span>
+                          {item.is_combo &&
+                            (item.combo_compare_price_paise || 0) > item.price_paise && (
+                              <>
+                                <span className="text-xs text-muted-foreground line-through">
+                                  {formatRupees(item.combo_compare_price_paise || 0)}
+                                </span>
+                                <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                                  Save{" "}
+                                  {formatRupees(
+                                    (item.combo_compare_price_paise || 0) - item.price_paise
+                                  )}
+                                </span>
+                              </>
+                            )}
                         </div>
                       </div>
 
                       <div className="flex flex-col items-center justify-center shrink-0 w-[92px]">
-                        {imgUrl && (
-                          <img
-                            src={imgUrl}
-                            alt={title}
-                            loading="lazy"
-                            onError={(e) => {
-                              e.currentTarget.style.display = "none";
-                            }}
-                            className="w-[92px] h-[84px] rounded-xl object-cover bg-muted border border-border/50"
-                          />
+                        {item.is_combo ? (
+                          <div className="w-[92px] h-[84px] rounded-xl overflow-hidden bg-muted border border-border/50">
+                            <ComboImageCollage
+                              customImage={imgUrl}
+                              comboItems={item.combo_items || []}
+                              alt={title}
+                            />
+                          </div>
+                        ) : (
+                          imgUrl && (
+                            <img
+                              src={imgUrl}
+                              alt={title}
+                              loading="lazy"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                              }}
+                              className="w-[92px] h-[84px] rounded-xl object-cover bg-muted border border-border/50"
+                            />
+                          )
                         )}
                         {!item.is_available ? (
                           <span
                             className={`px-2.5 py-1.5 rounded-lg bg-muted text-muted-foreground text-xs font-bold whitespace-nowrap ${
-                              imgUrl ? "-mt-3 relative z-10 border border-border shadow-xs" : ""
+                              imgUrl || item.is_combo
+                                ? "-mt-3 relative z-10 border border-border shadow-xs"
+                                : ""
                             }`}
                           >
                             {copy.soldOut}
