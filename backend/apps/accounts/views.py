@@ -471,11 +471,17 @@ class StaffViewSet(ViewSet):
             else (user_membership.role if user_membership else "STAFF")
         )
 
+        raw_email = (serializer.validated_data.get("email") or "").strip()
+        if not raw_email:
+            import uuid as _uuid
+
+            raw_email = f"staff.{_uuid.uuid4().hex[:8]}@internal.servemyfood.local"
+
         membership, temp_password = create_staff_member(
             tenant=tenant,
             actor=request.user,
             actor_role=caller_role,
-            email=serializer.validated_data["email"],
+            email=raw_email,
             full_name=serializer.validated_data["full_name"],
             role=serializer.validated_data["role"],
             phone=serializer.validated_data.get("phone", ""),
@@ -484,6 +490,16 @@ class StaffViewSet(ViewSet):
             is_active=serializer.validated_data.get("is_active", True),
             request=request,
             actor_membership=user_membership,
+        )
+
+        membership.shift_label = serializer.validated_data.get("shift_label") or "FULL_DAY"
+        membership.job_title = serializer.validated_data.get("job_title") or ""
+        membership.wage_type = serializer.validated_data.get("wage_type") or "MONTHLY"
+        membership.monthly_salary_paise = int(
+            serializer.validated_data.get("monthly_salary_paise") or 0
+        )
+        membership.save(
+            update_fields=["shift_label", "job_title", "wage_type", "monthly_salary_paise"]
         )
 
         response_data = StaffDetailSerializer(membership).data
@@ -547,6 +563,14 @@ class StaffViewSet(ViewSet):
             request=request,
             actor_membership=user_membership,
         )
+
+        comp_fields: list[str] = []
+        for field in ("shift_label", "job_title", "wage_type", "monthly_salary_paise"):
+            if field in serializer.validated_data:
+                setattr(updated_membership, field, serializer.validated_data[field])
+                comp_fields.append(field)
+        if comp_fields:
+            updated_membership.save(update_fields=comp_fields)
 
         return Response(StaffDetailSerializer(updated_membership).data)
 

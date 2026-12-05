@@ -99,11 +99,15 @@ class LoginResponseSerializer(serializers.Serializer):
 
 
 class StaffCreateSerializer(serializers.Serializer):
-    email = serializers.EmailField()
+    email = serializers.EmailField(required=False, allow_blank=True, default="")
     full_name = serializers.CharField(max_length=255)
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
     password = serializers.CharField(write_only=True, required=False, default="")
     role = serializers.ChoiceField(choices=Role.CHOICES)
+    shift_label = serializers.CharField(max_length=32, required=False, allow_blank=True, default="FULL_DAY")
+    job_title = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
+    wage_type = serializers.ChoiceField(choices=["MONTHLY", "DAILY"], required=False, default="MONTHLY")
+    monthly_salary_paise = serializers.IntegerField(required=False, min_value=0, default=0)
     branch_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,
@@ -114,6 +118,10 @@ class StaffCreateSerializer(serializers.Serializer):
 
 class StaffUpdateSerializer(serializers.Serializer):
     role = serializers.ChoiceField(choices=Role.CHOICES, required=False)
+    shift_label = serializers.CharField(max_length=32, required=False, allow_blank=True)
+    job_title = serializers.CharField(max_length=80, required=False, allow_blank=True)
+    wage_type = serializers.ChoiceField(choices=["MONTHLY", "DAILY"], required=False)
+    monthly_salary_paise = serializers.IntegerField(required=False, min_value=0)
     branch_ids = serializers.ListField(
         child=serializers.UUIDField(),
         required=False,
@@ -127,4 +135,15 @@ class StaffDetailSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Membership
-        fields = ("id", "user", "role", "branches", "is_active", "created_at")
+        fields = (
+            "id",
+            "user",
+            "role",
+            "shift_label",
+            "job_title",
+            "wage_type",
+            "monthly_salary_paise",
+            "branches",
+            "is_active",
+            "created_at",
+        )

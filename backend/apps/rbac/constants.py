@@ -6,6 +6,11 @@ class Role:
     WAITER = "WAITER"
     KITCHEN = "KITCHEN"
     INVENTORY_MANAGER = "INVENTORY_MANAGER"
+    CLEANER = "CLEANER"
+    HELPER = "HELPER"
+    HOUSEKEEPING = "HOUSEKEEPING"
+    DELIVERY = "DELIVERY"
+    SECURITY = "SECURITY"
 
     CHOICES = [
         (OWNER, "Owner"),
@@ -14,6 +19,11 @@ class Role:
         (WAITER, "Waiter"),
         (KITCHEN, "Kitchen Staff"),
         (INVENTORY_MANAGER, "Inventory Manager"),
+        (CLEANER, "Cleaner"),
+        (HELPER, "Helper / Dishwasher"),
+        (HOUSEKEEPING, "Housekeeping"),
+        (DELIVERY, "Delivery Boy"),
+        (SECURITY, "Security"),
     ]
 
     ALL = {
@@ -24,6 +34,11 @@ class Role:
         WAITER,
         KITCHEN,
         INVENTORY_MANAGER,
+        CLEANER,
+        HELPER,
+        HOUSEKEEPING,
+        DELIVERY,
+        SECURITY,
     }
 
     # Rank hierarchy for permission delegation (higher number = higher privilege)
@@ -35,6 +50,11 @@ class Role:
         CASHIER: 20,
         WAITER: 20,
         KITCHEN: 20,
+        CLEANER: 10,
+        HELPER: 10,
+        HOUSEKEEPING: 10,
+        DELIVERY: 10,
+        SECURITY: 10,
     }
 
 

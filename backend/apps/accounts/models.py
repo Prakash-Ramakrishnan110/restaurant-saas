@@ -89,6 +89,8 @@ class Membership(UUIDModel, TimeStampedModel):
         related_name="memberships",
     )
     is_active = models.BooleanField(default=True)
+    shift_label = models.CharField(max_length=32, blank=True, default="FULL_DAY")
+    job_title = models.CharField(max_length=80, blank=True, default="")
     monthly_salary_paise = models.BigIntegerField(default=0)
     wage_type = models.CharField(max_length=16, default="MONTHLY")
 

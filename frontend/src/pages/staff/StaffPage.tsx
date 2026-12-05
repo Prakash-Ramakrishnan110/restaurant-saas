@@ -97,12 +97,18 @@ export const StaffPage: React.FC = () => {
     email: "",
     phone: "",
     role: "WAITER",
+    shift_label: "FULL_DAY",
+    wage_type: "MONTHLY" as "MONTHLY" | "DAILY",
+    salary_rupees: "",
     branch_ids: [] as string[],
   });
 
   // Edit Form
   const [editForm, setEditForm] = useState({
     role: "WAITER",
+    shift_label: "FULL_DAY",
+    wage_type: "MONTHLY" as "MONTHLY" | "DAILY",
+    salary_rupees: "",
     is_active: true,
     branch_ids: [] as string[],
   });
@@ -141,6 +147,13 @@ export const StaffPage: React.FC = () => {
 
   // Allowed roles based on caller's rank
   const isOwner = activeRole === "OWNER" || user?.is_platform_admin;
+  const nonLoginRoles = [
+    { value: "CLEANER", label: "Cleaner" },
+    { value: "HELPER", label: "Helper / Dishwasher" },
+    { value: "HOUSEKEEPING", label: "Housekeeping" },
+    { value: "DELIVERY", label: "Delivery Boy" },
+    { value: "SECURITY", label: "Security" },
+  ];
   const assignableRoles = isOwner
     ? [
         { value: "BRANCH_MANAGER", label: "Branch Manager" },
@@ -148,11 +161,13 @@ export const StaffPage: React.FC = () => {
         { value: "WAITER", label: "Waiter / Captain" },
         { value: "KITCHEN", label: "Kitchen Staff / Chef" },
         { value: "INVENTORY_MANAGER", label: "Inventory Manager" },
+        ...nonLoginRoles,
       ]
     : [
         { value: "CASHIER", label: "Cashier" },
         { value: "WAITER", label: "Waiter / Captain" },
         { value: "KITCHEN", label: "Kitchen Staff / Chef" },
+        ...nonLoginRoles,
       ];
 
   const handleOpenAdd = () => {
@@ -161,15 +176,23 @@ export const StaffPage: React.FC = () => {
       email: "",
       phone: "",
       role: assignableRoles[0]?.value || "WAITER",
+      shift_label: "FULL_DAY",
+      wage_type: "MONTHLY",
+      salary_rupees: "",
       branch_ids: branches.slice(0, 1).map((b) => b.id),
     });
     setIsAddOpen(true);
   };
 
-  const handleOpenEdit = (staff: StaffMembership) => {
+  const handleOpenEdit = (staff: StaffMembership & { shift_label?: string; wage_type?: "MONTHLY" | "DAILY"; monthly_salary_paise?: number }) => {
     setEditTarget(staff);
     setEditForm({
       role: staff.role,
+      shift_label: staff.shift_label || "FULL_DAY",
+      wage_type: staff.wage_type || "MONTHLY",
+      salary_rupees: staff.monthly_salary_paise
+        ? String(Math.round(staff.monthly_salary_paise / 100))
+        : "",
       is_active: staff.is_active,
       branch_ids: staff.branches.map((b) => b.id),
     });
@@ -181,11 +204,24 @@ export const StaffPage: React.FC = () => {
     setActionLoading(true);
     setErrorMessage(null);
     try {
-      const res = await apiClient.post("/staff/", addForm);
+      const hadEmail = Boolean(addForm.email.trim());
+      const res = await apiClient.post("/staff/", {
+        full_name: addForm.full_name,
+        email: addForm.email.trim(),
+        phone: addForm.phone,
+        role: addForm.role,
+        shift_label: addForm.shift_label,
+        wage_type: addForm.wage_type,
+        monthly_salary_paise: Math.max(
+          0,
+          Math.round((Number(addForm.salary_rupees) || 0) * 100)
+        ),
+        branch_ids: addForm.branch_ids,
+      });
       setIsAddOpen(false);
 
-      // Requirement B6: Temporary password shown ONCE
-      if (res.data?.temporary_password) {
+      // Requirement B6: Temporary password shown ONCE (only when an app login email was provided)
+      if (hadEmail && res.data?.temporary_password) {
         setTempPassword(res.data.temporary_password);
         setCopied(false);
       }
@@ -204,7 +240,17 @@ export const StaffPage: React.FC = () => {
     setActionLoading(true);
     setErrorMessage(null);
     try {
-      await apiClient.patch(`/staff/${editTarget.id}/`, editForm);
+      await apiClient.patch(`/staff/${editTarget.id}/`, {
+        role: editForm.role,
+        shift_label: editForm.shift_label,
+        wage_type: editForm.wage_type,
+        monthly_salary_paise: Math.max(
+          0,
+          Math.round((Number(editForm.salary_rupees) || 0) * 100)
+        ),
+        is_active: editForm.is_active,
+        branch_ids: editForm.branch_ids,
+      });
       setIsEditOpen(false);
       setEditTarget(null);
       await fetchStaff();
@@ -575,14 +621,76 @@ export const StaffPage: React.FC = () => {
 
               <div>
                 <label className="font-semibold block mb-1 text-foreground">
-                  {t("staff.email")} *
+                  {t("staff.role")} / Work Type *
+                </label>
+                <select
+                  value={addForm.role}
+                  onChange={(e) => setAddForm({ ...addForm, role: e.target.value })}
+                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                >
+                  {assignableRoles.map((r) => (
+                    <option key={r.value} value={r.value}>
+                      {r.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1 text-foreground">Shift</label>
+                  <select
+                    value={addForm.shift_label}
+                    onChange={(e) => setAddForm({ ...addForm, shift_label: e.target.value })}
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    <option value="FULL_DAY">Full Day</option>
+                    <option value="MORNING">Morning Shift</option>
+                    <option value="EVENING">Evening Shift</option>
+                    <option value="NIGHT">Night Shift</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1 text-foreground">Pay Type</label>
+                  <select
+                    value={addForm.wage_type}
+                    onChange={(e) =>
+                      setAddForm({
+                        ...addForm,
+                        wage_type: e.target.value as "MONTHLY" | "DAILY",
+                      })
+                    }
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    <option value="DAILY">Daily Wage (₹/day)</option>
+                    <option value="MONTHLY">Monthly Salary (₹)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1 text-foreground">
+                  {addForm.wage_type === "DAILY" ? "Daily Wage (₹ per day)" : "Monthly Salary (₹)"}
                 </label>
                 <input
-                  required
+                  type="number"
+                  min="0"
+                  value={addForm.salary_rupees}
+                  onChange={(e) => setAddForm({ ...addForm, salary_rupees: e.target.value })}
+                  placeholder={addForm.wage_type === "DAILY" ? "e.g. 500" : "e.g. 15000"}
+                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                />
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1 text-foreground">
+                  {t("staff.email")} (Optional — only if staff logs into app)
+                </label>
+                <input
                   type="email"
                   value={addForm.email}
                   onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                  placeholder="anand@example.com"
+                  placeholder="Leave blank for Cleaner / Helper"
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 />
               </div>
@@ -597,23 +705,6 @@ export const StaffPage: React.FC = () => {
                   placeholder="+91 98765 43210"
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 />
-              </div>
-
-              <div>
-                <label className="font-semibold block mb-1 text-foreground">
-                  {t("staff.role")} *
-                </label>
-                <select
-                  value={addForm.role}
-                  onChange={(e) => setAddForm({ ...addForm, role: e.target.value })}
-                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
-                >
-                  {assignableRoles.map((r) => (
-                    <option key={r.value} value={r.value}>
-                      {r.label}
-                    </option>
-                  ))}
-                </select>
               </div>
 
               <div>
@@ -672,7 +763,7 @@ export const StaffPage: React.FC = () => {
             <div className="space-y-4 py-4 text-xs">
               <div>
                 <label className="font-semibold block mb-1 text-foreground">
-                  {t("staff.role")} *
+                  {t("staff.role")} / Work Type *
                 </label>
                 <select
                   value={editForm.role}
@@ -685,6 +776,51 @@ export const StaffPage: React.FC = () => {
                     </option>
                   ))}
                 </select>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="font-semibold block mb-1 text-foreground">Shift</label>
+                  <select
+                    value={editForm.shift_label}
+                    onChange={(e) => setEditForm({ ...editForm, shift_label: e.target.value })}
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    <option value="FULL_DAY">Full Day</option>
+                    <option value="MORNING">Morning Shift</option>
+                    <option value="EVENING">Evening Shift</option>
+                    <option value="NIGHT">Night Shift</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-semibold block mb-1 text-foreground">Pay Type</label>
+                  <select
+                    value={editForm.wage_type}
+                    onChange={(e) =>
+                      setEditForm({
+                        ...editForm,
+                        wage_type: e.target.value as "MONTHLY" | "DAILY",
+                      })
+                    }
+                    className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                  >
+                    <option value="DAILY">Daily Wage (₹/day)</option>
+                    <option value="MONTHLY">Monthly Salary (₹)</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label className="font-semibold block mb-1 text-foreground">
+                  {editForm.wage_type === "DAILY" ? "Daily Wage (₹ per day)" : "Monthly Salary (₹)"}
+                </label>
+                <input
+                  type="number"
+                  min="0"
+                  value={editForm.salary_rupees}
+                  onChange={(e) => setEditForm({ ...editForm, salary_rupees: e.target.value })}
+                  className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                />
               </div>
 
               <div>
