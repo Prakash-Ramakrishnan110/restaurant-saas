@@ -41,8 +41,13 @@ def _compute_earned_pay(
     if salary <= 0:
         return 0
     effective_days = present + (0.5 * half_days)
-    if str(membership.wage_type or "MONTHLY").upper() == "DAILY":
+    wtype = str(membership.wage_type or "MONTHLY").upper()
+    if wtype == "DAILY":
         return int(round(effective_days * salary))
+    if wtype == "WEEKLY":
+        if present + half_days + absent_days == 0:
+            return salary
+        return int(round(effective_days * (salary / 7.0)))
     # Monthly salary: if attendance has been marked, deduct absent/half-day absences cleanly
     if present + half_days + absent_days == 0:
         return salary
@@ -346,11 +351,13 @@ class StaffPayrollView(APIView):
                 if logged_advance_paise > 0
                 else (int(saved.advance_deduction_paise) if saved else 0)
             )
+            overtime = int(saved.overtime_paise) if saved else 0
             bonus = int(saved.bonus_paise) if saved else 0
+            payment_method = (saved.payment_method if saved else "CASH") or "CASH"
             net_pay = (
                 int(saved.net_pay_paise)
                 if (saved and saved.is_paid)
-                else max(0, base_pay + bonus - advance)
+                else max(0, base_pay + overtime + bonus - advance)
             )
             total_net_paise += net_pay
 
@@ -368,9 +375,11 @@ class StaffPayrollView(APIView):
                     "base_pay_paise": base_pay,
                     "advance_deduction_paise": advance,
                     "advances": adv_list,
+                    "overtime_paise": overtime,
                     "bonus_paise": bonus,
                     "net_pay_paise": net_pay,
                     "is_paid": saved.is_paid if saved else False,
+                    "payment_method": payment_method,
                     "paid_at": saved.paid_at.isoformat() if (saved and saved.paid_at) else None,
                     "notes": saved.notes if saved else "",
                 }
@@ -419,6 +428,7 @@ class StaffPayrollView(APIView):
             update_fields.append("monthly_salary_paise")
         if "wage_type" in request.data and str(request.data["wage_type"]).upper() in (
             "MONTHLY",
+            "WEEKLY",
             "DAILY",
         ):
             member.wage_type = str(request.data["wage_type"]).upper()
@@ -452,24 +462,42 @@ class StaffPayrollView(APIView):
                 else (int(existing.advance_deduction_paise) if existing else 0)
             )
         )
+        overtime = (
+            max(0, int(request.data["overtime_paise"]))
+            if "overtime_paise" in request.data and request.data["overtime_paise"] is not None
+            else (int(existing.overtime_paise) if existing else 0)
+        )
         bonus = (
             max(0, int(request.data["bonus_paise"]))
             if "bonus_paise" in request.data and request.data["bonus_paise"] is not None
             else (int(existing.bonus_paise) if existing else 0)
         )
-        net_pay = max(0, base_pay + bonus - advance)
+        raw_pm = str(
+            request.data.get("payment_method")
+            or (existing.payment_method if existing else "CASH")
+        ).upper()
+        payment_method = raw_pm if raw_pm in ("CASH", "UPI", "BANK") else "CASH"
+        net_pay = max(0, base_pay + overtime + bonus - advance)
         mark_paid = bool(request.data.get("mark_paid", existing.is_paid if existing else False))
         paid_at = timezone.now() if mark_paid else None
 
         # Auto-sync paid salary into DailyExpense for true Net Profit tracking
         salary_expense_id = existing.salary_expense_id if existing else None
+        exp_pm = (
+            PaymentMethod.UPI
+            if payment_method == "UPI"
+            else (PaymentMethod.CARD if payment_method == "BANK" else PaymentMethod.CASH)
+        )
         if mark_paid and net_pay > 0:
             branch = _resolve_staff_branch(tenant, member)
             if branch:
                 exp_title = f"Salary ({month_str}): {_staff_display_name(member)}"[:140]
                 if salary_expense_id:
                     DailyExpense.objects.filter(tenant=tenant, id=salary_expense_id).update(
-                        amount_paise=net_pay, title=exp_title
+                        amount_paise=net_pay,
+                        title=exp_title,
+                        payment_method=exp_pm,
+                        note=f"Auto-recorded from Payroll ({month_str}) via {payment_method}",
                     )
                 else:
                     exp = DailyExpense.objects.create(
@@ -479,8 +507,8 @@ class StaffPayrollView(APIView):
                         category=DailyExpenseCategory.STAFF_ADVANCE,
                         title=exp_title,
                         amount_paise=net_pay,
-                        payment_method=PaymentMethod.CASH,
-                        note=f"Auto-recorded from Payroll ({month_str})",
+                        payment_method=exp_pm,
+                        note=f"Auto-recorded from Payroll ({month_str}) via {payment_method}",
                         recorded_by=request.user,
                     )
                     salary_expense_id = exp.id
@@ -498,9 +526,11 @@ class StaffPayrollView(APIView):
                 "absent_days": absent_days,
                 "base_pay_paise": base_pay,
                 "advance_deduction_paise": advance,
+                "overtime_paise": overtime,
                 "bonus_paise": bonus,
                 "net_pay_paise": net_pay,
                 "is_paid": mark_paid,
+                "payment_method": payment_method,
                 "paid_at": paid_at,
                 "salary_expense_id": salary_expense_id,
                 "notes": str(request.data.get("notes") or "")[:255],

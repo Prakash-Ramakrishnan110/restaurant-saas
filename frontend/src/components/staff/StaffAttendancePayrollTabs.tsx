@@ -36,7 +36,7 @@ interface PayrollRow {
   membership_id: string;
   name: string;
   role: string;
-  wage_type: "MONTHLY" | "DAILY";
+  wage_type: "MONTHLY" | "WEEKLY" | "DAILY";
   monthly_salary_paise: number;
   days_present: number;
   half_days: number;
@@ -45,9 +45,11 @@ interface PayrollRow {
   base_pay_paise: number;
   advance_deduction_paise: number;
   advances?: StaffAdvanceEntry[];
+  overtime_paise?: number;
   bonus_paise: number;
   net_pay_paise: number;
   is_paid: boolean;
+  payment_method?: "CASH" | "UPI" | "BANK";
   paid_at: string | null;
 }
 
@@ -436,7 +438,17 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
   const [loading, setLoading] = useState(false);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [draftEdits, setDraftEdits] = useState<
-    Record<string, { salary: string; wageType: "MONTHLY" | "DAILY"; advance: string; bonus: string }>
+    Record<
+      string,
+      {
+        salary: string;
+        wageType: "MONTHLY" | "WEEKLY" | "DAILY";
+        advance: string;
+        overtime: string;
+        bonus: string;
+        paymentMethod: "CASH" | "UPI" | "BANK";
+      }
+    >
   >({});
   const [advanceOpenFor, setAdvanceOpenFor] = useState<string | null>(null);
   const [advDate, setAdvDate] = useState(() => new Date().toISOString().slice(0, 10));
@@ -460,7 +472,9 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
           salary: String(Math.round((r.monthly_salary_paise || 0) / 100)),
           wageType: r.wage_type || "MONTHLY",
           advance: String(Math.round((r.advance_deduction_paise || 0) / 100)),
+          overtime: String(Math.round((r.overtime_paise || 0) / 100)),
           bonus: String(Math.round((r.bonus_paise || 0) / 100)),
+          paymentMethod: r.payment_method || "CASH",
         };
       }
       setDraftEdits(nextDrafts);
@@ -486,7 +500,9 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
         monthly_salary_paise: Math.max(0, Math.round((Number(draft.salary) || 0) * 100)),
         wage_type: draft.wageType,
         advance_deduction_paise: Math.max(0, Math.round((Number(draft.advance) || 0) * 100)),
+        overtime_paise: Math.max(0, Math.round((Number(draft.overtime) || 0) * 100)),
         bonus_paise: Math.max(0, Math.round((Number(draft.bonus) || 0) * 100)),
+        payment_method: draft.paymentMethod,
         mark_paid: markPaid,
       });
       await loadPayroll(month);
@@ -562,8 +578,10 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                   "Absent",
                   "Earned Pay (INR)",
                   "Advances (INR)",
+                  "Overtime (INR)",
                   "Bonus (INR)",
                   "Net Payable (INR)",
+                  "Payment Mode",
                   "Status",
                 ];
                 const csvRows = rows.map((r) => [
@@ -576,8 +594,10 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                   r.absent_days,
                   (r.base_pay_paise / 100).toFixed(2),
                   (r.advance_deduction_paise / 100).toFixed(2),
+                  ((r.overtime_paise || 0) / 100).toFixed(2),
                   (r.bonus_paise / 100).toFixed(2),
                   (r.net_pay_paise / 100).toFixed(2),
+                  r.payment_method || "CASH",
                   r.is_paid ? "PAID" : "UNPAID",
                 ]);
                 downloadCsvFile(`payroll-${month}.csv`, [header, ...csvRows]);
@@ -602,20 +622,33 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                 salary: "0",
                 wageType: "MONTHLY" as const,
                 advance: "0",
+                overtime: "0",
                 bonus: "0",
+                paymentMethod: "CASH" as const,
               };
               const isSaving = savingId === row.membership_id;
               const draftSalaryPaise = Math.max(0, Math.round((Number(draft.salary) || 0) * 100));
               const draftAdvPaise = Math.max(0, Math.round((Number(draft.advance) || 0) * 100));
+              const draftOvertimePaise = Math.max(
+                0,
+                Math.round((Number(draft.overtime) || 0) * 100)
+              );
               const draftBonusPaise = Math.max(0, Math.round((Number(draft.bonus) || 0) * 100));
               const effDays = row.days_present + 0.5 * row.half_days;
               const liveBasePaise =
                 draft.wageType === "DAILY"
                   ? Math.round(effDays * draftSalaryPaise)
-                  : draftSalaryPaise === row.monthly_salary_paise
-                    ? row.base_pay_paise
-                    : draftSalaryPaise;
-              const liveNetPaise = Math.max(0, liveBasePaise + draftBonusPaise - draftAdvPaise);
+                  : draft.wageType === "WEEKLY"
+                    ? effDays > 0
+                      ? Math.round(effDays * (draftSalaryPaise / 7))
+                      : draftSalaryPaise
+                    : draftSalaryPaise === row.monthly_salary_paise
+                      ? row.base_pay_paise
+                      : draftSalaryPaise;
+              const liveNetPaise = Math.max(
+                0,
+                liveBasePaise + draftOvertimePaise + draftBonusPaise - draftAdvPaise
+              );
 
               return (
                 <div
@@ -641,7 +674,7 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                     </div>
                   </div>
 
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  <div className="grid grid-cols-2 sm:grid-cols-6 gap-2">
                     <div>
                       <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
                         Salary Type
@@ -654,19 +687,24 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                             ...prev,
                             [row.membership_id]: {
                               ...draft,
-                              wageType: e.target.value as "MONTHLY" | "DAILY",
+                              wageType: e.target.value as "MONTHLY" | "WEEKLY" | "DAILY",
                             },
                           }))
                         }
                         className="w-full h-9 rounded-md border border-input bg-background px-2 text-xs"
                       >
                         <option value="MONTHLY">Monthly (₹)</option>
+                        <option value="WEEKLY">Weekly (₹/wk)</option>
                         <option value="DAILY">Per Day (₹)</option>
                       </select>
                     </div>
                     <div>
                       <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
-                        {draft.wageType === "DAILY" ? "Daily Wage (₹/day)" : "Monthly Salary (₹)"}
+                        {draft.wageType === "DAILY"
+                          ? "Daily Wage (₹)"
+                          : draft.wageType === "WEEKLY"
+                            ? "Weekly Pay (₹)"
+                            : "Monthly Salary (₹)"}
                       </label>
                       <Input
                         type="number"
@@ -677,6 +715,24 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                           setDraftEdits((prev) => ({
                             ...prev,
                             [row.membership_id]: { ...draft, salary: e.target.value },
+                          }))
+                        }
+                        className="h-9 text-xs font-mono"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                        Overtime (₹)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        disabled={!canManage}
+                        value={draft.overtime}
+                        onChange={(e) =>
+                          setDraftEdits((prev) => ({
+                            ...prev,
+                            [row.membership_id]: { ...draft, overtime: e.target.value },
                           }))
                         }
                         className="h-9 text-xs font-mono"
@@ -717,6 +773,29 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                         }
                         className="h-9 text-xs font-mono"
                       />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
+                        Pay Mode
+                      </label>
+                      <select
+                        disabled={!canManage}
+                        value={draft.paymentMethod}
+                        onChange={(e) =>
+                          setDraftEdits((prev) => ({
+                            ...prev,
+                            [row.membership_id]: {
+                              ...draft,
+                              paymentMethod: e.target.value as "CASH" | "UPI" | "BANK",
+                            },
+                          }))
+                        }
+                        className="w-full h-9 rounded-md border border-input bg-background px-2 text-xs"
+                      >
+                        <option value="CASH">Cash</option>
+                        <option value="UPI">UPI</option>
+                        <option value="BANK">Bank Transfer</option>
+                      </select>
                     </div>
                   </div>
 

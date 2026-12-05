@@ -98,7 +98,7 @@ export const StaffPage: React.FC = () => {
     phone: "",
     role: "WAITER",
     shift_label: "FULL_DAY",
-    wage_type: "MONTHLY" as "MONTHLY" | "DAILY",
+    wage_type: "MONTHLY" as "MONTHLY" | "WEEKLY" | "DAILY",
     salary_rupees: "",
     branch_ids: [] as string[],
   });
@@ -107,7 +107,7 @@ export const StaffPage: React.FC = () => {
   const [editForm, setEditForm] = useState({
     role: "WAITER",
     shift_label: "FULL_DAY",
-    wage_type: "MONTHLY" as "MONTHLY" | "DAILY",
+    wage_type: "MONTHLY" as "MONTHLY" | "WEEKLY" | "DAILY",
     salary_rupees: "",
     is_active: true,
     branch_ids: [] as string[],
@@ -184,7 +184,7 @@ export const StaffPage: React.FC = () => {
     setIsAddOpen(true);
   };
 
-  const handleOpenEdit = (staff: StaffMembership & { shift_label?: string; wage_type?: "MONTHLY" | "DAILY"; monthly_salary_paise?: number }) => {
+  const handleOpenEdit = (staff: StaffMembership & { shift_label?: string; wage_type?: "MONTHLY" | "WEEKLY" | "DAILY"; monthly_salary_paise?: number }) => {
     setEditTarget(staff);
     setEditForm({
       role: staff.role,
@@ -657,12 +657,13 @@ export const StaffPage: React.FC = () => {
                     onChange={(e) =>
                       setAddForm({
                         ...addForm,
-                        wage_type: e.target.value as "MONTHLY" | "DAILY",
+                        wage_type: e.target.value as "MONTHLY" | "WEEKLY" | "DAILY",
                       })
                     }
                     className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                   >
                     <option value="DAILY">Daily Wage (₹/day)</option>
+                    <option value="WEEKLY">Weekly (₹/week)</option>
                     <option value="MONTHLY">Monthly Salary (₹)</option>
                   </select>
                 </div>
@@ -670,14 +671,24 @@ export const StaffPage: React.FC = () => {
 
               <div>
                 <label className="font-semibold block mb-1 text-foreground">
-                  {addForm.wage_type === "DAILY" ? "Daily Wage (₹ per day)" : "Monthly Salary (₹)"}
+                  {addForm.wage_type === "DAILY"
+                    ? "Daily Wage (₹ per day)"
+                    : addForm.wage_type === "WEEKLY"
+                      ? "Weekly Pay (₹ per week)"
+                      : "Monthly Salary (₹)"}
                 </label>
                 <input
                   type="number"
                   min="0"
                   value={addForm.salary_rupees}
                   onChange={(e) => setAddForm({ ...addForm, salary_rupees: e.target.value })}
-                  placeholder={addForm.wage_type === "DAILY" ? "e.g. 500" : "e.g. 15000"}
+                  placeholder={
+                    addForm.wage_type === "DAILY"
+                      ? "e.g. 500"
+                      : addForm.wage_type === "WEEKLY"
+                        ? "e.g. 3500"
+                        : "e.g. 15000"
+                  }
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 />
               </div>
@@ -799,12 +810,13 @@ export const StaffPage: React.FC = () => {
                     onChange={(e) =>
                       setEditForm({
                         ...editForm,
-                        wage_type: e.target.value as "MONTHLY" | "DAILY",
+                        wage_type: e.target.value as "MONTHLY" | "WEEKLY" | "DAILY",
                       })
                     }
                     className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                   >
                     <option value="DAILY">Daily Wage (₹/day)</option>
+                    <option value="WEEKLY">Weekly (₹/week)</option>
                     <option value="MONTHLY">Monthly Salary (₹)</option>
                   </select>
                 </div>
@@ -812,7 +824,11 @@ export const StaffPage: React.FC = () => {
 
               <div>
                 <label className="font-semibold block mb-1 text-foreground">
-                  {editForm.wage_type === "DAILY" ? "Daily Wage (₹ per day)" : "Monthly Salary (₹)"}
+                  {editForm.wage_type === "DAILY"
+                    ? "Daily Wage (₹ per day)"
+                    : editForm.wage_type === "WEEKLY"
+                      ? "Weekly Pay (₹ per week)"
+                      : "Monthly Salary (₹)"}
                 </label>
                 <input
                   type="number"
