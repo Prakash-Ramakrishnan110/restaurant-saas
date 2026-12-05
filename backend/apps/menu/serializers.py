@@ -194,6 +194,8 @@ class MenuItemSerializer(serializers.ModelSerializer):
             "is_bestseller",
             "is_combo",
             "combo_compare_price_paise",
+            "combo_valid_days",
+            "combo_valid_until",
             "combo_items",
             "combo_components",
             "is_active",

@@ -21,6 +21,7 @@ from apps.orders.views import (
     ServiceRequestViewSet,
     ShiftCloseoutViewSet,
     WSTicketView,
+    WaiterActivityView,
 )
 
 router = DefaultRouter()
@@ -35,6 +36,7 @@ router.register(r"", OrderViewSet, basename="orders")
 
 urlpatterns = [
     path("ws-ticket/", WSTicketView.as_view(), name="orders-ws-ticket"),
+    path("waiter-activity/", WaiterActivityView.as_view(), name="orders-waiter-activity"),
     path("loyalty/program/", StampProgramView.as_view(), name="loyalty-program"),
     path("loyalty/cards/", StaffStampCardListView.as_view(), name="loyalty-cards-list"),
     path(

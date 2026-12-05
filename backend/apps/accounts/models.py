@@ -89,6 +89,8 @@ class Membership(UUIDModel, TimeStampedModel):
         related_name="memberships",
     )
     is_active = models.BooleanField(default=True)
+    monthly_salary_paise = models.BigIntegerField(default=0)
+    wage_type = models.CharField(max_length=16, default="MONTHLY")
 
     class Meta:
         constraints = [
@@ -143,3 +145,86 @@ class StaffDevice(UUIDModel, TimeStampedModel):
 
     def __str__(self) -> str:
         return f"{self.user.email} [{self.platform}:{self.device_id[:8]}]"
+
+
+class StaffAttendance(UUIDModel, TimeStampedModel):
+    """Daily attendance entry for a restaurant staff member."""
+
+    class AttendanceStatus(models.TextChoices):
+        PRESENT = "PRESENT", "Present"
+        HALF_DAY = "HALF_DAY", "Half Day"
+        ABSENT = "ABSENT", "Absent"
+        LEAVE = "LEAVE", "Leave"
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="staff_attendance",
+        db_index=True,
+    )
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name="attendance_records",
+        db_index=True,
+    )
+    date = models.DateField(db_index=True)
+    status = models.CharField(
+        max_length=16,
+        choices=AttendanceStatus.choices,
+        default=AttendanceStatus.PRESENT,
+    )
+    notes = models.CharField(max_length=200, blank=True, default="")
+    marked_by = models.ForeignKey(
+        Membership,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="marked_attendance_records",
+    )
+
+    class Meta:
+        ordering = ["-date", "membership_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "date"],
+                name="unique_staff_attendance_per_day",
+            )
+        ]
+
+
+class StaffPayrollRecord(UUIDModel, TimeStampedModel):
+    """Monthly payroll snapshot and payment status for a staff member."""
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="staff_payroll_records",
+        db_index=True,
+    )
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name="payroll_records",
+        db_index=True,
+    )
+    month = models.CharField(max_length=7, db_index=True)
+    days_present = models.PositiveIntegerField(default=0)
+    half_days = models.PositiveIntegerField(default=0)
+    absent_days = models.PositiveIntegerField(default=0)
+    base_pay_paise = models.BigIntegerField(default=0)
+    advance_deduction_paise = models.BigIntegerField(default=0)
+    bonus_paise = models.BigIntegerField(default=0)
+    net_pay_paise = models.BigIntegerField(default=0)
+    is_paid = models.BooleanField(default=False)
+    paid_at = models.DateTimeField(null=True, blank=True)
+    notes = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["-month", "membership_id"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["membership", "month"],
+                name="unique_staff_payroll_per_month",
+            )
+        ]

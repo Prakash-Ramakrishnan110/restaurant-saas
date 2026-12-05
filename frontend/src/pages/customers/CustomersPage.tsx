@@ -520,6 +520,13 @@ export const CustomersPage: React.FC = () => {
                                     text: `Redeemed ${sc.reward_1_title} for ${sc.customer_name}!`,
                                   });
                                   await fetchCustomers();
+                                } catch (err: any) {
+                                  setStampNotice({
+                                    ok: false,
+                                    text:
+                                      err?.response?.data?.error?.message ||
+                                      "Failed to claim reward.",
+                                  });
                                 } finally {
                                   setStampBusyCode(null);
                                 }
@@ -547,6 +554,13 @@ export const CustomersPage: React.FC = () => {
                                     text: `Redeemed ${sc.reward_2_title} for ${sc.customer_name}! Card reset.`,
                                   });
                                   await fetchCustomers();
+                                } catch (err: any) {
+                                  setStampNotice({
+                                    ok: false,
+                                    text:
+                                      err?.response?.data?.error?.message ||
+                                      "Failed to claim reward.",
+                                  });
                                 } finally {
                                   setStampBusyCode(null);
                                 }

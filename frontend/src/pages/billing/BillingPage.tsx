@@ -42,6 +42,7 @@ import { isNativeApp } from "../../native/bridge";
 import { computeEqualSplitShares } from "../../utils/thermalPrint";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
+import { StampCardClaimBox } from "../../components/billing/StampCardClaimBox";
 
 interface TableSessionInfo {
   id: string;
@@ -1295,6 +1296,8 @@ export const BillingPage: React.FC = () => {
                   )}
                   {couponError && <p className="text-[11px] text-red-600">{couponError}</p>}
                 </div>
+
+                <StampCardClaimBox />
               </div>
 
               {/* Settlement Form */}

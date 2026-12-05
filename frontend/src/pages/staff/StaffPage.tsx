@@ -11,7 +11,15 @@ import {
   Power,
   Trash2,
   LayoutGrid,
+  Calendar,
+  Wallet,
+  Utensils,
 } from "lucide-react";
+import { WaiterActivityCard } from "../../components/staff/WaiterActivityCard";
+import {
+  StaffAttendanceSection,
+  StaffPayrollSection,
+} from "../../components/staff/StaffAttendancePayrollTabs";
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -50,6 +58,7 @@ export const StaffPage: React.FC = () => {
   const { t } = useTranslation();
   const { user, can, activeTenant, activeRole } = useAuth();
   const canManage = can("staff.manage");
+  const [staffTab, setStaffTab] = useState<"list" | "waiters" | "attendance" | "payroll">("list");
 
   const [staffList, setStaffList] = useState<StaffMembership[]>([]);
   const [branches, setBranches] = useState<any[]>([]);
@@ -301,7 +310,43 @@ export const StaffPage: React.FC = () => {
         </div>
       )}
 
-      {/* Filter Toolbar */}
+      {/* Staff Section Tabs */}
+      <div className="bg-card border border-border rounded-xl p-1.5 shadow-sm">
+        <div className="flex items-center gap-1 overflow-x-auto">
+          {[
+            { id: "list" as const, label: "Staff List", icon: Users },
+            { id: "waiters" as const, label: "Waiter Tables", icon: Utensils },
+            { id: "attendance" as const, label: "Attendance", icon: Calendar },
+            { id: "payroll" as const, label: "Payroll", icon: Wallet },
+          ].map((tab) => {
+            const Icon = tab.icon;
+            const active = staffTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setStaffTab(tab.id)}
+                className={`flex items-center gap-2 px-4 py-2 rounded-lg text-xs sm:text-sm font-bold transition whitespace-nowrap min-h-[40px] ${
+                  active
+                    ? "bg-[#FF6A00] text-[#0B1F3B] shadow-sm font-black"
+                    : "text-muted-foreground hover:text-foreground hover:bg-muted"
+                }`}
+              >
+                <Icon className="h-4 w-4 shrink-0" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {staffTab === "waiters" && <WaiterActivityCard />}
+      {staffTab === "attendance" && <StaffAttendanceSection canManage={canManage} />}
+      {staffTab === "payroll" && <StaffPayrollSection canManage={canManage} />}
+
+      {staffTab === "list" && (
+        <>
+          {/* Filter Toolbar */}
       <Card className="border border-border">
         <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
           <div>
@@ -504,6 +549,8 @@ export const StaffPage: React.FC = () => {
       )}
 
       <StaffPhonesPanel />
+        </>
+      )}
 
       {/* Add Staff Dialog */}
       <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>

@@ -36,6 +36,8 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
   const [foodType, setFoodType] = useState<"VEG" | "NON_VEG" | "EGG">("VEG");
   const [search, setSearch] = useState("");
   const [selectedQty, setSelectedQty] = useState<Record<string, number>>({});
+  const [validDays, setValidDays] = useState<string[]>([]);
+  const [validUntil, setValidUntil] = useState("");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
@@ -62,6 +64,8 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
         map[ci.item_id] = ci.quantity || 1;
       }
       setSelectedQty(map);
+      setValidDays(Array.isArray(editingCombo.combo_valid_days) ? editingCombo.combo_valid_days : []);
+      setValidUntil(editingCombo.combo_valid_until || "");
     } else {
       setName("");
       setComboPriceRupees("");
@@ -71,6 +75,8 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
       setCategoryId(comboCat?.id || "");
       setFoodType("VEG");
       setSelectedQty({});
+      setValidDays([]);
+      setValidUntil("");
     }
   }, [open, editingCombo, categories]);
 
@@ -165,6 +171,8 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
         food_type: foodType,
         is_combo: true,
         combo_compare_price_paise: normalTotalPaise,
+        combo_valid_days: validDays,
+        combo_valid_until: validUntil || null,
         is_active: true,
         combo_components: selectedEntries.map((e) => ({
           item_id: e.item.id,
@@ -393,6 +401,73 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
                     </option>
                   ))}
                 </select>
+              </div>
+            </div>
+
+            {/* Active Days & Validity (Optional) */}
+            <div className="pt-2 border-t border-border/60 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <label className="font-semibold text-foreground">
+                  Active Days on Customer Menu
+                </label>
+                <span className="text-[11px] text-muted-foreground">
+                  {validDays.length === 0 ? "All Days" : `${validDays.length} day(s)`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setValidDays([])}
+                  className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                    validDays.length === 0
+                      ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                      : "border-border bg-card text-muted-foreground hover:bg-muted"
+                  }`}
+                >
+                  All Days
+                </button>
+                {[
+                  { code: "MON", label: "Mon" },
+                  { code: "TUE", label: "Tue" },
+                  { code: "WED", label: "Wed" },
+                  { code: "THU", label: "Thu" },
+                  { code: "FRI", label: "Fri" },
+                  { code: "SAT", label: "Sat" },
+                  { code: "SUN", label: "Sun" },
+                ].map((d) => {
+                  const active = validDays.includes(d.code);
+                  return (
+                    <button
+                      key={d.code}
+                      type="button"
+                      onClick={() =>
+                        setValidDays((prev) =>
+                          prev.includes(d.code)
+                            ? prev.filter((x) => x !== d.code)
+                            : [...prev, d.code]
+                        )
+                      }
+                      className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition ${
+                        active
+                          ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                          : "border-border bg-card text-muted-foreground hover:bg-muted"
+                      }`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div>
+                <label className="font-semibold block mb-1 text-muted-foreground">
+                  Valid Until Date (Optional)
+                </label>
+                <Input
+                  type="date"
+                  value={validUntil}
+                  onChange={(e) => setValidUntil(e.target.value)}
+                  className="h-9 text-xs w-48"
+                />
               </div>
             </div>
           </div>

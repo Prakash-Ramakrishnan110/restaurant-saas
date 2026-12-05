@@ -62,6 +62,8 @@ class MenuItem(models.Model):
     is_bestseller = models.BooleanField(default=False)
     is_combo = models.BooleanField(default=False, db_index=True)
     combo_compare_price_paise = models.PositiveIntegerField(default=0)
+    combo_valid_days = models.JSONField(default=list, blank=True)
+    combo_valid_until = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     sort_order = models.PositiveIntegerField(default=0)
 

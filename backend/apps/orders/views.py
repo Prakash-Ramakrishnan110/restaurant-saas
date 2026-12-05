@@ -2096,3 +2096,96 @@ class BranchSoundDefaultsView(APIView):
             request=request,
         )
         return Response({"branch_id": str(branch.id), **next_defaults}, status=status.HTTP_200_OK)
+
+
+class WaiterActivityView(APIView):
+    """Live view of each waiter/staff member's active tables and today's order counts."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        memberships = list(
+            Membership.objects.filter(tenant=tenant, is_active=True)
+            .select_related("user")
+            .order_by("user__full_name", "user__email")
+        )
+
+        open_sessions = list(
+            TableSession.objects.filter(tenant=tenant, status="OPEN")
+            .select_related("table", "opened_by")
+            .prefetch_related("orders")
+        )
+
+        today = timezone.now().date()
+        today_orders = list(
+            Order.objects.filter(tenant=tenant, created_at__date=today)
+            .exclude(status=OrderStatus.CANCELLED)
+            .values("placed_by_id", "total_paise")
+        )
+
+        today_counts: dict[str, int] = {}
+        today_sales: dict[str, int] = {}
+        for row in today_orders:
+            pid = row.get("placed_by_id")
+            if pid:
+                key = str(pid)
+                today_counts[key] = today_counts.get(key, 0) + 1
+                today_sales[key] = today_sales.get(key, 0) + int(row.get("total_paise") or 0)
+
+        active_by_waiter: dict[str, list[dict[str, Any]]] = {}
+        for sess in open_sessions:
+            waiter_ids: set[str] = set()
+            if sess.opened_by_id:
+                waiter_ids.add(str(sess.opened_by_id))
+            for ord_obj in sess.orders.all():
+                if ord_obj.placed_by_id and ord_obj.status != OrderStatus.CANCELLED:
+                    waiter_ids.add(str(ord_obj.placed_by_id))
+            table_info = {
+                "session_id": str(sess.id),
+                "table_label": sess.table.label if sess.table else sess.session_code,
+                "guest_count": sess.guest_count,
+                "opened_at": sess.opened_at.isoformat() if sess.opened_at else None,
+            }
+            for wid in waiter_ids:
+                active_by_waiter.setdefault(wid, []).append(table_info)
+
+        results: list[dict[str, Any]] = []
+        for m in memberships:
+            mid = str(m.id)
+            active_tables = active_by_waiter.get(mid, [])
+            role_upper = str(m.role or "").upper()
+            # Include all WAITER/CAPTAIN staff, plus any other staff actively handling tables/orders today
+            if (
+                role_upper not in ("WAITER", "CAPTAIN", "STAFF", "MANAGER", "OWNER")
+                and not active_tables
+                and today_counts.get(mid, 0) == 0
+            ):
+                continue
+            display_name = (
+                (m.user.full_name or "").strip()
+                or (m.user.email or "").split("@")[0]
+                or "Staff"
+            )
+            results.append(
+                {
+                    "membership_id": mid,
+                    "name": display_name,
+                    "role": m.role,
+                    "active_tables_count": len(active_tables),
+                    "active_tables": active_tables,
+                    "today_orders_count": today_counts.get(mid, 0),
+                    "today_sales_paise": today_sales.get(mid, 0),
+                }
+            )
+
+        results.sort(
+            key=lambda r: (-r["active_tables_count"], -r["today_orders_count"], r["name"].lower())
+        )
+        return Response({"waiters": results}, status=status.HTTP_200_OK)

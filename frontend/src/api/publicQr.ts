@@ -61,6 +61,8 @@ export interface PublicMenuItem {
   is_bestseller: boolean;
   is_combo?: boolean;
   combo_compare_price_paise?: number;
+  combo_valid_days?: string[];
+  combo_valid_until?: string | null;
   combo_items?: PublicComboItem[];
   ingredients_note?: string;
   allergen_note?: string;

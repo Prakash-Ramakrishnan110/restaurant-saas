@@ -525,6 +525,11 @@ def create_order(
             notes=notes or "",
         )
 
+        # Auto-assign the waiter/staff to the table session on the first staff order
+        if table_session and user_membership and not table_session.opened_by_id:
+            table_session.opened_by = user_membership
+            table_session.save(update_fields=["opened_by", "updated_at"])
+
         # Create Line Items snapshotting server-authoritative prices (ignoring any client sent prices)
         order_items = []
         for item_data in items_data:

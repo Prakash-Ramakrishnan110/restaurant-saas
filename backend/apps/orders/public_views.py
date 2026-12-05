@@ -246,8 +246,18 @@ class PublicQRMenuView(APIView):
                     .order_by("sort_order", "name")
                 )
 
+                today_local = timezone.localdate()
+                weekday_codes = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+                today_code = weekday_codes[today_local.weekday()]
+
                 items_by_cat: dict[str, list[dict[str, Any]]] = {}
                 for item in items:
+                    if item.is_combo:
+                        if item.combo_valid_until and today_local > item.combo_valid_until:
+                            continue
+                        valid_days = [str(d).upper() for d in (item.combo_valid_days or [])]
+                        if valid_days and today_code not in valid_days:
+                            continue
                     variants_list = [
                         {
                             "id": str(v.id),
@@ -345,6 +355,12 @@ class PublicQRMenuView(APIView):
                             "is_bestseller": item.is_bestseller,
                             "is_combo": item.is_combo,
                             "combo_compare_price_paise": item.combo_compare_price_paise,
+                            "combo_valid_days": item.combo_valid_days or [],
+                            "combo_valid_until": (
+                                item.combo_valid_until.isoformat()
+                                if item.combo_valid_until
+                                else None
+                            ),
                             "combo_items": combo_items_list,
                             "image_card": item.image_card,
                             "image_thumb": item.image_thumb,

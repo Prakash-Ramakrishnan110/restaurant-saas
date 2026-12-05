@@ -1179,6 +1179,19 @@ export const PublicQRPage: React.FC = () => {
                               COMBO
                             </span>
                           )}
+                          {item.is_combo &&
+                            ((item.combo_valid_days && item.combo_valid_days.length > 0) ||
+                              item.combo_valid_until) && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-[11px] font-bold">
+                                {item.combo_valid_days && item.combo_valid_days.length > 0
+                                  ? item.combo_valid_days.length === 2 &&
+                                    item.combo_valid_days.includes("SAT") &&
+                                    item.combo_valid_days.includes("SUN")
+                                    ? "Weekend Special"
+                                    : item.combo_valid_days.join(", ")
+                                  : `Valid till ${item.combo_valid_until}`}
+                              </span>
+                            )}
                           {item.is_bestseller && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 text-xs font-bold">
                               <Sparkles className="h-3 w-3" />

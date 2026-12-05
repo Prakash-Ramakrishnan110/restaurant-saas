@@ -1,0 +1,381 @@
+from __future__ import annotations
+
+import calendar
+from datetime import date as date_cls
+from typing import Any
+
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.request import Request
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from apps.accounts.models import Membership, StaffAttendance, StaffPayrollRecord
+from apps.rbac.constants import Permission
+from apps.rbac.permissions import HasTenantPermission
+
+
+def _staff_display_name(m: Membership) -> str:
+    return (
+        (m.user.full_name or "").strip()
+        or (m.user.email or "").split("@")[0]
+        or "Staff"
+    )
+
+
+def _compute_earned_pay(
+    membership: Membership,
+    present: int,
+    half_days: int,
+    absent_days: int,
+    days_in_month: int,
+) -> int:
+    salary = int(membership.monthly_salary_paise or 0)
+    if salary <= 0:
+        return 0
+    effective_days = present + (0.5 * half_days)
+    if str(membership.wage_type or "MONTHLY").upper() == "DAILY":
+        return int(round(effective_days * salary))
+    # Monthly salary: if attendance has been marked, deduct absent/half-day absences cleanly
+    if present + half_days + absent_days == 0:
+        return salary
+    deductible_days = absent_days + (0.5 * half_days)
+    if deductible_days <= 0:
+        return salary
+    per_day = salary / max(1, days_in_month)
+    return max(0, int(round(salary - (deductible_days * per_day))))
+
+
+class StaffAttendanceView(APIView):
+    """Daily staff attendance list and marking endpoint."""
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "GET":
+            return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_VIEW)()]
+        return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_MANAGE)()]
+
+    def get(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_date = str(request.query_params.get("date") or "").strip()
+        try:
+            target_date = date_cls.fromisoformat(raw_date) if raw_date else timezone.now().date()
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_DATE", "message": "Date must be YYYY-MM-DD."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        members = list(
+            Membership.objects.filter(tenant=tenant, is_active=True)
+            .select_related("user")
+            .order_by("user__full_name", "user__email")
+        )
+        records = {
+            str(r.membership_id): r
+            for r in StaffAttendance.objects.filter(tenant=tenant, date=target_date)
+        }
+
+        rows: list[dict[str, Any]] = []
+        summary = {"present": 0, "half_day": 0, "absent": 0, "leave": 0, "unmarked": 0}
+        for m in members:
+            rec = records.get(str(m.id))
+            st = rec.status if rec else None
+            if st == StaffAttendance.AttendanceStatus.PRESENT:
+                summary["present"] += 1
+            elif st == StaffAttendance.AttendanceStatus.HALF_DAY:
+                summary["half_day"] += 1
+            elif st == StaffAttendance.AttendanceStatus.ABSENT:
+                summary["absent"] += 1
+            elif st == StaffAttendance.AttendanceStatus.LEAVE:
+                summary["leave"] += 1
+            else:
+                summary["unmarked"] += 1
+
+            rows.append(
+                {
+                    "membership_id": str(m.id),
+                    "name": _staff_display_name(m),
+                    "role": m.role,
+                    "status": st,
+                    "notes": rec.notes if rec else "",
+                }
+            )
+
+        return Response(
+            {
+                "date": target_date.isoformat(),
+                "summary": summary,
+                "staff": rows,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_date = str(request.data.get("date") or "").strip()
+        try:
+            target_date = date_cls.fromisoformat(raw_date) if raw_date else timezone.now().date()
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_DATE", "message": "Date must be YYYY-MM-DD."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        actor_membership = Membership.objects.filter(
+            tenant=tenant, user_id=request.user.pk, is_active=True
+        ).first()
+
+        entries = request.data.get("entries")
+        if not isinstance(entries, list):
+            entries = [
+                {
+                    "membership_id": request.data.get("membership_id"),
+                    "status": request.data.get("status"),
+                    "notes": request.data.get("notes", ""),
+                }
+            ]
+
+        valid_statuses = {c[0] for c in StaffAttendance.AttendanceStatus.choices}
+        updated = 0
+        for entry in entries:
+            mid = entry.get("membership_id")
+            att_status = str(entry.get("status") or "").upper()
+            if not mid or att_status not in valid_statuses:
+                continue
+            member = Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+            if not member:
+                continue
+            StaffAttendance.objects.update_or_create(
+                membership=member,
+                date=target_date,
+                defaults={
+                    "tenant": tenant,
+                    "status": att_status,
+                    "notes": str(entry.get("notes") or "")[:200],
+                    "marked_by": actor_membership,
+                },
+            )
+            updated += 1
+
+        return Response(
+            {"date": target_date.isoformat(), "updated": updated},
+            status=status.HTTP_200_OK,
+        )
+
+
+class StaffPayrollView(APIView):
+    """Monthly staff payroll calculation and settlement endpoint."""
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "GET":
+            return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_VIEW)()]
+        return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_MANAGE)()]
+
+    def _parse_month(self, raw_month: str) -> tuple[int, int, str]:
+        if raw_month and len(raw_month) == 7 and raw_month[4] == "-":
+            yr, mo = int(raw_month[:4]), int(raw_month[5:7])
+            if 1 <= mo <= 12:
+                return yr, mo, f"{yr:04d}-{mo:02d}"
+        now = timezone.now().date()
+        return now.year, now.month, f"{now.year:04d}-{now.month:02d}"
+
+    def get(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            year, month_num, month_str = self._parse_month(
+                str(request.query_params.get("month") or "").strip()
+            )
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_MONTH", "message": "Month must be YYYY-MM."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        days_in_month = calendar.monthrange(year, month_num)[1]
+        members = list(
+            Membership.objects.filter(tenant=tenant, is_active=True)
+            .select_related("user")
+            .order_by("user__full_name", "user__email")
+        )
+        attendance_qs = StaffAttendance.objects.filter(
+            tenant=tenant, date__year=year, date__month=month_num
+        )
+        counts_by_member: dict[str, dict[str, int]] = {}
+        for rec in attendance_qs:
+            mid = str(rec.membership_id)
+            bucket = counts_by_member.setdefault(
+                mid, {"present": 0, "half_day": 0, "absent": 0, "leave": 0}
+            )
+            if rec.status == StaffAttendance.AttendanceStatus.PRESENT:
+                bucket["present"] += 1
+            elif rec.status == StaffAttendance.AttendanceStatus.HALF_DAY:
+                bucket["half_day"] += 1
+            elif rec.status == StaffAttendance.AttendanceStatus.ABSENT:
+                bucket["absent"] += 1
+            elif rec.status == StaffAttendance.AttendanceStatus.LEAVE:
+                bucket["leave"] += 1
+
+        saved_records = {
+            str(r.membership_id): r
+            for r in StaffPayrollRecord.objects.filter(tenant=tenant, month=month_str)
+        }
+
+        payroll_rows: list[dict[str, Any]] = []
+        total_net_paise = 0
+        for m in members:
+            mid = str(m.id)
+            c = counts_by_member.get(mid, {"present": 0, "half_day": 0, "absent": 0, "leave": 0})
+            saved = saved_records.get(mid)
+            base_pay = _compute_earned_pay(
+                m, c["present"], c["half_day"], c["absent"], days_in_month
+            )
+            advance = int(saved.advance_deduction_paise) if saved else 0
+            bonus = int(saved.bonus_paise) if saved else 0
+            net_pay = (
+                int(saved.net_pay_paise)
+                if (saved and saved.is_paid)
+                else max(0, base_pay + bonus - advance)
+            )
+            total_net_paise += net_pay
+
+            payroll_rows.append(
+                {
+                    "membership_id": mid,
+                    "name": _staff_display_name(m),
+                    "role": m.role,
+                    "wage_type": m.wage_type or "MONTHLY",
+                    "monthly_salary_paise": int(m.monthly_salary_paise or 0),
+                    "days_present": c["present"],
+                    "half_days": c["half_day"],
+                    "absent_days": c["absent"],
+                    "leave_days": c["leave"],
+                    "base_pay_paise": base_pay,
+                    "advance_deduction_paise": advance,
+                    "bonus_paise": bonus,
+                    "net_pay_paise": net_pay,
+                    "is_paid": saved.is_paid if saved else False,
+                    "paid_at": saved.paid_at.isoformat() if (saved and saved.paid_at) else None,
+                    "notes": saved.notes if saved else "",
+                }
+            )
+
+        return Response(
+            {
+                "month": month_str,
+                "days_in_month": days_in_month,
+                "total_net_paise": total_net_paise,
+                "payroll": payroll_rows,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def post(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        mid = request.data.get("membership_id")
+        member = Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+        if not member:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": "Staff member not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        try:
+            year, month_num, month_str = self._parse_month(
+                str(request.data.get("month") or "").strip()
+            )
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_MONTH", "message": "Month must be YYYY-MM."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        # Update salary configuration if provided
+        update_fields: list[str] = []
+        if "monthly_salary_paise" in request.data and request.data["monthly_salary_paise"] is not None:
+            member.monthly_salary_paise = max(0, int(request.data["monthly_salary_paise"]))
+            update_fields.append("monthly_salary_paise")
+        if "wage_type" in request.data and str(request.data["wage_type"]).upper() in (
+            "MONTHLY",
+            "DAILY",
+        ):
+            member.wage_type = str(request.data["wage_type"]).upper()
+            update_fields.append("wage_type")
+        if update_fields:
+            member.save(update_fields=update_fields)
+
+        days_in_month = calendar.monthrange(year, month_num)[1]
+        att_qs = StaffAttendance.objects.filter(
+            tenant=tenant, membership=member, date__year=year, date__month=month_num
+        )
+        present = att_qs.filter(status=StaffAttendance.AttendanceStatus.PRESENT).count()
+        half_days = att_qs.filter(status=StaffAttendance.AttendanceStatus.HALF_DAY).count()
+        absent_days = att_qs.filter(status=StaffAttendance.AttendanceStatus.ABSENT).count()
+
+        base_pay = _compute_earned_pay(member, present, half_days, absent_days, days_in_month)
+        existing = StaffPayrollRecord.objects.filter(membership=member, month=month_str).first()
+        advance = (
+            max(0, int(request.data["advance_deduction_paise"]))
+            if "advance_deduction_paise" in request.data
+            and request.data["advance_deduction_paise"] is not None
+            else (int(existing.advance_deduction_paise) if existing else 0)
+        )
+        bonus = (
+            max(0, int(request.data["bonus_paise"]))
+            if "bonus_paise" in request.data and request.data["bonus_paise"] is not None
+            else (int(existing.bonus_paise) if existing else 0)
+        )
+        net_pay = max(0, base_pay + bonus - advance)
+        mark_paid = bool(request.data.get("mark_paid", existing.is_paid if existing else False))
+        paid_at = timezone.now() if mark_paid else None
+
+        rec, _ = StaffPayrollRecord.objects.update_or_create(
+            membership=member,
+            month=month_str,
+            defaults={
+                "tenant": tenant,
+                "days_present": present,
+                "half_days": half_days,
+                "absent_days": absent_days,
+                "base_pay_paise": base_pay,
+                "advance_deduction_paise": advance,
+                "bonus_paise": bonus,
+                "net_pay_paise": net_pay,
+                "is_paid": mark_paid,
+                "paid_at": paid_at,
+                "notes": str(request.data.get("notes") or "")[:255],
+            },
+        )
+        return Response(
+            {
+                "membership_id": str(member.id),
+                "month": month_str,
+                "net_pay_paise": rec.net_pay_paise,
+                "is_paid": rec.is_paid,
+            },
+            status=status.HTTP_200_OK,
+        )

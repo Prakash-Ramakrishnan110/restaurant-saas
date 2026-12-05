@@ -18,6 +18,7 @@ from apps.accounts.views import (
     RefreshTokenView,
     StaffViewSet,
 )
+from apps.accounts.hr_views import StaffAttendanceView, StaffPayrollView
 
 urlpatterns = [
     path("auth/login/", LoginView.as_view(), name="auth-login"),
@@ -40,6 +41,8 @@ urlpatterns = [
         StaffViewSet.as_view({"get": "list", "post": "create"}),
         name="staff-list-create",
     ),
+    path("staff/attendance/", StaffAttendanceView.as_view(), name="staff-attendance"),
+    path("staff/payroll/", StaffPayrollView.as_view(), name="staff-payroll"),
     path(
         "staff/<uuid:pk>/reset-password/",
         StaffViewSet.as_view({"post": "reset_password"}),
