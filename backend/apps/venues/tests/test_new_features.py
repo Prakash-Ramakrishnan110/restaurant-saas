@@ -239,12 +239,23 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
     cat_breakfast = MenuCategory.objects.create(
         tenant=tenant, name="Breakfast Tiffin", meal_time=MenuCategory.MealTime.BREAKFAST, sort_order=3
     )
+    cat_combo = MenuCategory.objects.create(
+        tenant=tenant, name="Combo Offers", meal_time=MenuCategory.MealTime.ALL_DAY, sort_order=4
+    )
 
     MenuItem.objects.create(
         tenant=tenant,
         category=cat_dinner,
         name="Butter Naan",
         base_price_paise=6000,
+        is_active=True,
+    )
+    MenuItem.objects.create(
+        tenant=tenant,
+        category=cat_combo,
+        name="Family Feast Combo",
+        base_price_paise=35400,
+        is_combo=True,
         is_active=True,
     )
     MenuItem.objects.create(
@@ -275,12 +286,12 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
         assert res.status_code == 200, res.data
         assert res.data["current_meal_time"] == "BREAKFAST"
         names = [c["name"] for c in res.data["categories"]]
-        assert names == ["Breakfast Tiffin", "Beverages", "Dinner Specials"]
-        assert res.data["categories"][0]["is_featured_meal_time"] is True
-        assert res.data["categories"][1]["is_featured_meal_time"] is False
+        assert names == ["Combo Offers", "Breakfast Tiffin", "Beverages", "Dinner Specials"]
+        assert res.data["categories"][1]["is_featured_meal_time"] is True
+        assert res.data["categories"][2]["is_featured_meal_time"] is False
 
         # Verify Festival Offer fields on the menu card item
-        pongal_item = res.data["categories"][0]["items"][0]
+        pongal_item = res.data["categories"][1]["items"][0]
         assert pongal_item["is_festival_offer"] is True
         assert pongal_item["festival_offer_label"] == "Pongal Special"
         assert pongal_item["price_paise"] == 9000

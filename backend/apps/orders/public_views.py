@@ -382,14 +382,21 @@ class PublicQRMenuView(APIView):
                 from apps.orders.services import get_current_meal_time
 
                 current_meal_time_val = get_current_meal_time()
-                sorted_cats = sorted(
-                    categories,
-                    key=lambda c: (
-                        0
-                        if getattr(c, "meal_time", "ALL_DAY") == current_meal_time_val
-                        else (1 if getattr(c, "meal_time", "ALL_DAY") == "ALL_DAY" else 2)
-                    ),
-                )
+                def _cat_priority(c: MenuCategory) -> int:
+                    c_items = items_by_cat.get(str(c.id), [])
+                    is_combo_cat = "combo" in (c.name or "").lower() or any(
+                        bool(it.get("is_combo")) for it in c_items
+                    )
+                    if is_combo_cat:
+                        return 0
+                    c_meal = getattr(c, "meal_time", "ALL_DAY") or "ALL_DAY"
+                    if c_meal == current_meal_time_val:
+                        return 1
+                    if c_meal == "ALL_DAY":
+                        return 2
+                    return 3
+
+                sorted_cats = sorted(categories, key=_cat_priority)
                 for cat in sorted_cats:
                     cat_items = items_by_cat.get(str(cat.id), [])
                     if cat_items:
