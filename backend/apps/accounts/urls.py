@@ -19,6 +19,7 @@ from apps.accounts.views import (
     StaffViewSet,
 )
 from apps.accounts.hr_views import (
+    StaffAdvanceView,
     StaffAttendanceHistoryView,
     StaffAttendanceView,
     StaffPayrollView,
@@ -52,6 +53,8 @@ urlpatterns = [
         name="staff-attendance-history",
     ),
     path("staff/payroll/", StaffPayrollView.as_view(), name="staff-payroll"),
+    path("staff/advances/", StaffAdvanceView.as_view(), name="staff-advances"),
+    path("staff/advances/<uuid:pk>/", StaffAdvanceView.as_view(), name="staff-advances-detail"),
     path(
         "staff/<uuid:pk>/reset-password/",
         StaffViewSet.as_view({"post": "reset_password"}),

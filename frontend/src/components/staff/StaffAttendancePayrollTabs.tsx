@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatRupees } from "../../utils/currency";
-import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
+import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Download, Plus, Trash2, Wallet } from "lucide-react";
 
 interface AttendanceRow {
   membership_id: string;
@@ -25,6 +25,13 @@ interface AttendanceHistoryRow {
   leave: number;
 }
 
+interface StaffAdvanceEntry {
+  id: string;
+  date: string;
+  amount_paise: number;
+  note: string;
+}
+
 interface PayrollRow {
   membership_id: string;
   name: string;
@@ -37,10 +44,33 @@ interface PayrollRow {
   leave_days: number;
   base_pay_paise: number;
   advance_deduction_paise: number;
+  advances?: StaffAdvanceEntry[];
   bonus_paise: number;
   net_pay_paise: number;
   is_paid: boolean;
   paid_at: string | null;
+}
+
+function downloadCsvFile(filename: string, rows: Array<Array<string | number>>) {
+  const csvContent = rows
+    .map((row) =>
+      row
+        .map((cell) => {
+          const text = String(cell ?? "");
+          return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+        })
+        .join(",")
+    )
+    .join("\n");
+  const blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
 }
 
 function shiftIsoDate(isoDate: string, deltaDays: number): string {
@@ -300,12 +330,42 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
               P = Present • H = Half Day • A = Absent • L = Leave
             </p>
           </div>
-          <Input
-            type="month"
-            value={historyMonth}
-            onChange={(e) => setHistoryMonth(e.target.value)}
-            className="w-40 h-9 text-xs"
-          />
+          <div className="flex items-center gap-2 flex-wrap">
+            <Input
+              type="month"
+              value={historyMonth}
+              onChange={(e) => setHistoryMonth(e.target.value)}
+              className="w-40 h-9 text-xs"
+            />
+            {historyRows.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  const dayNums = Array.from({ length: historyDays }, (_, i) => i + 1);
+                  const header = ["Staff", "Role", "Present", "Half Day", "Absent", "Leave", ...dayNums];
+                  const csvRows = historyRows.map((r) => [
+                    r.name,
+                    r.role,
+                    r.present,
+                    r.half_day,
+                    r.absent,
+                    r.leave,
+                    ...dayNums.map((d) => {
+                      const st = r.days[String(d)];
+                      return st === "PRESENT" ? "P" : st === "HALF_DAY" ? "H" : st === "ABSENT" ? "A" : st === "LEAVE" ? "L" : "-";
+                    }),
+                  ]);
+                  downloadCsvFile(`attendance-${historyMonth}.csv`, [header, ...csvRows]);
+                }}
+                className="h-9 text-xs font-semibold gap-1"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           <div className="overflow-x-auto border border-border rounded-xl">
@@ -378,6 +438,11 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
   const [draftEdits, setDraftEdits] = useState<
     Record<string, { salary: string; wageType: "MONTHLY" | "DAILY"; advance: string; bonus: string }>
   >({});
+  const [advanceOpenFor, setAdvanceOpenFor] = useState<string | null>(null);
+  const [advDate, setAdvDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [advAmount, setAdvAmount] = useState("");
+  const [advNote, setAdvNote] = useState("");
+  const [advSaving, setAdvSaving] = useState(false);
 
   const loadPayroll = async (m: string) => {
     setLoading(true);
@@ -430,6 +495,36 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
     }
   };
 
+  const handleGiveAdvance = async (membershipId: string) => {
+    const amountPaise = Math.max(0, Math.round((Number(advAmount) || 0) * 100));
+    if (amountPaise <= 0) return;
+    setAdvSaving(true);
+    try {
+      await apiClient.post("/staff/advances/", {
+        membership_id: membershipId,
+        date: advDate,
+        amount_paise: amountPaise,
+        note: advNote.trim(),
+      });
+      setAdvanceOpenFor(null);
+      setAdvAmount("");
+      setAdvNote("");
+      await loadPayroll(month);
+    } finally {
+      setAdvSaving(false);
+    }
+  };
+
+  const handleDeleteAdvance = async (advanceId: string) => {
+    setAdvSaving(true);
+    try {
+      await apiClient.delete(`/staff/advances/${advanceId}/`);
+      await loadPayroll(month);
+    } finally {
+      setAdvSaving(false);
+    }
+  };
+
   return (
     <Card className="border border-border">
       <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -439,17 +534,61 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
             Monthly Staff Salary (Payroll)
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            1) Set Salary (Monthly or Daily Wage) → 2) Subtract any Advance / Add Bonus → 3) Click{" "}
-            <strong>Save Salary</strong> or <strong>Mark Paid</strong>. Total Net Payable:{" "}
+            1) Set Salary (Monthly or Daily Wage) → 2) Log any Date-Wise Advances / Bonus → 3) Click{" "}
+            <strong>Save Salary</strong> or <strong>Mark Paid</strong> (auto-added to Expenses). Total Net Payable:{" "}
             <strong className="text-foreground font-mono">{formatRupees(totalNetPaise)}</strong>
           </p>
         </div>
-        <Input
-          type="month"
-          value={month}
-          onChange={(e) => setMonth(e.target.value)}
-          className="w-44 h-9 text-xs"
-        />
+        <div className="flex items-center gap-2 flex-wrap">
+          <Input
+            type="month"
+            value={month}
+            onChange={(e) => setMonth(e.target.value)}
+            className="w-40 h-9 text-xs"
+          />
+          {rows.length > 0 && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => {
+                const header = [
+                  "Staff",
+                  "Role",
+                  "Pay Type",
+                  "Base Rate (INR)",
+                  "Present",
+                  "Half Day",
+                  "Absent",
+                  "Earned Pay (INR)",
+                  "Advances (INR)",
+                  "Bonus (INR)",
+                  "Net Payable (INR)",
+                  "Status",
+                ];
+                const csvRows = rows.map((r) => [
+                  r.name,
+                  r.role,
+                  r.wage_type,
+                  (r.monthly_salary_paise / 100).toFixed(2),
+                  r.days_present,
+                  r.half_days,
+                  r.absent_days,
+                  (r.base_pay_paise / 100).toFixed(2),
+                  (r.advance_deduction_paise / 100).toFixed(2),
+                  (r.bonus_paise / 100).toFixed(2),
+                  (r.net_pay_paise / 100).toFixed(2),
+                  r.is_paid ? "PAID" : "UNPAID",
+                ]);
+                downloadCsvFile(`payroll-${month}.csv`, [header, ...csvRows]);
+              }}
+              className="h-9 text-xs font-semibold gap-1"
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export Salary CSV
+            </Button>
+          )}
+        </div>
       </CardHeader>
       <CardContent>
         {loading && rows.length === 0 ? (
@@ -579,6 +718,113 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                         className="h-9 text-xs font-mono"
                       />
                     </div>
+                  </div>
+
+                  {/* Date-wise Advance Log */}
+                  <div className="pt-1 space-y-2">
+                    <div className="flex items-center justify-between gap-2 flex-wrap">
+                      <span className="text-[11px] font-semibold text-muted-foreground">
+                        Date-Wise Advances ({row.advances?.length || 0})
+                      </span>
+                      {canManage && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => {
+                            setAdvanceOpenFor(
+                              advanceOpenFor === row.membership_id ? null : row.membership_id
+                            );
+                            setAdvDate(new Date().toISOString().slice(0, 10));
+                            setAdvAmount("");
+                            setAdvNote("");
+                          }}
+                          className="h-7 px-2.5 text-[11px] font-bold gap-1"
+                        >
+                          <Plus className="w-3 h-3" />
+                          Give Advance
+                        </Button>
+                      )}
+                    </div>
+
+                    {advanceOpenFor === row.membership_id && (
+                      <div className="p-2.5 rounded-lg border border-[#FF6A00]/30 bg-[#FF6A00]/5 grid grid-cols-1 sm:grid-cols-4 gap-2 items-end">
+                        <div>
+                          <label className="text-[10px] font-semibold text-muted-foreground block mb-1">
+                            Date
+                          </label>
+                          <Input
+                            type="date"
+                            value={advDate}
+                            onChange={(e) => setAdvDate(e.target.value)}
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-muted-foreground block mb-1">
+                            Amount (₹)
+                          </label>
+                          <Input
+                            type="number"
+                            min={1}
+                            value={advAmount}
+                            onChange={(e) => setAdvAmount(e.target.value)}
+                            placeholder="e.g. 500"
+                            className="h-8 text-xs font-mono"
+                          />
+                        </div>
+                        <div>
+                          <label className="text-[10px] font-semibold text-muted-foreground block mb-1">
+                            Note (Optional)
+                          </label>
+                          <Input
+                            value={advNote}
+                            onChange={(e) => setAdvNote(e.target.value)}
+                            placeholder="e.g. Cash advance"
+                            className="h-8 text-xs"
+                          />
+                        </div>
+                        <Button
+                          type="button"
+                          size="sm"
+                          disabled={advSaving || !advAmount || Number(advAmount) <= 0}
+                          onClick={() => void handleGiveAdvance(row.membership_id)}
+                          className="h-8 text-xs font-bold bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B]"
+                        >
+                          {advSaving ? "Saving..." : "Save Advance"}
+                        </Button>
+                      </div>
+                    )}
+
+                    {row.advances && row.advances.length > 0 && (
+                      <div className="flex flex-wrap gap-1.5">
+                        {row.advances.map((adv) => (
+                          <span
+                            key={adv.id}
+                            className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md bg-muted/50 border border-border text-[11px]"
+                          >
+                            <span className="font-semibold text-muted-foreground">{adv.date}:</span>
+                            <span className="font-mono font-bold text-foreground">
+                              {formatRupees(adv.amount_paise)}
+                            </span>
+                            {adv.note && (
+                              <span className="text-muted-foreground">({adv.note})</span>
+                            )}
+                            {canManage && (
+                              <button
+                                type="button"
+                                disabled={advSaving}
+                                onClick={() => void handleDeleteAdvance(adv.id)}
+                                className="text-destructive hover:opacity-80 ml-0.5"
+                                title="Delete advance"
+                              >
+                                <Trash2 className="w-3 h-3" />
+                              </button>
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                   </div>
 
                   {canManage && (

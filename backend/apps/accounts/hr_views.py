@@ -11,9 +11,15 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.models import Membership, StaffAttendance, StaffPayrollRecord
+from apps.accounts.models import Membership, StaffAdvance, StaffAttendance, StaffPayrollRecord
+from apps.orders.models import DailyExpense, DailyExpenseCategory, PaymentMethod
 from apps.rbac.constants import Permission
 from apps.rbac.permissions import HasTenantPermission
+from apps.tenants.models import Branch
+
+
+def _resolve_staff_branch(tenant: Any, membership: Membership) -> Branch | None:
+    return membership.branches.first() or Branch.objects.filter(tenant=tenant).first()
 
 
 def _staff_display_name(m: Membership) -> str:
@@ -310,6 +316,19 @@ class StaffPayrollView(APIView):
             str(r.membership_id): r
             for r in StaffPayrollRecord.objects.filter(tenant=tenant, month=month_str)
         }
+        advances_qs = StaffAdvance.objects.filter(
+            tenant=tenant, date__year=year, date__month=month_num
+        ).order_by("-date", "-created_at")
+        advances_by_member: dict[str, list[dict[str, Any]]] = {}
+        for adv in advances_qs:
+            advances_by_member.setdefault(str(adv.membership_id), []).append(
+                {
+                    "id": str(adv.id),
+                    "date": adv.date.isoformat(),
+                    "amount_paise": int(adv.amount_paise),
+                    "note": adv.note,
+                }
+            )
 
         payroll_rows: list[dict[str, Any]] = []
         total_net_paise = 0
@@ -317,10 +336,16 @@ class StaffPayrollView(APIView):
             mid = str(m.id)
             c = counts_by_member.get(mid, {"present": 0, "half_day": 0, "absent": 0, "leave": 0})
             saved = saved_records.get(mid)
+            adv_list = advances_by_member.get(mid, [])
+            logged_advance_paise = sum(a["amount_paise"] for a in adv_list)
             base_pay = _compute_earned_pay(
                 m, c["present"], c["half_day"], c["absent"], days_in_month
             )
-            advance = int(saved.advance_deduction_paise) if saved else 0
+            advance = (
+                logged_advance_paise
+                if logged_advance_paise > 0
+                else (int(saved.advance_deduction_paise) if saved else 0)
+            )
             bonus = int(saved.bonus_paise) if saved else 0
             net_pay = (
                 int(saved.net_pay_paise)
@@ -342,6 +367,7 @@ class StaffPayrollView(APIView):
                     "leave_days": c["leave"],
                     "base_pay_paise": base_pay,
                     "advance_deduction_paise": advance,
+                    "advances": adv_list,
                     "bonus_paise": bonus,
                     "net_pay_paise": net_pay,
                     "is_paid": saved.is_paid if saved else False,
@@ -410,11 +436,21 @@ class StaffPayrollView(APIView):
 
         base_pay = _compute_earned_pay(member, present, half_days, absent_days, days_in_month)
         existing = StaffPayrollRecord.objects.filter(membership=member, month=month_str).first()
+        logged_advance_paise = sum(
+            int(a.amount_paise)
+            for a in StaffAdvance.objects.filter(
+                tenant=tenant, membership=member, date__year=year, date__month=month_num
+            )
+        )
         advance = (
-            max(0, int(request.data["advance_deduction_paise"]))
-            if "advance_deduction_paise" in request.data
-            and request.data["advance_deduction_paise"] is not None
-            else (int(existing.advance_deduction_paise) if existing else 0)
+            logged_advance_paise
+            if logged_advance_paise > 0
+            else (
+                max(0, int(request.data["advance_deduction_paise"]))
+                if "advance_deduction_paise" in request.data
+                and request.data["advance_deduction_paise"] is not None
+                else (int(existing.advance_deduction_paise) if existing else 0)
+            )
         )
         bonus = (
             max(0, int(request.data["bonus_paise"]))
@@ -424,6 +460,33 @@ class StaffPayrollView(APIView):
         net_pay = max(0, base_pay + bonus - advance)
         mark_paid = bool(request.data.get("mark_paid", existing.is_paid if existing else False))
         paid_at = timezone.now() if mark_paid else None
+
+        # Auto-sync paid salary into DailyExpense for true Net Profit tracking
+        salary_expense_id = existing.salary_expense_id if existing else None
+        if mark_paid and net_pay > 0:
+            branch = _resolve_staff_branch(tenant, member)
+            if branch:
+                exp_title = f"Salary ({month_str}): {_staff_display_name(member)}"[:140]
+                if salary_expense_id:
+                    DailyExpense.objects.filter(tenant=tenant, id=salary_expense_id).update(
+                        amount_paise=net_pay, title=exp_title
+                    )
+                else:
+                    exp = DailyExpense.objects.create(
+                        tenant=tenant,
+                        branch=branch,
+                        expense_date=timezone.now().date(),
+                        category=DailyExpenseCategory.STAFF_ADVANCE,
+                        title=exp_title,
+                        amount_paise=net_pay,
+                        payment_method=PaymentMethod.CASH,
+                        note=f"Auto-recorded from Payroll ({month_str})",
+                        recorded_by=request.user,
+                    )
+                    salary_expense_id = exp.id
+        elif not mark_paid and salary_expense_id:
+            DailyExpense.objects.filter(tenant=tenant, id=salary_expense_id).delete()
+            salary_expense_id = None
 
         rec, _ = StaffPayrollRecord.objects.update_or_create(
             membership=member,
@@ -439,6 +502,7 @@ class StaffPayrollView(APIView):
                 "net_pay_paise": net_pay,
                 "is_paid": mark_paid,
                 "paid_at": paid_at,
+                "salary_expense_id": salary_expense_id,
                 "notes": str(request.data.get("notes") or "")[:255],
             },
         )
@@ -451,3 +515,97 @@ class StaffPayrollView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class StaffAdvanceView(APIView):
+    """Create or delete date-wise salary advances (auto-synced to DailyExpense)."""
+
+    def get_permissions(self) -> list[Any]:
+        if self.request.method == "GET":
+            return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_VIEW)()]
+        return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_MANAGE)()]
+
+    def post(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        mid = request.data.get("membership_id")
+        member = Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+        if not member:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": "Staff member not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        amount_paise = max(0, int(request.data.get("amount_paise") or 0))
+        if amount_paise <= 0:
+            return Response(
+                {"error": {"code": "INVALID_AMOUNT", "message": "Advance amount must be > 0."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_date = str(request.data.get("date") or "").strip()
+        try:
+            adv_date = date_cls.fromisoformat(raw_date) if raw_date else timezone.now().date()
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_DATE", "message": "Date must be YYYY-MM-DD."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        note = str(request.data.get("note") or "").strip()[:200]
+        actor_membership = Membership.objects.filter(
+            tenant=tenant, user_id=request.user.pk, is_active=True
+        ).first()
+
+        expense_id = None
+        branch = _resolve_staff_branch(tenant, member)
+        if branch:
+            exp = DailyExpense.objects.create(
+                tenant=tenant,
+                branch=branch,
+                expense_date=adv_date,
+                category=DailyExpenseCategory.STAFF_ADVANCE,
+                title=f"Advance: {_staff_display_name(member)}"[:140],
+                amount_paise=amount_paise,
+                payment_method=PaymentMethod.CASH,
+                note=note or "Staff salary advance",
+                recorded_by=request.user,
+            )
+            expense_id = exp.id
+
+        adv = StaffAdvance.objects.create(
+            tenant=tenant,
+            membership=member,
+            date=adv_date,
+            amount_paise=amount_paise,
+            note=note,
+            expense_id=expense_id,
+            recorded_by=actor_membership,
+        )
+        return Response(
+            {
+                "id": str(adv.id),
+                "date": adv.date.isoformat(),
+                "amount_paise": adv.amount_paise,
+                "note": adv.note,
+            },
+            status=status.HTTP_201_CREATED,
+        )
+
+    def delete(self, request: Request, pk: str | None = None) -> Response:
+        tenant = getattr(request, "tenant", None)
+        adv = StaffAdvance.objects.filter(tenant=tenant, id=pk).first()
+        if not adv:
+            return Response(
+                {"error": {"code": "NOT_FOUND", "message": "Advance entry not found."}},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+        if adv.expense_id:
+            DailyExpense.objects.filter(tenant=tenant, id=adv.expense_id).delete()
+        adv.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)

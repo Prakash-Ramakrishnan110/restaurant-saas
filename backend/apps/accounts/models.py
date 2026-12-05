@@ -220,6 +220,7 @@ class StaffPayrollRecord(UUIDModel, TimeStampedModel):
     net_pay_paise = models.BigIntegerField(default=0)
     is_paid = models.BooleanField(default=False)
     paid_at = models.DateTimeField(null=True, blank=True)
+    salary_expense_id = models.UUIDField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True, default="")
 
     class Meta:
@@ -230,3 +231,34 @@ class StaffPayrollRecord(UUIDModel, TimeStampedModel):
                 name="unique_staff_payroll_per_month",
             )
         ]
+
+
+class StaffAdvance(UUIDModel, TimeStampedModel):
+    """Date-wise salary advance given to a staff member."""
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="staff_advances",
+        db_index=True,
+    )
+    membership = models.ForeignKey(
+        Membership,
+        on_delete=models.CASCADE,
+        related_name="advances",
+        db_index=True,
+    )
+    date = models.DateField(db_index=True)
+    amount_paise = models.PositiveIntegerField()
+    note = models.CharField(max_length=200, blank=True, default="")
+    expense_id = models.UUIDField(null=True, blank=True)
+    recorded_by = models.ForeignKey(
+        Membership,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="recorded_staff_advances",
+    )
+
+    class Meta:
+        ordering = ["-date", "-created_at"]
