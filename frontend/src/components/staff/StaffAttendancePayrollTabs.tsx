@@ -4,7 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatRupees } from "../../utils/currency";
-import { Calendar, CheckCircle2, Wallet } from "lucide-react";
+import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Wallet } from "lucide-react";
 
 interface AttendanceRow {
   membership_id: string;
@@ -12,6 +12,17 @@ interface AttendanceRow {
   role: string;
   status: "PRESENT" | "HALF_DAY" | "ABSENT" | "LEAVE" | null;
   notes: string;
+}
+
+interface AttendanceHistoryRow {
+  membership_id: string;
+  name: string;
+  role: string;
+  days: Record<string, "PRESENT" | "HALF_DAY" | "ABSENT" | "LEAVE">;
+  present: number;
+  half_day: number;
+  absent: number;
+  leave: number;
 }
 
 interface PayrollRow {
@@ -32,6 +43,12 @@ interface PayrollRow {
   paid_at: string | null;
 }
 
+function shiftIsoDate(isoDate: string, deltaDays: number): string {
+  const dt = new Date(`${isoDate}T12:00:00`);
+  dt.setDate(dt.getDate() + deltaDays);
+  return dt.toISOString().slice(0, 10);
+}
+
 export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canManage }) => {
   const [date, setDate] = useState(() => new Date().toISOString().slice(0, 10));
   const [staff, setStaff] = useState<AttendanceRow[]>([]);
@@ -45,6 +62,11 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState("");
+
+  // Monthly Attendance History Register
+  const [historyMonth, setHistoryMonth] = useState(() => new Date().toISOString().slice(0, 7));
+  const [historyDays, setHistoryDays] = useState(31);
+  const [historyRows, setHistoryRows] = useState<AttendanceHistoryRow[]>([]);
 
   const loadAttendance = async (d: string) => {
     setLoading(true);
@@ -62,9 +84,28 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
     }
   };
 
+  const loadHistory = async (m: string) => {
+    try {
+      const res = await apiClient.get<{
+        days_in_month: number;
+        staff: AttendanceHistoryRow[];
+      }>(`/staff/attendance/history/?month=${encodeURIComponent(m)}`);
+      setHistoryDays(res.data?.days_in_month || 31);
+      setHistoryRows(res.data?.staff || []);
+    } catch {
+      setHistoryRows([]);
+    }
+  };
+
   useEffect(() => {
     void loadAttendance(date);
-  }, [date]);
+    const m = date.slice(0, 7);
+    if (m !== historyMonth) setHistoryMonth(m);
+  }, [date, historyMonth]);
+
+  useEffect(() => {
+    void loadHistory(historyMonth);
+  }, [historyMonth]);
 
   const markStatus = async (
     membershipId: string,
@@ -78,7 +119,7 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
         membership_id: membershipId,
         status,
       });
-      await loadAttendance(date);
+      await Promise.all([loadAttendance(date), loadHistory(historyMonth)]);
     } finally {
       setSaving(false);
     }
@@ -94,106 +135,237 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
         entries: staff.map((s) => ({ membership_id: s.membership_id, status: "PRESENT" })),
       });
       setNotice("Marked all staff Present!");
-      await loadAttendance(date);
+      await Promise.all([loadAttendance(date), loadHistory(historyMonth)]);
     } finally {
       setSaving(false);
     }
   };
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   return (
-    <Card className="border border-border">
-      <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div>
-          <CardTitle className="text-base font-bold flex items-center gap-2">
-            <Calendar className="w-4 h-4 text-[#FF6A00]" />
-            Daily Staff Attendance
-          </CardTitle>
-          <p className="text-xs text-muted-foreground mt-0.5">
-            Present: <strong>{summary.present}</strong> • Half Day:{" "}
-            <strong>{summary.half_day}</strong> • Absent: <strong>{summary.absent}</strong> •
-            Unmarked: <strong>{summary.unmarked}</strong>
-          </p>
-        </div>
-        <div className="flex items-center gap-2 flex-wrap">
-          <Input
-            type="date"
-            value={date}
-            onChange={(e) => setDate(e.target.value)}
-            className="w-40 h-9 text-xs"
-          />
-          {canManage && staff.length > 0 && (
+    <div className="space-y-4">
+      <Card className="border border-border">
+        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-base font-bold flex items-center gap-2">
+              <Calendar className="w-4 h-4 text-[#FF6A00]" />
+              Daily Staff Attendance
+            </CardTitle>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              Present: <strong>{summary.present}</strong> • Half Day:{" "}
+              <strong>{summary.half_day}</strong> • Absent: <strong>{summary.absent}</strong> •
+              Unmarked: <strong>{summary.unmarked}</strong>
+            </p>
+          </div>
+          <div className="flex items-center gap-1.5 flex-wrap">
             <Button
               type="button"
               size="sm"
               variant="outline"
-              disabled={saving}
-              onClick={() => void markAllPresent()}
-              className="h-9 text-xs font-bold"
+              onClick={() => setDate((d) => shiftIsoDate(d, -1))}
+              className="h-9 px-2.5 text-xs font-semibold"
+              title="Previous Day"
             >
-              Mark All Present
+              <ChevronLeft className="w-3.5 h-3.5 mr-0.5" />
+              Prev Day
             </Button>
-          )}
-        </div>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        {notice && (
-          <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
-            {notice}
-          </div>
-        )}
-
-        {loading && staff.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-6 text-center">Loading attendance...</p>
-        ) : staff.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-6 text-center">No active staff found.</p>
-        ) : (
-          <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
-            {staff.map((row) => (
-              <div
-                key={row.membership_id}
-                className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-card"
+            <Input
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              className="w-36 h-9 text-xs"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={date >= todayStr}
+              onClick={() => setDate((d) => shiftIsoDate(d, 1))}
+              className="h-9 px-2.5 text-xs font-semibold"
+              title="Next Day"
+            >
+              Next
+              <ChevronRight className="w-3.5 h-3.5 ml-0.5" />
+            </Button>
+            {date !== todayStr && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => setDate(todayStr)}
+                className="h-9 text-xs font-bold text-[#FF6A00]"
               >
-                <div>
-                  <p className="text-sm font-bold text-foreground">{row.name}</p>
-                  <p className="text-[11px] font-semibold text-muted-foreground uppercase">
-                    {row.role}
-                  </p>
-                </div>
-
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  {(
-                    [
-                      { id: "PRESENT", label: "Present", active: "bg-emerald-600 text-white border-emerald-600" },
-                      { id: "HALF_DAY", label: "Half Day", active: "bg-amber-500 text-white border-amber-500" },
-                      { id: "ABSENT", label: "Absent", active: "bg-rose-600 text-white border-rose-600" },
-                      { id: "LEAVE", label: "Leave", active: "bg-sky-600 text-white border-sky-600" },
-                    ] as const
-                  ).map((btn) => {
-                    const isSelected = row.status === btn.id;
-                    return (
-                      <button
-                        key={btn.id}
-                        type="button"
-                        disabled={!canManage || saving}
-                        onClick={() => void markStatus(row.membership_id, btn.id)}
-                        className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition min-h-[34px] ${
-                          isSelected
-                            ? btn.active
-                            : "border-border bg-background text-muted-foreground hover:bg-muted"
-                        }`}
-                      >
-                        {btn.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            ))}
+                Today
+              </Button>
+            )}
+            {canManage && staff.length > 0 && (
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={saving}
+                onClick={() => void markAllPresent()}
+                className="h-9 text-xs font-bold"
+              >
+                Mark All Present
+              </Button>
+            )}
           </div>
-        )}
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          {notice && (
+            <div className="p-2.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold flex items-center gap-2">
+              <CheckCircle2 className="w-4 h-4" />
+              {notice}
+            </div>
+          )}
+
+          {loading && staff.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">Loading attendance...</p>
+          ) : staff.length === 0 ? (
+            <p className="text-xs text-muted-foreground py-6 text-center">No active staff found.</p>
+          ) : (
+            <div className="divide-y divide-border rounded-xl border border-border overflow-hidden">
+              {staff.map((row) => (
+                <div
+                  key={row.membership_id}
+                  className="p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 bg-card"
+                >
+                  <div>
+                    <p className="text-sm font-bold text-foreground">{row.name}</p>
+                    <p className="text-[11px] font-semibold text-muted-foreground uppercase">
+                      {row.role}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {(
+                      [
+                        {
+                          id: "PRESENT",
+                          label: "Present",
+                          active: "bg-emerald-600 text-white border-emerald-600",
+                        },
+                        {
+                          id: "HALF_DAY",
+                          label: "Half Day",
+                          active: "bg-amber-500 text-white border-amber-500",
+                        },
+                        {
+                          id: "ABSENT",
+                          label: "Absent",
+                          active: "bg-rose-600 text-white border-rose-600",
+                        },
+                        {
+                          id: "LEAVE",
+                          label: "Leave",
+                          active: "bg-sky-600 text-white border-sky-600",
+                        },
+                      ] as const
+                    ).map((btn) => {
+                      const isSelected = row.status === btn.id;
+                      return (
+                        <button
+                          key={btn.id}
+                          type="button"
+                          disabled={!canManage || saving}
+                          onClick={() => void markStatus(row.membership_id, btn.id)}
+                          className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition min-h-[34px] ${
+                            isSelected
+                              ? btn.active
+                              : "border-border bg-background text-muted-foreground hover:bg-muted"
+                          }`}
+                        >
+                          {btn.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Monthly Attendance History Register */}
+      <Card className="border border-border">
+        <CardHeader className="pb-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <CardTitle className="text-sm font-bold">
+              Monthly Attendance History ({historyMonth})
+            </CardTitle>
+            <p className="text-[11px] text-muted-foreground mt-0.5">
+              P = Present • H = Half Day • A = Absent • L = Leave
+            </p>
+          </div>
+          <Input
+            type="month"
+            value={historyMonth}
+            onChange={(e) => setHistoryMonth(e.target.value)}
+            className="w-40 h-9 text-xs"
+          />
+        </CardHeader>
+        <CardContent>
+          <div className="overflow-x-auto border border-border rounded-xl">
+            <table className="w-full text-[11px] border-collapse">
+              <thead>
+                <tr className="bg-muted/40 border-b border-border text-muted-foreground">
+                  <th className="p-2 text-left sticky left-0 bg-muted/40 min-w-[120px]">Staff</th>
+                  <th className="p-2 text-center">P</th>
+                  <th className="p-2 text-center">H</th>
+                  <th className="p-2 text-center">A</th>
+                  {Array.from({ length: historyDays }, (_, i) => i + 1).map((day) => (
+                    <th key={day} className="p-1.5 text-center min-w-[26px]">
+                      {day}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border/60">
+                {historyRows.map((row) => (
+                  <tr key={row.membership_id} className="hover:bg-muted/10">
+                    <td className="p-2 font-bold text-foreground sticky left-0 bg-card">
+                      {row.name}
+                    </td>
+                    <td className="p-2 text-center font-bold text-emerald-700">{row.present}</td>
+                    <td className="p-2 text-center font-bold text-amber-600">{row.half_day}</td>
+                    <td className="p-2 text-center font-bold text-rose-600">{row.absent}</td>
+                    {Array.from({ length: historyDays }, (_, i) => i + 1).map((day) => {
+                      const st = row.days[String(day)];
+                      const badge =
+                        st === "PRESENT"
+                          ? { ch: "P", cls: "bg-emerald-100 text-emerald-800" }
+                          : st === "HALF_DAY"
+                            ? { ch: "H", cls: "bg-amber-100 text-amber-800" }
+                            : st === "ABSENT"
+                              ? { ch: "A", cls: "bg-rose-100 text-rose-800" }
+                              : st === "LEAVE"
+                                ? { ch: "L", cls: "bg-sky-100 text-sky-800" }
+                                : null;
+                      return (
+                        <td key={day} className="p-1 text-center">
+                          {badge ? (
+                            <span
+                              className={`inline-block w-5 h-5 leading-5 rounded font-bold text-[10px] ${badge.cls}`}
+                            >
+                              {badge.ch}
+                            </span>
+                          ) : (
+                            <span className="text-muted-foreground/40">-</span>
+                          )}
+                        </td>
+                      );
+                    })}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 };
 
@@ -264,10 +436,11 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
         <div>
           <CardTitle className="text-base font-bold flex items-center gap-2">
             <Wallet className="w-4 h-4 text-[#FF6A00]" />
-            Monthly Staff Payroll
+            Monthly Staff Salary (Payroll)
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
-            Total Net Payable for {month}:{" "}
+            1) Set Salary (Monthly or Daily Wage) → 2) Subtract any Advance / Add Bonus → 3) Click{" "}
+            <strong>Save Salary</strong> or <strong>Mark Paid</strong>. Total Net Payable:{" "}
             <strong className="text-foreground font-mono">{formatRupees(totalNetPaise)}</strong>
           </p>
         </div>
@@ -293,6 +466,18 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                 bonus: "0",
               };
               const isSaving = savingId === row.membership_id;
+              const draftSalaryPaise = Math.max(0, Math.round((Number(draft.salary) || 0) * 100));
+              const draftAdvPaise = Math.max(0, Math.round((Number(draft.advance) || 0) * 100));
+              const draftBonusPaise = Math.max(0, Math.round((Number(draft.bonus) || 0) * 100));
+              const effDays = row.days_present + 0.5 * row.half_days;
+              const liveBasePaise =
+                draft.wageType === "DAILY"
+                  ? Math.round(effDays * draftSalaryPaise)
+                  : draftSalaryPaise === row.monthly_salary_paise
+                    ? row.base_pay_paise
+                    : draftSalaryPaise;
+              const liveNetPaise = Math.max(0, liveBasePaise + draftBonusPaise - draftAdvPaise);
+
               return (
                 <div
                   key={row.membership_id}
@@ -308,9 +493,11 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                       </p>
                     </div>
                     <div className="text-right">
-                      <span className="text-[11px] text-muted-foreground block">Net Payable</span>
+                      <span className="text-[11px] text-muted-foreground block">
+                        Net Payable ({draft.wageType === "DAILY" ? `${effDays} days` : "Monthly"})
+                      </span>
                       <span className="text-base font-black font-mono text-foreground">
-                        {formatRupees(row.net_pay_paise)}
+                        {formatRupees(liveNetPaise)}
                       </span>
                     </div>
                   </div>
@@ -340,7 +527,7 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                     </div>
                     <div>
                       <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
-                        Salary (₹)
+                        {draft.wageType === "DAILY" ? "Daily Wage (₹/day)" : "Monthly Salary (₹)"}
                       </label>
                       <Input
                         type="number"
@@ -358,7 +545,7 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
                     </div>
                     <div>
                       <label className="text-[11px] font-semibold text-muted-foreground block mb-1">
-                        Advance / Deduct (₹)
+                        Advance Given (₹)
                       </label>
                       <Input
                         type="number"

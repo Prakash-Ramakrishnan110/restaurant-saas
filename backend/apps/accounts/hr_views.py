@@ -176,6 +176,78 @@ class StaffAttendanceView(APIView):
         )
 
 
+class StaffAttendanceHistoryView(APIView):
+    """Monthly day-by-day attendance register for all active staff."""
+
+    def get_permissions(self) -> list[Any]:
+        return [IsAuthenticated(), HasTenantPermission(Permission.STAFF_VIEW)()]
+
+    def get(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None)
+        if not tenant:
+            return Response(
+                {"error": {"code": "NO_TENANT_CONTEXT", "message": "Active tenant required."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        raw_month = str(request.query_params.get("month") or "").strip()
+        try:
+            if raw_month and len(raw_month) == 7 and raw_month[4] == "-":
+                year, month_num = int(raw_month[:4]), int(raw_month[5:7])
+            else:
+                now = timezone.now().date()
+                year, month_num = now.year, now.month
+            days_in_month = calendar.monthrange(year, month_num)[1]
+        except ValueError:
+            return Response(
+                {"error": {"code": "INVALID_MONTH", "message": "Month must be YYYY-MM."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        month_str = f"{year:04d}-{month_num:02d}"
+        members = list(
+            Membership.objects.filter(tenant=tenant, is_active=True)
+            .select_related("user")
+            .order_by("user__full_name", "user__email")
+        )
+        records = StaffAttendance.objects.filter(
+            tenant=tenant, date__year=year, date__month=month_num
+        )
+        by_member: dict[str, dict[int, str]] = {}
+        for r in records:
+            by_member.setdefault(str(r.membership_id), {})[r.date.day] = r.status
+
+        staff_rows = []
+        for m in members:
+            mid = str(m.id)
+            day_map = by_member.get(mid, {})
+            present = sum(1 for v in day_map.values() if v == "PRESENT")
+            half = sum(1 for v in day_map.values() if v == "HALF_DAY")
+            absent = sum(1 for v in day_map.values() if v == "ABSENT")
+            leave = sum(1 for v in day_map.values() if v == "LEAVE")
+            staff_rows.append(
+                {
+                    "membership_id": mid,
+                    "name": _staff_display_name(m),
+                    "role": m.role,
+                    "days": {str(d): s for d, s in day_map.items()},
+                    "present": present,
+                    "half_day": half,
+                    "absent": absent,
+                    "leave": leave,
+                }
+            )
+
+        return Response(
+            {
+                "month": month_str,
+                "days_in_month": days_in_month,
+                "staff": staff_rows,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class StaffPayrollView(APIView):
     """Monthly staff payroll calculation and settlement endpoint."""
 
