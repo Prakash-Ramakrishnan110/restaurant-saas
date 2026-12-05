@@ -24,6 +24,8 @@ from apps.orders.models import (
 
 
 class OrderItemSerializer(serializers.ModelSerializer[OrderItem]):
+    combo_components = serializers.SerializerMethodField()
+
     class Meta:
         model = OrderItem
         fields = [
@@ -32,6 +34,7 @@ class OrderItemSerializer(serializers.ModelSerializer[OrderItem]):
             "item_name",
             "variant_name",
             "options_snapshot",
+            "combo_components",
             "quantity",
             "unit_price_paise",
             "subtotal_paise",
@@ -41,6 +44,15 @@ class OrderItemSerializer(serializers.ModelSerializer[OrderItem]):
             "station",
             "notes",
             "status",
+        ]
+
+    def get_combo_components(self, obj: OrderItem) -> list[str]:
+        menu_item = getattr(obj, "menu_item", None)
+        if not menu_item or not getattr(menu_item, "is_combo", False):
+            return []
+        return [
+            f"{ci.quantity}× {ci.item.name}" if ci.quantity > 1 else ci.item.name
+            for ci in menu_item.combo_items.select_related("item").all()
         ]
 
 

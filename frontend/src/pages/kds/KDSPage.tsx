@@ -194,9 +194,16 @@ export const KDSPage: React.FC = () => {
                   </div>
                   <p className="text-xs text-muted-foreground font-mono">{ticket.order_number}</p>
                   <div className="space-y-1">
-                    {(ticket.items || []).map((line, i) => (
+                    {(ticket.items || []).map((line: any, i: number) => (
                       <div key={i} className="text-base font-semibold text-foreground">
-                        {line.quantity}× {line.item_name}
+                        <div>
+                          {line.quantity}× {line.item_name}
+                        </div>
+                        {Array.isArray(line.combo_components) && line.combo_components.length > 0 && (
+                          <div className="text-xs font-medium text-muted-foreground pl-5">
+                            Includes: {line.combo_components.join(" + ")}
+                          </div>
+                        )}
                       </div>
                     ))}
                   </div>
@@ -475,6 +482,12 @@ export const KDSPage: React.FC = () => {
                             {line.course}
                           </Badge>
                         </div>
+                        {Array.isArray((line as any).combo_components) &&
+                          (line as any).combo_components.length > 0 && (
+                            <span className="text-xs text-muted-foreground font-medium pl-9">
+                              Includes: {(line as any).combo_components.join(" + ")}
+                            </span>
+                          )}
                         {line.notes && (
                           <span className="text-xs text-amber-700 dark:text-amber-400 font-semibold pl-9">
                             • {line.notes}

@@ -9,6 +9,7 @@ export interface KotPrintableTicket {
     item_name: string;
     quantity: number;
     variant_name?: string;
+    combo_components?: string[];
     notes?: string;
   }>;
 }
@@ -42,6 +43,11 @@ export function printKotTicket(ticket: KotPrintableTicket): void {
         <span class="qty">${it.quantity}x</span>
         <div class="name">
           <div>${escapeHtml(it.item_name)}${it.variant_name ? ` (${escapeHtml(it.variant_name)})` : ""}</div>
+          ${
+            it.combo_components && it.combo_components.length > 0
+              ? `<div class="note">Includes: ${escapeHtml(it.combo_components.join(" + "))}</div>`
+              : ""
+          }
           ${it.notes ? `<div class="note">* ${escapeHtml(it.notes)}</div>` : ""}
         </div>
       </div>`
