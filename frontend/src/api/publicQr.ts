@@ -59,6 +59,9 @@ export interface PublicMenuItem {
   price_paise: number;
   food_type: FoodType;
   is_bestseller: boolean;
+  is_festival_offer?: boolean;
+  festival_offer_label?: string;
+  festival_original_price_paise?: number;
   is_combo?: boolean;
   combo_compare_price_paise?: number;
   combo_valid_days?: string[];
@@ -77,6 +80,8 @@ export interface PublicMenuCategory {
   id: string;
   name: string;
   name_ta: string;
+  meal_time?: string;
+  is_featured_meal_time?: boolean;
   items: PublicMenuItem[];
 }
 
@@ -84,6 +89,7 @@ export interface PublicQRMenuResponse {
   display_name: string;
   logo_url: string;
   brand_primary_color: string;
+  current_meal_time?: string;
   happy_hour?: {
     active: boolean;
     label: string;

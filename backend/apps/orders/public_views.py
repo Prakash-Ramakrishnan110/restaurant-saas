@@ -333,6 +333,9 @@ class PublicQRMenuView(APIView):
                         else []
                     )
 
+                    fest_active = bool(getattr(item, "is_festival_offer", False))
+                    fest_price = int(getattr(item, "festival_offer_price_paise", 0) or 0)
+                    has_fest_discount = fest_active and 0 < fest_price < item.base_price_paise
                     items_by_cat.setdefault(str(item.category_id), []).append(
                         {
                             "id": str(item.id),
@@ -350,7 +353,12 @@ class PublicQRMenuView(APIView):
                             "allergen_note": published_map.get(
                                 ("ITEM", str(item.id), "allergen_note"), item.allergen_note
                             ),
-                            "price_paise": item.base_price_paise,
+                            "price_paise": fest_price if has_fest_discount else item.base_price_paise,
+                            "festival_original_price_paise": (
+                                item.base_price_paise if has_fest_discount else 0
+                            ),
+                            "is_festival_offer": fest_active,
+                            "festival_offer_label": getattr(item, "festival_offer_label", "") or "",
                             "food_type": item.food_type,
                             "is_bestseller": item.is_bestseller,
                             "is_combo": item.is_combo,
@@ -371,9 +379,21 @@ class PublicQRMenuView(APIView):
                         }
                     )
 
-                for cat in categories:
+                from apps.orders.services import get_current_meal_time
+
+                current_meal_time_val = get_current_meal_time()
+                sorted_cats = sorted(
+                    categories,
+                    key=lambda c: (
+                        0
+                        if getattr(c, "meal_time", "ALL_DAY") == current_meal_time_val
+                        else (1 if getattr(c, "meal_time", "ALL_DAY") == "ALL_DAY" else 2)
+                    ),
+                )
+                for cat in sorted_cats:
                     cat_items = items_by_cat.get(str(cat.id), [])
                     if cat_items:
+                        cat_meal = getattr(cat, "meal_time", "ALL_DAY") or "ALL_DAY"
                         categories_payload.append(
                             {
                                 "id": str(cat.id),
@@ -381,22 +401,25 @@ class PublicQRMenuView(APIView):
                                 "name_ta": published_map.get(
                                     ("CATEGORY", str(cat.id), "name"), cat.name_ta
                                 ),
+                                "meal_time": cat_meal,
+                                "is_featured_meal_time": cat_meal == current_meal_time_val,
                                 "items": cat_items,
                             }
                         )
 
-            from apps.orders.services import is_happy_hour_active
+            from apps.orders.services import get_current_meal_time, is_happy_hour_active
 
-            hh_active = is_happy_hour_active(biz_settings)
+            current_meal_time_val = get_current_meal_time()
+            hh_active = is_happy_hour_active(business_settings)
             hh_payload = {
                 "active": hh_active,
                 "label": (
-                    (getattr(biz_settings, "happy_hour_label", "") or "Happy Hour Offer")
+                    (getattr(business_settings, "happy_hour_label", "") or "Happy Hour Offer")
                     if hh_active
                     else ""
                 ),
                 "discount_percent": (
-                    int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0)
+                    int(getattr(business_settings, "happy_hour_discount_percent", 0) or 0)
                     if hh_active
                     else 0
                 ),
@@ -406,6 +429,7 @@ class PublicQRMenuView(APIView):
                 "display_name": display_name,
                 "logo_url": logo_url,
                 "brand_primary_color": brand_color,
+                "current_meal_time": current_meal_time_val,
                 "happy_hour": hh_payload,
                 "branch_name": qr.branch.name,
                 "area_name": (

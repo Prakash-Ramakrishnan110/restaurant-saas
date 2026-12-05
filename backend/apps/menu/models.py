@@ -7,6 +7,13 @@ from apps.menu.constants import FoodType
 
 
 class MenuCategory(models.Model):
+    class MealTime(models.TextChoices):
+        ALL_DAY = "ALL_DAY", "All Day"
+        BREAKFAST = "BREAKFAST", "Breakfast"
+        LUNCH = "LUNCH", "Lunch"
+        SNACKS = "SNACKS", "Snacks / Tea"
+        DINNER = "DINNER", "Dinner"
+
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     tenant = models.ForeignKey(
         "tenants.Tenant",
@@ -15,6 +22,11 @@ class MenuCategory(models.Model):
     )
     name = models.CharField(max_length=100)
     name_ta = models.CharField(max_length=100, blank=True, default="")
+    meal_time = models.CharField(
+        max_length=16,
+        choices=MealTime.choices,
+        default=MealTime.ALL_DAY,
+    )
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -60,6 +72,9 @@ class MenuItem(models.Model):
     )
     prep_minutes = models.PositiveIntegerField(null=True, blank=True)
     is_bestseller = models.BooleanField(default=False)
+    is_festival_offer = models.BooleanField(default=False, db_index=True)
+    festival_offer_label = models.CharField(max_length=60, blank=True, default="")
+    festival_offer_price_paise = models.PositiveIntegerField(default=0)
     is_combo = models.BooleanField(default=False, db_index=True)
     combo_compare_price_paise = models.PositiveIntegerField(default=0)
     combo_valid_days = models.JSONField(default=list, blank=True)

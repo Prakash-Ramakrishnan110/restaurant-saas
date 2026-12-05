@@ -1164,8 +1164,13 @@ export const PublicQRPage: React.FC = () => {
         ) : (
           displayedCategories.map((cat) => (
             <section key={cat.id} className="space-y-3">
-              <h2 className="text-base font-extrabold text-foreground">
-                {pickLocalized(cat.name, cat.name_ta, lang)}
+              <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
+                <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
+                {cat.is_featured_meal_time && (
+                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
+                    Now Serving
+                  </span>
+                )}
               </h2>
               <div className="space-y-3">
                 {cat.items.map((item) => {
@@ -1203,6 +1208,11 @@ export const PublicQRPage: React.FC = () => {
                                   : `Valid till ${item.combo_valid_until}`}
                               </span>
                             )}
+                          {item.is_festival_offer && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-xs font-extrabold">
+                              {item.festival_offer_label || "Festival Offer"}
+                            </span>
+                          )}
                           {item.is_bestseller && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 text-xs font-bold">
                               <Sparkles className="h-3 w-3" />
@@ -1222,6 +1232,20 @@ export const PublicQRPage: React.FC = () => {
                           <span className="font-extrabold text-sm text-foreground">
                             {formatRupees(item.price_paise)}
                           </span>
+                          {item.is_festival_offer &&
+                            (item.festival_original_price_paise || 0) > item.price_paise && (
+                              <>
+                                <span className="text-xs text-muted-foreground line-through">
+                                  {formatRupees(item.festival_original_price_paise || 0)}
+                                </span>
+                                <span className="text-[11px] font-extrabold text-emerald-700 bg-emerald-100 px-1.5 py-0.5 rounded">
+                                  Save{" "}
+                                  {formatRupees(
+                                    (item.festival_original_price_paise || 0) - item.price_paise
+                                  )}
+                                </span>
+                              </>
+                            )}
                           {item.is_combo &&
                             (item.combo_compare_price_paise || 0) > item.price_paise && (
                               <>

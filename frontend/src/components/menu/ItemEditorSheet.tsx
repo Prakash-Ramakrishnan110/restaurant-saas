@@ -55,6 +55,9 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
   const [foodType, setFoodType] = useState<FoodType>("VEG");
   const [prepMinutes, setPrepMinutes] = useState("");
   const [isBestseller, setIsBestseller] = useState(false);
+  const [isFestivalOffer, setIsFestivalOffer] = useState(false);
+  const [festivalOfferLabel, setFestivalOfferLabel] = useState("");
+  const [festivalOfferPriceRupees, setFestivalOfferPriceRupees] = useState("");
   const [isActive, setIsActive] = useState(true);
 
   // Variants state
@@ -83,6 +86,13 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
       setFoodType(item.food_type || "VEG");
       setPrepMinutes(item.prep_minutes ? String(item.prep_minutes) : "");
       setIsBestseller(Boolean(item.is_bestseller));
+      setIsFestivalOffer(Boolean(item.is_festival_offer));
+      setFestivalOfferLabel(item.festival_offer_label || "");
+      setFestivalOfferPriceRupees(
+        item.festival_offer_price_paise
+          ? String(Math.trunc(item.festival_offer_price_paise / 100))
+          : ""
+      );
       setIsActive(item.is_active !== false);
       setImagePreview(item.image_card || item.image_original || "");
       setFocusX(item.image_focus_x ?? 0.5);
@@ -121,6 +131,9 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
       setFoodType("VEG");
       setPrepMinutes("");
       setIsBestseller(false);
+      setIsFestivalOffer(false);
+      setFestivalOfferLabel("");
+      setFestivalOfferPriceRupees("");
       setIsActive(true);
       setVariants([]);
       setSelectedGroupIds([]);
@@ -199,6 +212,12 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
       food_type: foodType,
       prep_minutes: prepMinutes ? parseInt(prepMinutes, 10) : null,
       is_bestseller: isBestseller,
+      is_festival_offer: isFestivalOffer,
+      festival_offer_label: isFestivalOffer ? festivalOfferLabel.trim() : "",
+      festival_offer_price_paise:
+        isFestivalOffer && festivalOfferPriceRupees.trim()
+          ? parseRupeesToPaise(festivalOfferPriceRupees)
+          : 0,
       is_active: isActive,
       group_ids: selectedGroupIds,
     };
@@ -601,6 +620,47 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
               </div>
             </div>
           )}
+
+          {/* Festival Offer on Menu Card */}
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
+            <div className="flex items-center justify-between">
+              <div>
+                <label htmlFor="festival_offer" className="text-xs font-semibold cursor-pointer block">
+                  Festival / Special Offer on Menu Card
+                </label>
+                <span className="text-[11px] text-muted-foreground">
+                  Highlight this dish with a festival badge and special offer price.
+                </span>
+              </div>
+              <Switch
+                checked={isFestivalOffer}
+                onCheckedChange={setIsFestivalOffer}
+                id="festival_offer"
+              />
+            </div>
+            {isFestivalOffer && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
+                <FormField label="Offer Badge Label">
+                  <Input
+                    value={festivalOfferLabel}
+                    onChange={(e) => setFestivalOfferLabel(e.target.value)}
+                    placeholder="e.g. Diwali Special"
+                    maxLength={60}
+                  />
+                </FormField>
+                <FormField label="Special Offer Price (₹)">
+                  <Input
+                    type="number"
+                    min="0"
+                    step="1"
+                    value={festivalOfferPriceRupees}
+                    onChange={(e) => setFestivalOfferPriceRupees(e.target.value)}
+                    placeholder="Leave blank to keep base price"
+                  />
+                </FormField>
+              </div>
+            )}
+          </div>
 
           {/* Switches: Bestseller & Active */}
           <div className="flex items-center justify-between pt-2">

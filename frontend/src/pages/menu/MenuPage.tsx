@@ -59,6 +59,7 @@ export const MenuPage: React.FC = () => {
   const [editingCategory, setEditingCategory] = useState<any | null>(null);
   const [catName, setCatName] = useState("");
   const [catNameTa, setCatNameTa] = useState("");
+  const [catMealTime, setCatMealTime] = useState("ALL_DAY");
 
   // Item Editor Sheet
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
@@ -148,12 +149,14 @@ export const MenuPage: React.FC = () => {
         await apiClient.patch(`/menu/categories/${editingCategory.id}/`, {
           name: catName.trim(),
           name_ta: catNameTa.trim(),
+          meal_time: catMealTime,
         });
         setSuccessMsg(`Category "${catName}" updated.`);
       } else {
         await apiClient.post("/menu/categories/", {
           name: catName.trim(),
           name_ta: catNameTa.trim(),
+          meal_time: catMealTime,
           sort_order: categories.length + 1,
         });
         setSuccessMsg(`Category "${catName}" created.`);
@@ -162,6 +165,7 @@ export const MenuPage: React.FC = () => {
       setEditingCategory(null);
       setCatName("");
       setCatNameTa("");
+      setCatMealTime("ALL_DAY");
       await fetchData();
     } catch (err: any) {
       setErrorMsg(err?.response?.data?.message || "Failed to save category.");
@@ -468,6 +472,7 @@ export const MenuPage: React.FC = () => {
                   setEditingCategory(null);
                   setCatName("");
                   setCatNameTa("");
+                  setCatMealTime("ALL_DAY");
                   setCategoryModalOpen(true);
                 }}
                 className="h-7 text-xs px-2 text-[#FF6A00] hover:bg-[#FF6A00]/10 font-semibold"
@@ -548,6 +553,7 @@ export const MenuPage: React.FC = () => {
                             setEditingCategory(cat);
                             setCatName(cat.name);
                             setCatNameTa(cat.name_ta || "");
+                            setCatMealTime(cat.meal_time || "ALL_DAY");
                             setCategoryModalOpen(true);
                           }}
                           className={`p-1 hover:text-foreground ${
@@ -786,6 +792,19 @@ export const MenuPage: React.FC = () => {
                 onChange={(e) => setCatNameTa(e.target.value)}
                 placeholder="உதாரணம்: தொடக்க உணவுகள்"
               />
+            </FormField>
+            <FormField label="Meal Time Priority (Auto-sorts to top during this time)">
+              <select
+                value={catMealTime}
+                onChange={(e) => setCatMealTime(e.target.value)}
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              >
+                <option value="ALL_DAY">All Day (Standard)</option>
+                <option value="BREAKFAST">Breakfast (5:00 AM – 11:30 AM)</option>
+                <option value="LUNCH">Lunch (11:30 AM – 3:30 PM)</option>
+                <option value="SNACKS">Snacks / Tea (3:30 PM – 6:30 PM)</option>
+                <option value="DINNER">Dinner (6:30 PM – Late)</option>
+              </select>
             </FormField>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCategoryModalOpen(false)}>

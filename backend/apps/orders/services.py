@@ -536,6 +536,11 @@ def create_order(
             m_item = menu_items_map[str(item_data["menu_item_id"])]
             qty = int(item_data.get("quantity", 1))
             base_price = getattr(m_item, "base_price_paise", getattr(m_item, "price_paise", 0))
+            if (
+                getattr(m_item, "is_festival_offer", False)
+                and 0 < int(getattr(m_item, "festival_offer_price_paise", 0) or 0) < base_price
+            ):
+                base_price = int(m_item.festival_offer_price_paise)
             variant_name = ""
 
             variant_id = item_data.get("variant_id")
@@ -752,6 +757,19 @@ def _compute_tax_breakdown(
         "tax_paise": tax_paise,
         "total_paise": total_paise,
     }
+
+
+def get_current_meal_time() -> str:
+    """Returns active meal-time slot (BREAKFAST, LUNCH, SNACKS, DINNER) in local time."""
+    cur_t = timezone.localtime().time()
+    hh_mm = (cur_t.hour, cur_t.minute)
+    if (5, 0) <= hh_mm < (11, 30):
+        return "BREAKFAST"
+    if (11, 30) <= hh_mm < (15, 30):
+        return "LUNCH"
+    if (15, 30) <= hh_mm < (18, 30):
+        return "SNACKS"
+    return "DINNER"
 
 
 def is_happy_hour_active(biz_settings: Any) -> bool:
