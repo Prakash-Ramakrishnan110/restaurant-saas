@@ -5,12 +5,19 @@ DEBUG = False
 
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
-    default=["servemyfood.up.railway.app", ".up.railway.app", "api.servemyfood.in", "localhost"],
+    default=[
+        "servemyfood.fusionengine.in",
+        "servemyfood.up.railway.app",
+        ".up.railway.app",
+        "api.servemyfood.in",
+        "localhost",
+    ],
 )
 
 CSRF_TRUSTED_ORIGINS = env.list(
     "CSRF_TRUSTED_ORIGINS",
     default=[
+        "https://servemyfood.fusionengine.in",
         "https://servemyfood.up.railway.app",
         "https://app.servemyfood.in",
         "https://localhost",
@@ -22,6 +29,7 @@ CORS_ALLOW_ALL_ORIGINS = False
 CORS_ALLOWED_ORIGINS = env.list(
     "CORS_ALLOWED_ORIGINS",
     default=[
+        "https://servemyfood.fusionengine.in",
         "https://servemyfood.up.railway.app",
         "https://app.servemyfood.in",
         "https://localhost",
