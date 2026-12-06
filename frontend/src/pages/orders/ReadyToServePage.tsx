@@ -144,7 +144,11 @@ export const ReadyToServePage: React.FC = () => {
       });
       setWaNotifiedIds((prev) => new Set(prev).add(ord.id));
     } catch (err: any) {
-      alert(err?.response?.data?.message || "Failed to send WhatsApp notification.");
+      alert(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.message ||
+          "Failed to send WhatsApp notification."
+      );
     } finally {
       setWaNotifyingId(null);
     }

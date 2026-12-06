@@ -467,7 +467,10 @@ export const BillingPage: React.FC = () => {
                     } catch (err: any) {
                       setWaResult({
                         ok: false,
-                        msg: err?.response?.data?.message || "Failed to send WhatsApp bill.",
+                        msg:
+                          err?.response?.data?.error?.message ||
+                          err?.response?.data?.message ||
+                          "Failed to send WhatsApp bill.",
                       });
                     } finally {
                       setWaSending(false);
@@ -1578,7 +1581,10 @@ export const BillingPage: React.FC = () => {
                     } catch (err: any) {
                       setWaResult({
                         ok: false,
-                        msg: err?.response?.data?.message || "Failed to send WhatsApp bill.",
+                        msg:
+                          err?.response?.data?.error?.message ||
+                          err?.response?.data?.message ||
+                          "Failed to send WhatsApp bill.",
                       });
                     } finally {
                       setWaSending(false);

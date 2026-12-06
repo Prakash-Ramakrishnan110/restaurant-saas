@@ -1136,7 +1136,10 @@ export const CustomersPage: React.FC = () => {
               } catch (err: any) {
                 setOfferResult({
                   ok: false,
-                  msg: err?.response?.data?.message || "Failed to send WhatsApp offer.",
+                  msg:
+                    err?.response?.data?.error?.message ||
+                    err?.response?.data?.message ||
+                    "Failed to send WhatsApp offer.",
                 });
               } finally {
                 setOfferSending(false);
