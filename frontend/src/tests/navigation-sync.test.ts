@@ -272,6 +272,7 @@ describe("Sidebar Map & Navigation Synchronization", () => {
     expect(paths).toContain("/billing/bills");
     expect(paths).toContain("/billing/closeout");
     expect(paths).toContain("/orders");
+    expect(paths).toContain("/customers");
     expect(paths).toContain("/menu/availability");
     expect(paths).toContain("/menu");
 

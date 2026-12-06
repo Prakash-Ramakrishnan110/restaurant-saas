@@ -162,6 +162,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
           { label: "Bills", path: "/billing/bills", icon: FileText },
           { label: "Shift Close", path: "/billing/closeout", icon: Clock },
           { label: "Live Orders", path: "/orders", icon: Activity, badgeKey: "activeOrders" },
+          { label: "Customers & Offers", path: "/customers", icon: Users },
           { label: "Today's Availability", path: "/menu/availability", icon: Clock },
           { label: "Menu", path: "/menu", icon: UtensilsCrossed },
           { label: "Sound & Alerts", path: "/settings/sound", icon: Volume2 },
