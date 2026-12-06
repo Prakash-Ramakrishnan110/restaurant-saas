@@ -13,6 +13,7 @@ import {
   ArrowRightLeft,
   RefreshCw,
   Share2,
+  MessageCircle,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import {
@@ -132,6 +133,9 @@ export const BillingPage: React.FC = () => {
     offer_text: string;
     expires_at: string;
   } | null>(null);
+  const [waPhone, setWaPhone] = useState<string>("");
+  const [waSending, setWaSending] = useState<boolean>(false);
+  const [waResult, setWaResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   // Stage B: Split Bill & Move/Merge Tables state
   const [splitModalOpen, setSplitModalOpen] = useState<boolean>(false);
@@ -380,6 +384,8 @@ export const BillingPage: React.FC = () => {
       setSettledInvoice(res.data);
       setReceiptIssuedCoupon(null);
       setReceiptIssuePhone(matchedGuest?.phone || "");
+      setWaPhone(matchedGuest?.phone || "");
+      setWaResult(null);
       setReceiptModalOpen(true);
       const matchingReqs = billRequests.filter(
         (r) =>
@@ -438,6 +444,51 @@ export const BillingPage: React.FC = () => {
             <p className="text-xs font-mono text-muted-foreground">
               {settledInvoice.invoice_number} · {settledInvoice.payment_method}
             </p>
+            <div className="space-y-2 text-left pt-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="tel"
+                  value={waPhone}
+                  onChange={(e) => setWaPhone(e.target.value)}
+                  placeholder="Guest WhatsApp mobile (10 digits)"
+                  className="flex-1 h-10 rounded-xl border border-input bg-background px-3 text-xs"
+                />
+                <Button
+                  type="button"
+                  disabled={waSending || !waPhone.trim()}
+                  onClick={async () => {
+                    setWaSending(true);
+                    setWaResult(null);
+                    try {
+                      await apiClient.post(`/orders/invoices/${settledInvoice.id}/send-whatsapp/`, {
+                        phone: waPhone.trim(),
+                      });
+                      setWaResult({ ok: true, msg: "Bill sent via WhatsApp!" });
+                    } catch (err: any) {
+                      setWaResult({
+                        ok: false,
+                        msg: err?.response?.data?.message || "Failed to send WhatsApp bill.",
+                      });
+                    } finally {
+                      setWaSending(false);
+                    }
+                  }}
+                  className="h-10 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5 px-3"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  {waSending ? "Sending..." : "WhatsApp"}
+                </Button>
+              </div>
+              {waResult && (
+                <p
+                  className={`text-xs font-semibold ${
+                    waResult.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
+                  {waResult.msg}
+                </p>
+              )}
+            </div>
             <div className="flex items-center gap-2 pt-2">
               <Button
                 type="button"
@@ -1499,6 +1550,55 @@ export const BillingPage: React.FC = () => {
               >
                 {receiptIssueBusy ? "Issuing..." : "Issue Coupon"}
               </Button>
+            </div>
+          )}
+
+          {settledInvoice && (
+            <div className="print:hidden space-y-1.5 pt-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="tel"
+                  value={waPhone}
+                  onChange={(e) => setWaPhone(e.target.value)}
+                  placeholder="Guest WhatsApp mobile (10 digits)"
+                  className="flex-1 h-9 rounded-lg border border-input bg-background px-3 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={waSending || !waPhone.trim()}
+                  onClick={async () => {
+                    setWaSending(true);
+                    setWaResult(null);
+                    try {
+                      await apiClient.post(`/orders/invoices/${settledInvoice.id}/send-whatsapp/`, {
+                        phone: waPhone.trim(),
+                      });
+                      setWaResult({ ok: true, msg: "Bill sent via WhatsApp!" });
+                    } catch (err: any) {
+                      setWaResult({
+                        ok: false,
+                        msg: err?.response?.data?.message || "Failed to send WhatsApp bill.",
+                      });
+                    } finally {
+                      setWaSending(false);
+                    }
+                  }}
+                  className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {waSending ? "Sending..." : "Send WhatsApp"}
+                </Button>
+              </div>
+              {waResult && (
+                <p
+                  className={`text-xs font-semibold ${
+                    waResult.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
+                  {waResult.msg}
+                </p>
+              )}
             </div>
           )}
 

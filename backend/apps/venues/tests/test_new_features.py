@@ -310,3 +310,75 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
     )
     assert order.items.first().unit_price_paise == 9000
 
+
+@pytest.mark.django_db
+def test_whatsapp_bill_receipt_send_and_validation(venue_test_setup, settings):
+    import json
+    from unittest.mock import MagicMock
+
+    from apps.orders.services import settle_bill
+
+    tenant = venue_test_setup["tenant_a"]
+    owner = venue_test_setup["owner_a"]
+    branch = venue_test_setup["branch_a1"]
+    table = venue_test_setup["table_a1_1"]
+    client = make_client(owner, tenant)
+
+    cat = MenuCategory.objects.create(tenant=tenant, name="Snacks")
+    vada = MenuItem.objects.create(
+        tenant=tenant, category=cat, name="Medu Vada", base_price_paise=5000, is_active=True
+    )
+    session = TableSession.unscoped.create(
+        tenant=tenant, branch=branch, table=table, session_code="WA-01"
+    )
+    create_order(
+        branch=branch,
+        table_session=session,
+        source=OrderSource.STAFF,
+        order_workflow=OrderWorkflow.TABLE_SERVICE,
+        items_data=[{"menu_item_id": str(vada.id), "quantity": 2}],
+    )
+    invoice = settle_bill(table_session=session, payment_method=PaymentMethod.UPI)
+
+    # 1. Missing credentials -> 503
+    settings.WHATSAPP_ACCESS_TOKEN = ""
+    settings.WHATSAPP_PHONE_NUMBER_ID = ""
+    res_unconf = client.post(
+        f"/api/v1/orders/invoices/{invoice.id}/send-whatsapp/",
+        {"phone": "9876543210"},
+        format="json",
+    )
+    assert res_unconf.status_code == 503
+
+    # 2. Configured credentials -> invalid phone -> 400
+    settings.WHATSAPP_ACCESS_TOKEN = "test-perm-token"
+    settings.WHATSAPP_PHONE_NUMBER_ID = "1472910779245820"
+    settings.WHATSAPP_BILL_TEMPLATE_NAME = "servemyfood_bill_receipt"
+    res_bad = client.post(
+        f"/api/v1/orders/invoices/{invoice.id}/send-whatsapp/",
+        {"phone": "123"},
+        format="json",
+    )
+    assert res_bad.status_code == 400
+
+    # 3. Valid phone -> sends Meta Cloud API template payload and returns 200
+    mock_resp = MagicMock()
+    mock_resp.read.return_value = json.dumps({"messages": [{"id": "wamid.test123"}]}).encode("utf-8")
+    mock_resp.__enter__.return_value = mock_resp
+
+    with patch("apps.orders.whatsapp_service.urllib.request.urlopen", return_value=mock_resp) as m_open:
+        res_ok = client.post(
+            f"/api/v1/orders/invoices/{invoice.id}/send-whatsapp/",
+            {"phone": "9876543210"},
+            format="json",
+        )
+        assert res_ok.status_code == 200, res_ok.data
+        assert res_ok.data["sent"] is True
+        assert res_ok.data["to"] == "919876543210"
+        assert res_ok.data["message_id"] == "wamid.test123"
+        sent_req = m_open.call_args[0][0]
+        sent_payload = json.loads(sent_req.data.decode("utf-8"))
+        assert sent_payload["template"]["name"] == "servemyfood_bill_receipt"
+        assert sent_payload["to"] == "919876543210"
+
+

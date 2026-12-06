@@ -809,6 +809,32 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
 
         return qs
 
+    @action(detail=True, methods=["post"], url_path="send-whatsapp")
+    def send_whatsapp(self, request: Request, pk: str | None = None) -> Response:
+        """Send paid bill receipt via ServeMyFood Central WhatsApp Cloud API."""
+        from apps.orders.whatsapp_service import send_whatsapp_bill_receipt
+        from apps.tenants.models import BusinessSettings
+
+        invoice = self.get_object()
+        phone = str(request.data.get("phone") or "").strip()
+        if not phone:
+            raise ValidationError({"phone": "Customer mobile number is required."})
+
+        biz = BusinessSettings.objects.filter(tenant=invoice.tenant).first()
+        restaurant_name = (
+            (getattr(biz, "display_name", "") or "").strip()
+            or (getattr(biz, "legal_name", "") or "").strip()
+            or invoice.tenant.name
+        )
+        amount_rupees = f"{invoice.total_paise / 100:.2f}"
+        result = send_whatsapp_bill_receipt(
+            phone=phone,
+            restaurant_name=restaurant_name,
+            invoice_number=invoice.invoice_number,
+            amount_rupees=amount_rupees,
+        )
+        return Response(result, status=status.HTTP_200_OK)
+
     @action(detail=True, methods=["get", "post"], url_path="refunds")
     def refunds(self, request: Request, pk: str | None = None) -> Response:
         invoice = self.get_object()

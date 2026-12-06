@@ -318,6 +318,14 @@ COOKIE_PATH = "/api/v1/auth/"
 # Frontend URL for QR codes and client links
 FRONTEND_URL = env.str("FRONTEND_URL", default="http://localhost:3000")
 
+# --- WhatsApp Cloud API (Central Bill Receipt) ---
+WHATSAPP_ACCESS_TOKEN = env.str("WHATSAPP_ACCESS_TOKEN", default="")
+WHATSAPP_PHONE_NUMBER_ID = env.str("WHATSAPP_PHONE_NUMBER_ID", default="")
+WHATSAPP_BILL_TEMPLATE_NAME = env.str(
+    "WHATSAPP_BILL_TEMPLATE_NAME", default="servemyfood_bill_receipt"
+)
+WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
+
 # drf-spectacular settings
 SPECTACULAR_SETTINGS = {
     "TITLE": "Fusion Engine Restaurant SaaS API",
