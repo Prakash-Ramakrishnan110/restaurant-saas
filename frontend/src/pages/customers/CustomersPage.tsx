@@ -11,6 +11,7 @@ import {
   Copy,
   ExternalLink,
   Settings,
+  MessageCircle,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
@@ -111,6 +112,14 @@ export const CustomersPage: React.FC = () => {
   const [cfgGoogleUrl, setCfgGoogleUrl] = useState("");
   const [cfgInstaUrl, setCfgInstaUrl] = useState("");
   const [cfgSaving, setCfgSaving] = useState(false);
+
+  // WhatsApp Offer Broadcast Modal
+  const [isOfferOpen, setIsOfferOpen] = useState(false);
+  const [offerPhone, setOfferPhone] = useState("");
+  const [offerSendAll, setOfferSendAll] = useState(false);
+  const [offerText, setOfferText] = useState("");
+  const [offerSending, setOfferSending] = useState(false);
+  const [offerResult, setOfferResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   const fetchCustomers = useCallback(async () => {
     setIsLoading(true);
@@ -243,6 +252,17 @@ export const CustomersPage: React.FC = () => {
           <Button variant="outline" size="sm" onClick={fetchCustomers} disabled={isLoading}>
             <RefreshCw className={`w-4 h-4 mr-2 ${isLoading ? "animate-spin" : ""}`} />
             Refresh
+          </Button>
+          <Button
+            size="sm"
+            onClick={() => {
+              setOfferResult(null);
+              setIsOfferOpen(true);
+            }}
+            className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold"
+          >
+            <MessageCircle className="w-4 h-4 mr-2" />
+            WhatsApp Offer
           </Button>
           <Button
             size="sm"
@@ -1077,6 +1097,108 @@ export const CustomersPage: React.FC = () => {
                 className="bg-[#FF6A00] text-[#0B1F3B] hover:bg-[#FF6A00]/90 font-bold"
               >
                 {cfgSaving ? "Saving..." : "Save Stamp Settings"}
+              </Button>
+            </div>
+          </form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Send Festival / Special Offer via WhatsApp */}
+      <Dialog open={isOfferOpen} onOpenChange={setIsOfferOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <MessageCircle className="w-5 h-5 text-emerald-600" />
+              Send Festival / Special Offer on WhatsApp
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (!offerText.trim()) return;
+              setOfferSending(true);
+              setOfferResult(null);
+              try {
+                const payload: Record<string, unknown> = { offer_text: offerText.trim() };
+                if (offerSendAll) {
+                  payload.customer_ids = customers.filter((c) => c.phone).map((c) => c.id);
+                } else {
+                  payload.phone = offerPhone.trim();
+                }
+                const res = await apiClient.post<{ sent_count: number; failed_count: number }>(
+                  "/customers/send-whatsapp-offer/",
+                  payload
+                );
+                setOfferResult({
+                  ok: true,
+                  msg: `Sent WhatsApp offer to ${res.data.sent_count} guest(s)!`,
+                });
+              } catch (err: any) {
+                setOfferResult({
+                  ok: false,
+                  msg: err?.response?.data?.message || "Failed to send WhatsApp offer.",
+                });
+              } finally {
+                setOfferSending(false);
+              }
+            }}
+            className="space-y-4 pt-2"
+          >
+            <div>
+              <label className="text-xs font-bold block mb-1">Offer Details</label>
+              <textarea
+                rows={3}
+                required
+                value={offerText}
+                onChange={(e) => setOfferText(e.target.value)}
+                placeholder="e.g. Flat 20% OFF on Pongal Combos from 3 PM to 6 PM today!"
+                className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
+              />
+            </div>
+
+            <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+              <input
+                type="checkbox"
+                checked={offerSendAll}
+                onChange={(e) => setOfferSendAll(e.target.checked)}
+              />
+              Send to all saved guests with phone numbers ({customers.filter((c) => c.phone).length})
+            </label>
+
+            {!offerSendAll && (
+              <div>
+                <label className="text-xs font-bold block mb-1">Guest Mobile Number</label>
+                <input
+                  type="tel"
+                  required
+                  value={offerPhone}
+                  onChange={(e) => setOfferPhone(e.target.value)}
+                  placeholder="10-digit mobile number"
+                  className="w-full h-10 rounded-lg border border-input bg-background px-3 text-sm"
+                />
+              </div>
+            )}
+
+            {offerResult && (
+              <p
+                className={`text-xs font-semibold ${
+                  offerResult.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                }`}
+              >
+                {offerResult.msg}
+              </p>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button type="button" variant="outline" onClick={() => setIsOfferOpen(false)}>
+                Close
+              </Button>
+              <Button
+                type="submit"
+                disabled={offerSending || !offerText.trim() || (!offerSendAll && !offerPhone.trim())}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
+              >
+                {offerSending ? "Sending..." : "Send Offer"}
               </Button>
             </div>
           </form>

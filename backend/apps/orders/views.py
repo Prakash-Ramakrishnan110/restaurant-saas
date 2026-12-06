@@ -620,6 +620,32 @@ class BillingViewSet(viewsets.ViewSet):
         out_serializer = BillInvoiceSerializer(invoice)
         return Response(out_serializer.data, status=status.HTTP_201_CREATED)
 
+    @action(detail=True, methods=["post"], url_path="send-ready-whatsapp")
+    def send_ready_whatsapp(self, request: Request, pk: str | None = None) -> Response:
+        """Send Order Ready WhatsApp notification to the guest."""
+        from apps.orders.whatsapp_service import send_whatsapp_order_ready
+        from apps.tenants.models import BusinessSettings
+
+        order = self.get_object()
+        phone = str(request.data.get("phone") or getattr(order, "customer_phone", "") or "").strip()
+        if not phone:
+            raise ValidationError({"phone": "Guest mobile number is required."})
+
+        biz = BusinessSettings.objects.filter(tenant=order.tenant).first()
+        restaurant_name = (
+            (getattr(biz, "display_name", "") or "").strip()
+            or (getattr(biz, "legal_name", "") or "").strip()
+            or order.tenant.name
+        )
+        guest_name = (getattr(order, "customer_name", "") or "").strip() or "Guest"
+        result = send_whatsapp_order_ready(
+            phone=phone,
+            guest_name=guest_name,
+            order_number=order.order_number,
+            restaurant_name=restaurant_name,
+        )
+        return Response(result, status=status.HTTP_200_OK)
+
     @action(detail=False, methods=["get"], url_path="invoices")
     def list_invoices(self, request: Request) -> Response:
         tenant = getattr(request, "tenant", None)
@@ -1220,6 +1246,65 @@ class CustomerViewSet(viewsets.ModelViewSet):
     def perform_create(self, serializer: serializers.BaseSerializer[Customer]) -> None:
         tenant = getattr(self.request, "tenant", None)
         serializer.save(tenant=tenant)
+
+    @action(detail=False, methods=["post"], url_path="send-whatsapp-offer")
+    def send_whatsapp_offer(self, request: Request) -> Response:
+        """Send Festival / Special Offer WhatsApp message to one phone or selected guests."""
+        from apps.orders.whatsapp_service import send_whatsapp_special_offer
+        from apps.tenants.models import BusinessSettings
+
+        tenant = getattr(request, "tenant", None)
+        offer_text = str(request.data.get("offer_text") or "").strip()
+        if not offer_text:
+            raise ValidationError({"offer_text": "Offer message is required."})
+
+        phones: list[str] = []
+        raw_phone = str(request.data.get("phone") or "").strip()
+        if raw_phone:
+            phones.append(raw_phone)
+        raw_ids = request.data.get("customer_ids") or []
+        if isinstance(raw_ids, list) and raw_ids:
+            for c in Customer.objects.filter(tenant=tenant, id__in=raw_ids):
+                if c.phone:
+                    phones.append(c.phone)
+
+        # Deduplicate while preserving order
+        seen: set[str] = set()
+        unique_phones = [p for p in phones if not (p in seen or seen.add(p))]
+        if not unique_phones:
+            raise ValidationError({"phone": "Provide a guest mobile number or select guests."})
+
+        biz = BusinessSettings.objects.filter(tenant=tenant).first()
+        restaurant_name = (
+            (getattr(biz, "display_name", "") or "").strip()
+            or (getattr(biz, "legal_name", "") or "").strip()
+            or (tenant.name if tenant else "ServeMyFood")
+        )
+
+        sent_count = 0
+        errors: list[str] = []
+        for p in unique_phones[:25]:
+            try:
+                send_whatsapp_special_offer(
+                    phone=p,
+                    restaurant_name=restaurant_name,
+                    offer_text=offer_text,
+                )
+                sent_count += 1
+            except BusinessRuleError as exc:
+                errors.append(f"{p}: {exc}")
+
+        if sent_count == 0 and errors:
+            raise BusinessRuleError("WHATSAPP_SEND_FAILED", errors[0], status_code=502)
+
+        return Response(
+            {
+                "sent_count": sent_count,
+                "failed_count": len(errors),
+                "errors": errors,
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["post"], url_path="loyalty")
     def loyalty(self, request: Request, pk: str | None = None) -> Response:

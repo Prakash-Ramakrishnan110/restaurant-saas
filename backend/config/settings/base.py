@@ -324,6 +324,12 @@ WHATSAPP_PHONE_NUMBER_ID = env.str("WHATSAPP_PHONE_NUMBER_ID", default="")
 WHATSAPP_BILL_TEMPLATE_NAME = env.str(
     "WHATSAPP_BILL_TEMPLATE_NAME", default="servemyfood_bill_receipt"
 )
+WHATSAPP_ORDER_READY_TEMPLATE_NAME = env.str(
+    "WHATSAPP_ORDER_READY_TEMPLATE_NAME", default="servemyfood_order_ready"
+)
+WHATSAPP_OFFER_TEMPLATE_NAME = env.str(
+    "WHATSAPP_OFFER_TEMPLATE_NAME", default="servemyfood_special_offer"
+)
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
 
 # drf-spectacular settings

@@ -11,6 +11,7 @@ import {
   Volume2,
   Droplets,
   Receipt,
+  MessageCircle,
 } from "lucide-react";
 import { ordersApi, Order, ServiceRequest, getOrderTableLabel } from "../../api/orders";
 import { apiClient } from "../../api/client";
@@ -33,6 +34,8 @@ export const ReadyToServePage: React.FC = () => {
     null
   );
   const [rejectOrderTarget, setRejectOrderTarget] = useState<Order | null>(null);
+  const [waNotifyingId, setWaNotifyingId] = useState<string | null>(null);
+  const [waNotifiedIds, setWaNotifiedIds] = useState<Set<string>>(new Set());
   const [rejectReason, setRejectReason] = useState<string>("Out of stock");
   const [loading, setLoading] = useState<boolean>(true);
   const [servingId, setServingId] = useState<string | null>(null);
@@ -126,6 +129,24 @@ export const ReadyToServePage: React.FC = () => {
       // ignore transient error
     } finally {
       setCallingId(null);
+    }
+  };
+
+  const handleNotifyWhatsApp = async (ord: Order) => {
+    const existingPhone = (ord as any).customer_phone || "";
+    const phone =
+      existingPhone || window.prompt("Enter guest WhatsApp mobile number (10 digits):") || "";
+    if (!phone.trim()) return;
+    try {
+      setWaNotifyingId(ord.id);
+      await apiClient.post(`/orders/orders/${ord.id}/send-ready-whatsapp/`, {
+        phone: phone.trim(),
+      });
+      setWaNotifiedIds((prev) => new Set(prev).add(ord.id));
+    } catch (err: any) {
+      alert(err?.response?.data?.message || "Failed to send WhatsApp notification.");
+    } finally {
+      setWaNotifyingId(null);
     }
   };
 
@@ -386,6 +407,17 @@ export const ReadyToServePage: React.FC = () => {
                 </div>
                 <p className="text-base text-muted-foreground line-clamp-2">{summary}</p>
                 <div className="flex items-center gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleNotifyWhatsApp(ord)}
+                    disabled={waNotifyingId === ord.id}
+                    className="min-h-[56px] px-3 rounded-xl font-bold text-xs gap-1.5 border-emerald-600/40 text-emerald-700 dark:text-emerald-300 shrink-0"
+                    title="Notify guest on WhatsApp"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {waNotifiedIds.has(ord.id) ? "Sent" : "WhatsApp"}
+                  </Button>
                   <Button
                     type="button"
                     onClick={() => handleMarkServed(ord.id)}
@@ -693,6 +725,20 @@ export const ReadyToServePage: React.FC = () => {
                       Call #{ord.token_number || ord.daily_token}
                     </Button>
                   )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => handleNotifyWhatsApp(ord)}
+                    disabled={waNotifyingId === ord.id}
+                    className="sm:w-auto min-h-[56px] px-4 text-sm font-bold border-emerald-600/40 text-emerald-700 dark:text-emerald-300 gap-1.5"
+                  >
+                    <MessageCircle className="h-4 w-4" />
+                    {waNotifyingId === ord.id
+                      ? "Sending..."
+                      : waNotifiedIds.has(ord.id)
+                        ? "WhatsApp Sent"
+                        : "WhatsApp Ready"}
+                  </Button>
                   <Button
                     onClick={() => handleMarkServed(ord.id)}
                     disabled={servingId === ord.id}
