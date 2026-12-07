@@ -870,7 +870,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             gstin=gstin,
         )
         resp = HttpResponse(pdf_bytes, content_type="application/pdf")
-        resp["Content-Disposition"] = f'inline; filename="{invoice.invoice_number}_80mm.pdf"'
+        resp["Content-Disposition"] = f'inline; filename="{invoice.invoice_number}.pdf"'
         return resp
 
     @action(detail=True, methods=["post"], url_path="send-whatsapp")
@@ -925,7 +925,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             f"*Date:* {local_dt.strftime('%d %b %Y, %I:%M %p')}\n\n"
             + ("*Items:*\n" + "\n".join(item_lines) + "\n\n" if item_lines else "")
             + f"*Total {pay_status}:* ₹{amount_rupees} ({pay_method})\n\n"
-            "Your 80mm bill PDF is attached above. Visit again! 🙏"
+            "Your bill PDF is attached above. Visit again! 🙏"
         )
 
         result = send_whatsapp_bill_receipt(

@@ -194,7 +194,7 @@ def send_whatsapp_bill_receipt(
     pdf_attached = False
     if pdf_bytes:
         safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
-        filename = f"{safe_inv}_80mm.pdf"
+        filename = f"{safe_inv}.pdf"
         try:
             media_id = _upload_whatsapp_pdf(pdf_bytes, filename)
             doc_msg_id = _send_whatsapp_document(
