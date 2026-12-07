@@ -105,15 +105,39 @@ export const PublicOrderTrackerPage: React.FC = () => {
   const [soundMuted, setSoundMuted] = useState<boolean>(false);
   const [isFullscreen, setIsFullscreen] = useState<boolean>(false);
   const [claimedCoupon, setClaimedCoupon] = useState<NextVisitCouponData | null>(null);
-  const [couponPhone, setCouponPhone] = useState("");
-  const [couponName, setCouponName] = useState("");
+  const [couponPhone, setCouponPhone] = useState(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_phone") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [couponName, setCouponName] = useState(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_name") || "";
+    } catch {
+      return "";
+    }
+  });
   const [couponBirthday, setCouponBirthday] = useState("");
   const [couponConsent, setCouponConsent] = useState(true);
   const [couponBusy, setCouponBusy] = useState(false);
   const [couponError, setCouponError] = useState<string | null>(null);
   const [claimedStampCard, setClaimedStampCard] = useState<OrderStampCard | null>(null);
-  const [stampName, setStampName] = useState("");
-  const [stampPhone, setStampPhone] = useState("");
+  const [stampName, setStampName] = useState(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_name") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [stampPhone, setStampPhone] = useState(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_phone") || "";
+    } catch {
+      return "";
+    }
+  });
   const [stampBusy, setStampBusy] = useState(false);
   const [stampError, setStampError] = useState<string | null>(null);
   const [stampAnimMode, setStampAnimMode] = useState<"none" | "stamp" | "reward">("none");
