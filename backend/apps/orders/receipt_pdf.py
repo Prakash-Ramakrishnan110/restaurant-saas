@@ -53,7 +53,7 @@ def generate_80mm_invoice_pdf(
         extra_item_rows += max(1, len(name_lines))
 
     page_width = 80 * mm
-    page_height = max(125 * mm, (95 + extra_item_rows * 4.8) * mm)
+    page_height = max(130 * mm, (105 + extra_item_rows * 4.8) * mm)
     left = 4 * mm
     right = page_width - 4 * mm
     center = page_width / 2
@@ -145,16 +145,25 @@ def generate_80mm_invoice_pdf(
         draw_kv("Discount", f"-{_fmt_rs(int(invoice.discount_paise))}")
     if int(invoice.ac_charge_paise or 0) > 0:
         draw_kv("AC / Service", _fmt_rs(int(invoice.ac_charge_paise)))
+
+    tax_mode = str(getattr(invoice, "tax_mode", "INCLUSIVE") or "INCLUSIVE").upper()
+    tax_paise = int(getattr(invoice, "tax_paise", 0) or 0)
+    taxable_paise = int(getattr(invoice, "taxable_paise", 0) or 0)
+    tax_rate = float(getattr(invoice, "tax_rate_percent", 0) or 0)
+    half_rate = f"{tax_rate / 2:g}%" if tax_rate > 0 else ""
+    incl_tag = " Incl." if tax_mode == "INCLUSIVE" else ""
+
+    if tax_mode == "INCLUSIVE" and tax_paise > 0 and taxable_paise > 0:
+        draw_kv("Taxable Value (Incl.)", _fmt_rs(taxable_paise))
     if int(invoice.cgst_paise or 0) > 0:
-        draw_kv("CGST", _fmt_rs(int(invoice.cgst_paise)))
+        lbl = f"CGST ({half_rate}{incl_tag})" if half_rate else f"CGST{' (Incl.)' if incl_tag else ''}"
+        draw_kv(lbl, _fmt_rs(int(invoice.cgst_paise)))
     if int(invoice.sgst_paise or 0) > 0:
-        draw_kv("SGST", _fmt_rs(int(invoice.sgst_paise)))
-    if (
-        int(invoice.tax_paise or 0) > 0
-        and int(invoice.cgst_paise or 0) == 0
-        and int(invoice.sgst_paise or 0) == 0
-    ):
-        draw_kv("Tax", _fmt_rs(int(invoice.tax_paise)))
+        lbl = f"SGST ({half_rate}{incl_tag})" if half_rate else f"SGST{' (Incl.)' if incl_tag else ''}"
+        draw_kv(lbl, _fmt_rs(int(invoice.sgst_paise)))
+    if tax_paise > 0 and int(invoice.cgst_paise or 0) == 0 and int(invoice.sgst_paise or 0) == 0:
+        lbl = f"Tax ({tax_rate:g}%{incl_tag})" if tax_rate > 0 else f"Tax{' (Incl.)' if incl_tag else ''}"
+        draw_kv(lbl, _fmt_rs(tax_paise))
 
     draw_dashed()
     draw_kv("GRAND TOTAL", _fmt_rs(int(invoice.total_paise or 0)), bold=True, size=10)
