@@ -211,11 +211,11 @@ export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
         {/* Dish Cards */}
         <div className="flex-1 overflow-y-auto p-5">
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
-              {[...Array(6)].map((_, i) => (
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
+              {[...Array(8)].map((_, i) => (
                 <div
                   key={i}
-                  className="h-56 rounded-xl border border-border bg-muted/40 animate-pulse"
+                  className="h-44 rounded-xl border border-border bg-muted/40 animate-pulse"
                 />
               ))}
             </div>
@@ -224,7 +224,7 @@ export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
               No dishes matched your search. Try another keyword or clear filters.
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5">
               {items.map((item) => {
                 const alreadyInMenu =
                   justAddedIds[item.id] || existingSet.has(item.name.trim().toLowerCase());
@@ -237,7 +237,7 @@ export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
                     className="rounded-xl border border-border bg-card overflow-hidden flex flex-col justify-between shadow-sm hover:border-[#FF6A00]/50 transition-colors"
                   >
                     <div>
-                      <div className="relative aspect-[4/3] bg-muted overflow-hidden">
+                      <div className="relative h-24 bg-muted overflow-hidden">
                         {imgSrc ? (
                           <img
                             src={imgSrc}
@@ -258,19 +258,19 @@ export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
                         </span>
                       </div>
 
-                      <div className="p-3 space-y-0.5">
-                        <p className="text-sm font-bold text-foreground line-clamp-1">
+                      <div className="p-2 space-y-0.5">
+                        <p className="text-xs font-bold text-foreground line-clamp-1">
                           {item.name}
                         </p>
                         {item.name_ta && (
-                          <p className="text-xs text-muted-foreground line-clamp-1">
+                          <p className="text-[11px] text-muted-foreground line-clamp-1">
                             {item.name_ta}
                           </p>
                         )}
                       </div>
                     </div>
 
-                    <div className="px-3 pb-3 pt-1 flex items-center gap-2">
+                    <div className="px-2 pb-2 pt-0.5 flex items-center gap-1.5">
                       <div className="relative flex-1">
                         <span className="absolute left-2.5 top-1/2 -translate-y-1/2 text-xs font-bold text-muted-foreground">
                           ₹
