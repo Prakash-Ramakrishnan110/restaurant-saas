@@ -18,7 +18,14 @@ from rest_framework.views import APIView
 from apps.audit.services import log_audit_event
 from apps.core.context import get_current_tenant
 from apps.core.exceptions import BusinessRuleError
+from apps.inventory.catalog import (
+    filter_stock_catalog,
+    get_catalog_facets,
+    get_stock_catalog_item,
+    load_stock_catalog,
+)
 from apps.inventory.constants import (
+    BaseUnit,
     DeductionStatus,
     InventoryMode,
     PurchaseOrderStatus,
@@ -1243,3 +1250,102 @@ class InventoryReportsView(APIView):
             return Response({"rows": daily_rows})
 
         raise Http404("Unknown inventory report type.")
+
+
+class StockCatalogListView(APIView):
+    """Search and browse the bundled universal Stock Library catalog."""
+
+    permission_classes = [IsAuthenticated, HasTenantPermission(Permission.INVENTORY_VIEW)]
+
+    def get(self, request: Request) -> Response:
+        q = str(request.query_params.get("q") or "").strip()
+        category = str(request.query_params.get("category") or "").strip()
+        business = str(request.query_params.get("business") or "").strip()
+        item_type = str(request.query_params.get("item_type") or "").strip()
+        try:
+            limit = max(1, min(100, int(request.query_params.get("limit", 48))))
+        except (TypeError, ValueError):
+            limit = 48
+        try:
+            offset = max(0, int(request.query_params.get("offset", 0)))
+        except (TypeError, ValueError):
+            offset = 0
+
+        filtered = filter_stock_catalog(
+            q=q,
+            category=category,
+            business=business,
+            item_type=item_type,
+        )
+        categories, businesses = get_catalog_facets()
+        return Response(
+            {
+                "count": len(filtered),
+                "total_catalog": len(load_stock_catalog()),
+                "categories": categories,
+                "businesses": businesses,
+                "results": filtered[offset : offset + limit],
+            }
+        )
+
+
+class StockCatalogAddToInventoryView(APIView):
+    """Add a Stock Library catalog item into the tenant's active inventory."""
+
+    permission_classes = [IsAuthenticated, HasTenantPermission(Permission.INVENTORY_MANAGE)]
+
+    def post(self, request: Request, catalog_code: str) -> Response:
+        entry = get_stock_catalog_item(catalog_code)
+        if not entry:
+            raise BusinessRuleError("NOT_FOUND", "Stock catalog item not found.", status_code=404)
+
+        tenant = request.tenant
+        name = str(entry["name"])[:200]
+        existing = InventoryItem.objects.filter(tenant=tenant, name__iexact=name).first()
+        if existing:
+            return Response(
+                InventoryItemSerializer(existing).data,
+                status=status.HTTP_200_OK,
+            )
+
+        raw_unit = request.data.get("base_unit") or entry["base_unit"]
+        if raw_unit not in BaseUnit.values:
+            raise BusinessRuleError(
+                "INVALID_UNIT",
+                f"base_unit must be one of {', '.join(BaseUnit.values)}.",
+                status_code=400,
+            )
+
+        def _parse_decimal(val: Any, field: str) -> Decimal:
+            if val is None or val == "":
+                return Decimal("0.000")
+            try:
+                dec = Decimal(str(val))
+                if dec < 0:
+                    raise ValueError
+                return dec
+            except Exception:
+                raise BusinessRuleError(
+                    "INVALID_QUANTITY",
+                    f"{field} must be a non-negative number.",
+                    status_code=400,
+                ) from None
+
+        reorder_level = _parse_decimal(request.data.get("reorder_level"), "reorder_level")
+        par_level = _parse_decimal(request.data.get("par_level"), "par_level")
+
+        item = InventoryItem.objects.create(
+            tenant=tenant,
+            name=name,
+            name_ta=str(entry.get("name_ta") or "")[:200],
+            item_type=entry["inventory_item_type"],
+            base_unit=raw_unit,
+            category=entry["inventory_category"],
+            track_expiry=bool(entry.get("track_expiry", False)),
+            reorder_level=reorder_level,
+            par_level=par_level,
+        )
+        return Response(
+            InventoryItemSerializer(item).data,
+            status=status.HTTP_201_CREATED,
+        )

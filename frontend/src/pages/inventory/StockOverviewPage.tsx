@@ -9,11 +9,13 @@ import {
   ClipboardPaste,
   Activity,
   CheckCircle2,
+  BookOpen,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
 import { formatRupees } from "../../utils/currency";
 import { Button } from "../../components/ui/button";
+import { StockCatalogModal } from "../../components/inventory/StockCatalogModal";
 import { useAuth } from "../../context/AuthContext";
 
 export interface InventoryItemRow {
@@ -109,6 +111,9 @@ export const StockOverviewPage: React.FC = () => {
   const [pasteText, setPasteText] = useState("");
   const [pastePreview, setPastePreview] = useState<PastePreview | null>(null);
   const [pasteLoading, setPasteLoading] = useState(false);
+
+  // Stock Library catalog modal
+  const [showCatalogModal, setShowCatalogModal] = useState(false);
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -264,6 +269,15 @@ export const StockOverviewPage: React.FC = () => {
           </Button>
           {canManage && (
             <>
+              <Button
+                variant="outline"
+                data-testid="stock-library-btn"
+                onClick={() => setShowCatalogModal(true)}
+                className="min-h-[44px] border-[#FF6A00]/50 text-[#0B1F3B] dark:text-foreground hover:bg-[#FFF3E0]/60 font-semibold"
+              >
+                <BookOpen className="w-4 h-4 mr-1.5 text-[#FF6A00]" />
+                Stock Library (1,495)
+              </Button>
               <Button
                 variant="outline"
                 onClick={() => {
@@ -714,6 +728,13 @@ export const StockOverviewPage: React.FC = () => {
           </div>
         </div>
       )}
+
+      <StockCatalogModal
+        open={showCatalogModal}
+        onOpenChange={setShowCatalogModal}
+        existingItemNames={items.map((i) => i.name)}
+        onAdded={fetchData}
+      />
     </div>
   );
 };

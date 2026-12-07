@@ -9,6 +9,8 @@ from apps.inventory.views import (
     InventorySettingsView,
     PurchaseOrderViewSet,
     RecipeViewSet,
+    StockCatalogAddToInventoryView,
+    StockCatalogListView,
     StockCountViewSet,
     StockHealthView,
     StockLocationViewSet,
@@ -36,6 +38,8 @@ urlpatterns = [
     path("settings/", InventorySettingsView.as_view(), name="inventory-settings"),
     path("alerts/", InventoryAlertsView.as_view(), name="inventory-alerts"),
     path("health/", StockHealthView.as_view(), name="inventory-health"),
+    path("catalog/", StockCatalogListView.as_view(), name="inventory-catalog"),
+    path("catalog/<str:catalog_code>/add/", StockCatalogAddToInventoryView.as_view(), name="inventory-catalog-add"),
     path("reports/<str:report_type>/", InventoryReportsView.as_view(), name="inventory-reports"),
     path("", include(router.urls)),
 ]
