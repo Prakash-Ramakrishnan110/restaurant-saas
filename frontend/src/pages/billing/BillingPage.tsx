@@ -440,6 +440,7 @@ export const BillingPage: React.FC = () => {
           .map((r) => ordersApi.resolveServiceRequest(r.id).catch(() => null))
       );
       setSelectedSessionId(null);
+      setSelectedSeat(null);
       setBillData(null);
       await fetchSessions();
       triggerLiveSync({ type: "table.updated" });

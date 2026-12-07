@@ -1386,6 +1386,26 @@ def settle_order_bill(
                 user=user_membership,
                 notes=f"Settled on counter invoice {invoice.invoice_number}",
             )
+            if order.table_session_id:
+                ts = order.table_session
+                has_remaining = Order.objects.filter(
+                    table_session=ts,
+                    status__in=[
+                        OrderStatus.PENDING_APPROVAL,
+                        OrderStatus.AWAITING_PAYMENT,
+                        OrderStatus.PLACED,
+                        OrderStatus.PREPARING,
+                        OrderStatus.READY,
+                        OrderStatus.SERVED,
+                    ],
+                ).exists()
+                if not has_remaining:
+                    ts.status = "CLOSED"
+                    ts.closed_at = now
+                    ts.save(update_fields=["status", "closed_at"])
+                    if ts.table:
+                        ts.table.status = TableStatus.AVAILABLE
+                        ts.table.save(update_fields=["status"])
         _schedule_order_stock_deduction(order)
         t_type, t_label = _safe_target_label_for_order(order)
         if old_st == OrderStatus.AWAITING_PAYMENT:
