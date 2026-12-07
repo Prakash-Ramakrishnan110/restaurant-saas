@@ -185,7 +185,20 @@ export const PublicQRPage: React.FC = () => {
 
   // Cart sheet & submission state
   const [cartOpen, setCartOpen] = useState<boolean>(false);
-  const [guestLabel, setGuestLabel] = useState<string>("");
+  const [guestLabel, setGuestLabel] = useState<string>(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_name") || "";
+    } catch {
+      return "";
+    }
+  });
+  const [guestPhone, setGuestPhone] = useState<string>(() => {
+    try {
+      return localStorage.getItem("smf_qr_guest_phone") || "";
+    } catch {
+      return "";
+    }
+  });
   const [diningPreference, setDiningPreference] = useState<"DINE_IN" | "TAKEAWAY">("DINE_IN");
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [orderError, setOrderError] = useState<string | null>(null);
@@ -480,6 +493,22 @@ export const PublicQRPage: React.FC = () => {
 
   const handlePlaceOrder = async () => {
     if (!menu || cart.items.length === 0 || submitting) return;
+    const cleanName = guestLabel.trim();
+    const cleanPhoneDigits = guestPhone.replace(/\D+/g, "");
+    if (!cleanName || cleanPhoneDigits.length < 10) {
+      setOrderError(
+        lang === "ta"
+          ? "தயவுசெய்து உங்கள் பெயர் மற்றும் 10 இலக்க மொபைல் எண்ணை உள்ளிடவும்."
+          : "Please enter your name and 10-digit mobile number for your bill & order updates."
+      );
+      return;
+    }
+    try {
+      localStorage.setItem("smf_qr_guest_name", cleanName);
+      localStorage.setItem("smf_qr_guest_phone", guestPhone.trim());
+    } catch {
+      // ignore storage errors
+    }
     setSubmitting(true);
     setOrderError(null);
     setStaffRequiredBanner(false);
@@ -505,6 +534,7 @@ export const PublicQRPage: React.FC = () => {
           items: cart.items,
           notes: cart.notes.trim().slice(0, 300),
           ...(guestLabel.trim() ? { guest_label: guestLabel.trim().slice(0, 20) } : {}),
+          ...(guestPhone.trim() ? { guest_phone: guestPhone.trim().slice(0, 20) } : {}),
           ...(activeToken ? { session_token: activeToken } : {}),
           ...(menu.allows_takeaway && menu.target_type !== "ROOM"
             ? { dining_preference: diningPreference }
@@ -1674,22 +1704,43 @@ export const PublicQRPage: React.FC = () => {
                 );
               })}
 
-              <div className="space-y-1.5 pt-2">
-                <label className="block text-sm font-bold" htmlFor="guest-label">
-                  {lang === "ta" ? "உங்கள் பெயர் (விருப்பம்)" : "Your name (optional)"}
-                </label>
-                <input
-                  id="guest-label"
-                  type="text"
-                  maxLength={20}
-                  value={guestLabel}
-                  onChange={(e) => {
-                    resetIdempotencyKey();
-                    setGuestLabel(e.target.value);
-                  }}
-                  placeholder={lang === "ta" ? "உ.ம். அருண்" : "e.g. Arun"}
-                  className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-sm"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-bold" htmlFor="guest-label">
+                    {lang === "ta" ? "உங்கள் பெயர் *" : "Your Name *"}
+                  </label>
+                  <input
+                    id="guest-label"
+                    type="text"
+                    required
+                    maxLength={20}
+                    value={guestLabel}
+                    onChange={(e) => {
+                      resetIdempotencyKey();
+                      setGuestLabel(e.target.value);
+                    }}
+                    placeholder={lang === "ta" ? "உ.ம். அருண்" : "e.g. Arun"}
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-sm"
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-bold" htmlFor="guest-phone">
+                    {lang === "ta" ? "WhatsApp / மொபைல் *" : "WhatsApp Mobile *"}
+                  </label>
+                  <input
+                    id="guest-phone"
+                    type="tel"
+                    required
+                    maxLength={15}
+                    value={guestPhone}
+                    onChange={(e) => {
+                      resetIdempotencyKey();
+                      setGuestPhone(e.target.value);
+                    }}
+                    placeholder={lang === "ta" ? "10 இலக்க எண்" : "10-digit mobile"}
+                    className="w-full min-h-[44px] px-3 rounded-xl border border-input bg-background text-sm"
+                  />
+                </div>
               </div>
 
               {menu.allows_takeaway && menu.target_type !== "ROOM" && (

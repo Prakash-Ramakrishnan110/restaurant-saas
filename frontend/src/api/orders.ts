@@ -123,6 +123,8 @@ export interface SeatSubtotal {
 export interface BillCalculation {
   table_label: string;
   session_code: string;
+  guest_phone?: string;
+  guest_name?: string;
   is_hotel_room?: boolean;
   items: BillItemSummary[];
   items_count: number;

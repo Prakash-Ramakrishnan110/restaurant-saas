@@ -381,12 +381,23 @@ export const BillingPage: React.FC = () => {
         setCouponInput("");
       }
 
+      const autoGuestPhone = (billData.guest_phone || matchedGuest?.phone || "").trim();
       setSettledInvoice(res.data);
       setReceiptIssuedCoupon(null);
-      setReceiptIssuePhone(matchedGuest?.phone || "");
-      setWaPhone(matchedGuest?.phone || "");
+      setReceiptIssuePhone(autoGuestPhone);
+      setWaPhone(autoGuestPhone);
       setWaResult(null);
       setReceiptModalOpen(true);
+      if (billData.guest_phone && autoGuestPhone) {
+        apiClient
+          .post(`/orders/invoices/${res.data.id}/send-whatsapp/`, { phone: autoGuestPhone })
+          .then(() => {
+            setWaResult({ ok: true, msg: `Bill auto-sent via WhatsApp to ${autoGuestPhone}!` });
+          })
+          .catch(() => {
+            // Keep manual Send WhatsApp button available if templates/credentials aren't active yet
+          });
+      }
       const matchingReqs = billRequests.filter(
         (r) =>
           (billData.table_label && r.table_label === billData.table_label) || r.status === "PENDING"

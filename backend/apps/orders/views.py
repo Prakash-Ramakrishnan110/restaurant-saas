@@ -627,7 +627,12 @@ class BillingViewSet(viewsets.ViewSet):
         from apps.tenants.models import BusinessSettings
 
         order = self.get_object()
-        phone = str(request.data.get("phone") or getattr(order, "customer_phone", "") or "").strip()
+        phone = str(
+            request.data.get("phone")
+            or getattr(order, "guest_phone", "")
+            or getattr(order, "customer_phone", "")
+            or ""
+        ).strip()
         if not phone:
             raise ValidationError({"phone": "Guest mobile number is required."})
 
@@ -637,7 +642,11 @@ class BillingViewSet(viewsets.ViewSet):
             or (getattr(biz, "legal_name", "") or "").strip()
             or order.tenant.name
         )
-        guest_name = (getattr(order, "customer_name", "") or "").strip() or "Guest"
+        guest_name = (
+            (getattr(order, "guest_label", "") or "").strip()
+            or (getattr(order, "customer_name", "") or "").strip()
+            or "Guest"
+        )
         result = send_whatsapp_order_ready(
             phone=phone,
             guest_name=guest_name,

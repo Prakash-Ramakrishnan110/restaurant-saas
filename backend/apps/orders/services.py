@@ -20,6 +20,7 @@ from apps.orders.models import (
     CashMovement,
     CashMovementType,
     CourseType,
+    Customer,
     InvoiceRefund,
     Order,
     OrderEvent,
@@ -426,6 +427,7 @@ def create_order(
     tracking_token: str | None = None,
     idempotency_key: str = "",
     guest_label: str = "",
+    guest_phone: str = "",
 ) -> Order:
     """Creates a production kitchen order ticket with authoritative server-side pricing."""
     if not items_data:
@@ -507,6 +509,43 @@ def create_order(
         today_str = timezone.now().strftime("%Y%m")
         order_number = f"ORD-{today_str}-{order_count:04d}"
 
+        clean_guest_label = (guest_label or "").strip()[:20]
+        clean_guest_phone = (guest_phone or "").strip()[:20]
+
+        # Auto-assign a consistent seat_number per guest on shared table sessions
+        auto_seat_number: int | None = None
+        if table_session and (clean_guest_phone or clean_guest_label):
+            existing_orders = Order.objects.filter(table_session=table_session).prefetch_related(
+                "items"
+            )
+            max_seat = 0
+            for eo in existing_orders:
+                eo_seats = [it.seat_number for it in eo.items.all() if it.seat_number]
+                if eo_seats:
+                    max_seat = max(max_seat, max(eo_seats))
+                same_phone = clean_guest_phone and eo.guest_phone == clean_guest_phone
+                same_label = (
+                    not clean_guest_phone
+                    and clean_guest_label
+                    and eo.guest_label.lower() == clean_guest_label.lower()
+                )
+                if (same_phone or same_label) and eo_seats:
+                    auto_seat_number = eo_seats[0]
+                    break
+            if auto_seat_number is None:
+                auto_seat_number = max_seat + 1
+
+        # Auto-save QR/POS guest into Customer CRM when mobile number is provided
+        if len("".join(ch for ch in clean_guest_phone if ch.isdigit())) >= 10:
+            cust, created = Customer.objects.get_or_create(
+                tenant=branch.tenant,
+                phone=clean_guest_phone,
+                defaults={"name": clean_guest_label or "Guest", "consent_given": True},
+            )
+            if not created and clean_guest_label and cust.name in ("", "Guest"):
+                cust.name = clean_guest_label
+                cust.save(update_fields=["name", "updated_at"])
+
         # Create Order Header
         order = Order.objects.create(
             tenant=branch.tenant,
@@ -521,7 +560,8 @@ def create_order(
             idempotency_key=idempotency_key,
             token_number=token_number,
             placed_by=user_membership,
-            guest_label=(guest_label or "").strip()[:20],
+            guest_label=clean_guest_label,
+            guest_phone=clean_guest_phone,
             notes=notes or "",
         )
 
@@ -631,7 +671,11 @@ def create_order(
                     unit_price_paise=unit_price,
                     subtotal_paise=unit_price * qty,
                     course=course,
-                    seat_number=item_data.get("seat_number"),
+                    seat_number=(
+                        item_data.get("seat_number")
+                        if item_data.get("seat_number") is not None
+                        else auto_seat_number
+                    ),
                     notes=item_data.get("special_instructions", item_data.get("notes", "")),
                     is_fired=not hold and initial_status == OrderStatus.PLACED,
                     status=item_status,
@@ -911,9 +955,19 @@ def calculate_bill(
             max(0, subtotal_paise - clean_discount + clean_ac_charge), gst_rate, tax_mode
         )
 
+        session_guest_phone = ""
+        session_guest_name = ""
+        for o in active_orders:
+            if not session_guest_phone and getattr(o, "guest_phone", ""):
+                session_guest_phone = o.guest_phone
+            if not session_guest_name and getattr(o, "guest_label", ""):
+                session_guest_name = o.guest_label
+
         result: dict[str, Any] = {
             "table_label": (table_session.table.label if table_session.table else "N/A"),
             "session_code": table_session.session_code,
+            "guest_phone": session_guest_phone,
+            "guest_name": session_guest_name,
             "is_hotel_room": bool(is_hotel_room),
             "items": items_summary,
             "items_count": sum(it["quantity"] for it in items_summary),

@@ -138,6 +138,7 @@ class Order(BranchOwnedModel):
     call_count = models.PositiveIntegerField(default=0)
     served_at = models.DateTimeField(null=True, blank=True)
     guest_label = models.CharField(max_length=20, blank=True, default="")
+    guest_phone = models.CharField(max_length=20, blank=True, default="", db_index=True)
     notes = models.TextField(blank=True, default="")
 
     class Meta:

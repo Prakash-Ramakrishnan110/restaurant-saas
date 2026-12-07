@@ -106,6 +106,7 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
             "completed_at",
             "cancelled_at",
             "guest_label",
+            "guest_phone",
             "notes",
             "items",
             "events",

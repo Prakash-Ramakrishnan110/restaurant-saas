@@ -733,6 +733,7 @@ class PublicQROrderCreateView(APIView):
 
             tracking_token = secrets.token_urlsafe(16)
             guest_label = str(request.data.get("guest_label") or "").strip()[:20]
+            guest_phone = str(request.data.get("guest_phone") or "").strip()[:20]
             dining_preference = str(request.data.get("dining_preference") or "").strip().upper()
             can_takeaway = target_type != QRTargetType.ROOM and (
                 capabilities is None or bool(capabilities.allows_takeaway)
@@ -760,6 +761,7 @@ class PublicQROrderCreateView(APIView):
                         tracking_token=tracking_token,
                         idempotency_key=idem_key,
                         guest_label=guest_label,
+                        guest_phone=guest_phone,
                     )
                     if order.total_paise > limits["MAX_ORDER_TOTAL_PAISE"]:
                         raise BusinessRuleError(

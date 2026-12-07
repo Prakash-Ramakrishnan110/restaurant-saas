@@ -121,6 +121,7 @@ export interface PublicOrderCreatePayload {
   items: PublicOrderCreateItem[];
   notes?: string;
   guest_label?: string;
+  guest_phone?: string;
   session_token?: string;
   dining_preference?: "DINE_IN" | "TAKEAWAY";
 }
