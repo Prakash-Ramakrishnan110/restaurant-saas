@@ -5,6 +5,7 @@ from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.db.models import Exists, OuterRef, Q
+from django.http import HttpResponse
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
 from rest_framework import filters, serializers, status, viewsets
@@ -844,9 +845,38 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
 
         return qs
 
+    @action(detail=True, methods=["get"], url_path="receipt-pdf")
+    def receipt_pdf(self, request: Request, pk: str | None = None) -> HttpResponse:
+        """Download the 80mm thermal receipt PDF for an invoice."""
+        from apps.orders.receipt_pdf import generate_80mm_invoice_pdf
+        from apps.tenants.models import BusinessSettings
+
+        invoice = self.get_object()
+        biz = BusinessSettings.objects.filter(tenant=invoice.tenant).first()
+        restaurant_name = (
+            (getattr(biz, "display_name", "") or "").strip()
+            or (getattr(biz, "legal_name", "") or "").strip()
+            or invoice.tenant.name
+        )
+        branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
+        address = (getattr(biz, "address", "") or "").strip()
+        gstin = (getattr(biz, "gstin", "") or "").strip()
+
+        pdf_bytes = generate_80mm_invoice_pdf(
+            invoice,
+            restaurant_name=restaurant_name,
+            branch_name=branch_name,
+            address=address,
+            gstin=gstin,
+        )
+        resp = HttpResponse(pdf_bytes, content_type="application/pdf")
+        resp["Content-Disposition"] = f'inline; filename="{invoice.invoice_number}_80mm.pdf"'
+        return resp
+
     @action(detail=True, methods=["post"], url_path="send-whatsapp")
     def send_whatsapp(self, request: Request, pk: str | None = None) -> Response:
-        """Send paid bill receipt via ServeMyFood Central WhatsApp Cloud API."""
+        """Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp Cloud API."""
+        from apps.orders.receipt_pdf import generate_80mm_invoice_pdf
         from apps.orders.whatsapp_service import send_whatsapp_bill_receipt
         from apps.tenants.models import BusinessSettings
 
@@ -861,12 +891,41 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             or (getattr(biz, "legal_name", "") or "").strip()
             or invoice.tenant.name
         )
+        branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
+        address = (getattr(biz, "address", "") or "").strip()
+        gstin = (getattr(biz, "gstin", "") or "").strip()
+
         amount_rupees = f"{invoice.total_paise / 100:.2f}"
+        pdf_bytes = generate_80mm_invoice_pdf(
+            invoice,
+            restaurant_name=restaurant_name,
+            branch_name=branch_name,
+            address=address,
+            gstin=gstin,
+        )
+        lines = list(invoice.snapshot_lines or [])
+        item_preview = ", ".join(
+            f"{row.get('quantity', 1)}x {row.get('item_name', 'Item')}"
+            for row in lines[:4]
+        )
+        if len(lines) > 4:
+            item_preview += f" (+{len(lines) - 4} more)"
+        pay_status = "PAID" if invoice.is_settled else "UNPAID"
+        pdf_caption = (
+            f"*{restaurant_name}* — 80mm Receipt\n"
+            f"Bill #: {invoice.invoice_number}\n"
+            + (f"Items: {item_preview}\n" if item_preview else "")
+            + f"Total: Rs. {amount_rupees} ({invoice.payment_method} - {pay_status})\n"
+            "Thank you for dining with us!"
+        )
+
         result = send_whatsapp_bill_receipt(
             phone=phone,
             restaurant_name=restaurant_name,
             invoice_number=invoice.invoice_number,
             amount_rupees=amount_rupees,
+            pdf_bytes=pdf_bytes,
+            pdf_caption=pdf_caption,
         )
         return Response(result, status=status.HTTP_200_OK)
 

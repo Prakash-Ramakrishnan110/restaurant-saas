@@ -1,4 +1,5 @@
 import datetime
+import logging
 import zoneinfo
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -39,6 +40,8 @@ from apps.orders.models import (
 from apps.tenants.models import Branch, Tenant
 from apps.venues.constants import PaymentTiming
 from apps.venues.models import DiningTable, TableSession, TableStatus
+
+logger = logging.getLogger(__name__)
 
 ALLOWED_TRANSITIONS: dict[str, list[str]] = {
     OrderStatus.PENDING_APPROVAL: [
@@ -204,7 +207,42 @@ def transition_order_status(
             target_label=t_label,
             token_number=order.token_number,
         )
+        _maybe_send_ready_whatsapp(order)
     return order
+
+
+def _maybe_send_ready_whatsapp(order: Order) -> None:
+    """Best-effort automatic Order Ready WhatsApp notification when guest_phone is present."""
+    from apps.orders.whatsapp_service import is_whatsapp_configured, send_whatsapp_order_ready
+    from apps.tenants.models import BusinessSettings
+
+    if not is_whatsapp_configured():
+        return
+    phone = (getattr(order, "guest_phone", "") or "").strip()
+    if not phone:
+        return
+
+    biz = BusinessSettings.objects.filter(tenant=order.tenant).first()
+    restaurant_name = (
+        (getattr(biz, "display_name", "") or "").strip()
+        or (getattr(biz, "legal_name", "") or "").strip()
+        or order.tenant.name
+    )
+    guest_name = (getattr(order, "guest_label", "") or "").strip() or "Guest"
+    order_number = order.order_number
+
+    def _send() -> None:
+        try:
+            send_whatsapp_order_ready(
+                phone=phone,
+                guest_name=guest_name,
+                order_number=order_number,
+                restaurant_name=restaurant_name,
+            )
+        except Exception as exc:
+            logger.warning("Auto Order Ready WhatsApp failed for %s: %s", order_number, exc)
+
+    transaction.on_commit(_send)
 
 
 EVENT_ROLE_CATALOG: dict[str, list[str]] = {
@@ -358,6 +396,8 @@ def call_order_token(
     order.call_count = (order.call_count or 0) + 1
     order.last_called_at = now
     order.save(update_fields=["status", "ready_at", "call_count", "last_called_at", "updated_at"])
+    if from_status in (OrderStatus.PLACED, OrderStatus.PREPARING):
+        _maybe_send_ready_whatsapp(order)
 
     OrderEvent.objects.create(
         tenant=order.tenant,

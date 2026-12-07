@@ -1,12 +1,23 @@
 import json
+import logging
 import re
 import urllib.error
 import urllib.request
+import uuid
 from typing import Any
 
 from django.conf import settings
 
 from apps.core.exceptions import BusinessRuleError
+
+logger = logging.getLogger(__name__)
+
+
+def is_whatsapp_configured() -> bool:
+    """Return True when WhatsApp Cloud API credentials are configured."""
+    token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
+    phone_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    return bool(token and phone_id)
 
 
 def normalize_whatsapp_phone(phone: str) -> str:
@@ -93,18 +104,97 @@ def _send_whatsapp_template(
         ) from exc
 
 
+def _upload_whatsapp_pdf(pdf_bytes: bytes, filename: str) -> str:
+    """Upload a PDF buffer to Meta WhatsApp Media API and return its media_id."""
+    access_token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
+    phone_number_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    api_version = (getattr(settings, "WHATSAPP_API_VERSION", "") or "v22.0").strip()
+
+    boundary = f"----ServeMyFoodBoundary{uuid.uuid4().hex}"
+    parts = [
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"messaging_product\"\r\n\r\nwhatsapp\r\n".encode(),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\napplication/pdf\r\n".encode(),
+        (
+            f"--{boundary}\r\n"
+            f"Content-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
+            f"Content-Type: application/pdf\r\n\r\n"
+        ).encode(),
+        pdf_bytes,
+        f"\r\n--{boundary}--\r\n".encode(),
+    ]
+    body_bytes = b"".join(parts)
+
+    url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/media"
+    req = urllib.request.Request(
+        url,
+        data=body_bytes,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": f"multipart/form-data; boundary={boundary}",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        data = json.loads(resp.read().decode("utf-8") or "{}")
+    media_id = str(data.get("id") or "").strip()
+    if not media_id:
+        raise RuntimeError("WhatsApp Media API did not return a media id.")
+    return media_id
+
+
+def _send_whatsapp_document(
+    *,
+    phone: str,
+    media_id: str,
+    filename: str,
+    caption: str = "",
+) -> str:
+    """Send a PDF document message via WhatsApp Cloud API (requires active 24h window)."""
+    access_token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
+    phone_number_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    api_version = (getattr(settings, "WHATSAPP_API_VERSION", "") or "v22.0").strip()
+
+    to_phone = normalize_whatsapp_phone(phone)
+    url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/messages"
+    doc_payload: dict[str, Any] = {"id": media_id, "filename": filename}
+    if caption:
+        doc_payload["caption"] = caption[:1024]
+
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": to_phone,
+        "type": "document",
+        "document": doc_payload,
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=12) as resp:
+        body = json.loads(resp.read().decode("utf-8") or "{}")
+        messages = body.get("messages") or []
+        return str(messages[0].get("id", "")) if messages else ""
+
+
 def send_whatsapp_bill_receipt(
     *,
     phone: str,
     restaurant_name: str,
     invoice_number: str,
     amount_rupees: str,
+    pdf_bytes: bytes | None = None,
+    pdf_caption: str = "",
 ) -> dict[str, Any]:
-    """Sends a paid bill receipt via Meta WhatsApp Cloud API utility template."""
+    """Sends a paid bill receipt via WhatsApp template and attaches the 80mm PDF receipt."""
     template_name = (
         getattr(settings, "WHATSAPP_BILL_TEMPLATE_NAME", "") or "servemyfood_bill_receipt"
     )
-    return _send_whatsapp_template(
+    result = _send_whatsapp_template(
         phone=phone,
         template_name=template_name,
         body_parameters=[
@@ -113,6 +203,24 @@ def send_whatsapp_bill_receipt(
             str(amount_rupees)[:20],
         ],
     )
+    pdf_attached = False
+    if pdf_bytes:
+        safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
+        filename = f"{safe_inv}_80mm.pdf"
+        try:
+            media_id = _upload_whatsapp_pdf(pdf_bytes, filename)
+            doc_msg_id = _send_whatsapp_document(
+                phone=phone,
+                media_id=media_id,
+                filename=filename,
+                caption=pdf_caption,
+            )
+            pdf_attached = True
+            result["document_message_id"] = doc_msg_id
+        except Exception as exc:
+            logger.warning("Could not attach 80mm PDF to WhatsApp bill %s: %s", invoice_number, exc)
+    result["pdf_attached"] = pdf_attached
+    return result
 
 
 def send_whatsapp_order_ready(
