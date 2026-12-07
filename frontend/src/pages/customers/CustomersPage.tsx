@@ -1182,7 +1182,10 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold block mb-1.5">Offer Banner Image (Optional)</label>
+              <label className="text-xs font-bold block mb-1">Offer Banner Image (Optional)</label>
+              <p className="text-[11px] text-muted-foreground mb-2">
+                Tip: Best size is <strong>1200×630 (16:9 landscape)</strong>, PNG or JPG (max 5 MB). Pick a preset below or upload your own.
+              </p>
               <div className="grid grid-cols-3 gap-2 mb-2.5">
                 {[
                   { label: "Restaurant", src: "/offers/offer-restaurant.png", file: "offer-restaurant.png" },
