@@ -190,19 +190,7 @@ def send_whatsapp_bill_receipt(
     pdf_bytes: bytes | None = None,
     pdf_caption: str = "",
 ) -> dict[str, Any]:
-    """Sends a paid bill receipt via WhatsApp template and attaches the 80mm PDF receipt."""
-    template_name = (
-        getattr(settings, "WHATSAPP_BILL_TEMPLATE_NAME", "") or "servemyfood_bill_receipt"
-    )
-    result = _send_whatsapp_template(
-        phone=phone,
-        template_name=template_name,
-        body_parameters=[
-            (restaurant_name or "ServeMyFood")[:60],
-            str(invoice_number)[:40],
-            str(amount_rupees)[:20],
-        ],
-    )
+    """Send 80mm PDF receipt as one clean message; fall back to utility template if 24h window is closed."""
     pdf_attached = False
     if pdf_bytes:
         safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
@@ -215,10 +203,32 @@ def send_whatsapp_bill_receipt(
                 filename=filename,
                 caption=pdf_caption,
             )
-            pdf_attached = True
-            result["document_message_id"] = doc_msg_id
+            return {
+                "sent": True,
+                "to": normalize_whatsapp_phone(phone),
+                "message_id": doc_msg_id,
+                "document_message_id": doc_msg_id,
+                "pdf_attached": True,
+            }
         except Exception as exc:
-            logger.warning("Could not attach 80mm PDF to WhatsApp bill %s: %s", invoice_number, exc)
+            logger.warning(
+                "Could not send 80mm PDF directly for %s (%s); falling back to template.",
+                invoice_number,
+                exc,
+            )
+
+    template_name = (
+        getattr(settings, "WHATSAPP_BILL_TEMPLATE_NAME", "") or "servemyfood_bill_receipt"
+    )
+    result = _send_whatsapp_template(
+        phone=phone,
+        template_name=template_name,
+        body_parameters=[
+            (restaurant_name or "ServeMyFood")[:60],
+            str(invoice_number)[:40],
+            str(amount_rupees)[:20],
+        ],
+    )
     result["pdf_attached"] = pdf_attached
     return result
 

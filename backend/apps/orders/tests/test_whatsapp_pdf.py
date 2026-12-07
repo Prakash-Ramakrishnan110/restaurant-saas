@@ -79,7 +79,7 @@ def test_send_whatsapp_bill_receipt_attaches_80mm_pdf() -> None:
     assert res["sent"] is True
     assert res["pdf_attached"] is True
     assert res["document_message_id"] == "wamid.123"
-    assert len(calls) == 3  # template + media upload + document message
+    assert len(calls) == 2  # media upload + single clean document message
 
 
 @override_settings(

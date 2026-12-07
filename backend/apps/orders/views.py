@@ -908,19 +908,24 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         except Exception:
             pdf_bytes = None
         lines = list(invoice.snapshot_lines or [])
-        item_preview = ", ".join(
-            f"{row.get('quantity', 1)}x {row.get('item_name', 'Item')}"
-            for row in lines[:4]
-        )
-        if len(lines) > 4:
-            item_preview += f" (+{len(lines) - 4} more)"
-        pay_status = "PAID" if invoice.is_settled else "UNPAID"
+        item_lines = []
+        for row in lines[:8]:
+            qty = int(row.get("quantity") or 1)
+            name = str(row.get("item_name") or "Item")
+            amt = int(row.get("subtotal_paise") or 0) / 100
+            item_lines.append(f"• {qty} × {name} — ₹{amt:.2f}")
+        if len(lines) > 8:
+            item_lines.append(f"• ...and {len(lines) - 8} more item(s)")
+        pay_method = (invoice.payment_method or "CASH").title()
+        pay_status = "Paid" if invoice.is_settled else "Unpaid"
+        local_dt = timezone.localtime(invoice.created_at or timezone.now())
         pdf_caption = (
-            f"*{restaurant_name}* — 80mm Receipt\n"
-            f"Bill #: {invoice.invoice_number}\n"
-            + (f"Items: {item_preview}\n" if item_preview else "")
-            + f"Total: Rs. {amount_rupees} ({invoice.payment_method} - {pay_status})\n"
-            "Thank you for dining with us!"
+            f"🧾 *Thank you for dining at {restaurant_name}!*\n\n"
+            f"*Bill #:* {invoice.invoice_number}\n"
+            f"*Date:* {local_dt.strftime('%d %b %Y, %I:%M %p')}\n\n"
+            + ("*Items:*\n" + "\n".join(item_lines) + "\n\n" if item_lines else "")
+            + f"*Total {pay_status}:* ₹{amount_rupees} ({pay_method})\n\n"
+            "Your 80mm bill PDF is attached above. Visit again! 🙏"
         )
 
         result = send_whatsapp_bill_receipt(
