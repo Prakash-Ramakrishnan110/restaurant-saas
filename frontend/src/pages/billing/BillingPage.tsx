@@ -382,7 +382,7 @@ export const BillingPage: React.FC = () => {
           : null;
 
       const res = singleOrderId
-        ? await apiClient.post<BillInvoice>(`/orders/order/${singleOrderId}/settle/`, {
+        ? await apiClient.post<BillInvoice>(`/orders/billing/order/${singleOrderId}/settle/`, {
             payment_method: paymentMethod,
             amount_tendered_paise: tenderedPaise || seatGroup?.subtotal_paise || grandTotalPaise,
             discount_paise: discountPaise + couponDiscountPaise,

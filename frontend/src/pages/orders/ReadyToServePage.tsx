@@ -139,7 +139,7 @@ export const ReadyToServePage: React.FC = () => {
     if (!phone.trim()) return;
     try {
       setWaNotifyingId(ord.id);
-      await apiClient.post(`/orders/orders/${ord.id}/send-ready-whatsapp/`, {
+      await apiClient.post(`/orders/${ord.id}/send-ready-whatsapp/`, {
         phone: phone.trim(),
       });
       setWaNotifiedIds((prev) => new Set(prev).add(ord.id));
