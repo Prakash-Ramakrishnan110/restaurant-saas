@@ -453,7 +453,10 @@ def create_order(
         # Bulk fetch menu items strictly within active tenant
         item_ids = [str(item["menu_item_id"]) for item in items_data]
         menu_items_map = {
-            str(mi.id): mi for mi in MenuItem.objects.filter(tenant=branch.tenant, id__in=item_ids)
+            str(mi.id): mi
+            for mi in MenuItem.objects.filter(
+                tenant=branch.tenant, id__in=item_ids
+            ).select_related("category")
         }
 
         if len(menu_items_map) != len(set(item_ids)):
@@ -576,11 +579,9 @@ def create_order(
             m_item = menu_items_map[str(item_data["menu_item_id"])]
             qty = int(item_data.get("quantity", 1))
             base_price = getattr(m_item, "base_price_paise", getattr(m_item, "price_paise", 0))
-            if (
-                getattr(m_item, "is_festival_offer", False)
-                and 0 < int(getattr(m_item, "festival_offer_price_paise", 0) or 0) < base_price
-            ):
-                base_price = int(m_item.festival_offer_price_paise)
+            offer_info = resolve_effective_item_offer(m_item)
+            if offer_info["active"] and offer_info["effective_price_paise"] < base_price:
+                base_price = int(offer_info["effective_price_paise"])
             variant_name = ""
 
             variant_id = item_data.get("variant_id")
@@ -800,6 +801,86 @@ def _compute_tax_breakdown(
         "sgst_paise": sgst_paise,
         "tax_paise": tax_paise,
         "total_paise": total_paise,
+    }
+
+
+def resolve_effective_item_offer(
+    item: Any, today: datetime.date | None = None
+) -> dict[str, Any]:
+    """Resolves active item or category scheduled offer; auto-reverts to base_price_paise after expiry."""
+    cur_date = today or timezone.localdate()
+    base = int(getattr(item, "base_price_paise", 0) or 0)
+
+    def _within_dates(v_from: Any, v_until: Any) -> bool:
+        if v_from and cur_date < v_from:
+            return False
+        if v_until and cur_date > v_until:
+            return False
+        return True
+
+    # 1. Item-level offer takes precedence if enabled and within valid date range
+    if getattr(item, "is_festival_offer", False) and _within_dates(
+        getattr(item, "festival_offer_valid_from", None),
+        getattr(item, "festival_offer_valid_until", None),
+    ):
+        fixed_p = int(getattr(item, "festival_offer_price_paise", 0) or 0)
+        pct = int(getattr(item, "festival_offer_discount_percent", 0) or 0)
+        eff = base
+        if 0 < fixed_p < base:
+            eff = fixed_p
+            if pct <= 0 and base > 0:
+                pct = int(round(((base - eff) * 100) / base))
+        elif 0 < pct < 100 and base > 0:
+            eff = int(
+                (Decimal(base) * Decimal(100 - pct) / Decimal("100")).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            )
+        v_from = getattr(item, "festival_offer_valid_from", None)
+        v_until = getattr(item, "festival_offer_valid_until", None)
+        return {
+            "active": True,
+            "label": (getattr(item, "festival_offer_label", "") or "Festival Offer").strip(),
+            "discount_percent": max(0, min(99, pct)),
+            "effective_price_paise": eff,
+            "original_price_paise": base if eff < base else 0,
+            "valid_from": v_from.isoformat() if v_from else None,
+            "valid_until": v_until.isoformat() if v_until else None,
+        }
+
+    # 2. Category-level scheduled offer fallback
+    cat = getattr(item, "category", None)
+    if cat and getattr(cat, "offer_enabled", False) and _within_dates(
+        getattr(cat, "offer_valid_from", None),
+        getattr(cat, "offer_valid_until", None),
+    ):
+        pct = int(getattr(cat, "offer_discount_percent", 0) or 0)
+        if 0 < pct < 100 and base > 0:
+            eff = int(
+                (Decimal(base) * Decimal(100 - pct) / Decimal("100")).quantize(
+                    Decimal("1"), rounding=ROUND_HALF_UP
+                )
+            )
+            v_from = getattr(cat, "offer_valid_from", None)
+            v_until = getattr(cat, "offer_valid_until", None)
+            return {
+                "active": True,
+                "label": (getattr(cat, "offer_label", "") or f"{pct}% OFF").strip(),
+                "discount_percent": pct,
+                "effective_price_paise": eff,
+                "original_price_paise": base if eff < base else 0,
+                "valid_from": v_from.isoformat() if v_from else None,
+                "valid_until": v_until.isoformat() if v_until else None,
+            }
+
+    return {
+        "active": False,
+        "label": "",
+        "discount_percent": 0,
+        "effective_price_paise": base,
+        "original_price_paise": 0,
+        "valid_from": None,
+        "valid_until": None,
     }
 
 

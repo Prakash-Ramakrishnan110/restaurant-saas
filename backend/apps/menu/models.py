@@ -27,6 +27,11 @@ class MenuCategory(models.Model):
         choices=MealTime.choices,
         default=MealTime.ALL_DAY,
     )
+    offer_enabled = models.BooleanField(default=False)
+    offer_label = models.CharField(max_length=60, blank=True, default="")
+    offer_discount_percent = models.PositiveSmallIntegerField(default=0)
+    offer_valid_from = models.DateField(null=True, blank=True)
+    offer_valid_until = models.DateField(null=True, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
     is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -75,6 +80,9 @@ class MenuItem(models.Model):
     is_festival_offer = models.BooleanField(default=False, db_index=True)
     festival_offer_label = models.CharField(max_length=60, blank=True, default="")
     festival_offer_price_paise = models.PositiveIntegerField(default=0)
+    festival_offer_discount_percent = models.PositiveSmallIntegerField(default=0)
+    festival_offer_valid_from = models.DateField(null=True, blank=True)
+    festival_offer_valid_until = models.DateField(null=True, blank=True)
     is_combo = models.BooleanField(default=False, db_index=True)
     combo_compare_price_paise = models.PositiveIntegerField(default=0)
     combo_valid_days = models.JSONField(default=list, blank=True)

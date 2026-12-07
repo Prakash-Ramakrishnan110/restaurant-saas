@@ -61,6 +61,9 @@ export interface PublicMenuItem {
   is_bestseller: boolean;
   is_festival_offer?: boolean;
   festival_offer_label?: string;
+  festival_offer_discount_percent?: number;
+  festival_offer_valid_from?: string | null;
+  festival_offer_valid_until?: string | null;
   festival_original_price_paise?: number;
   is_combo?: boolean;
   combo_compare_price_paise?: number;
@@ -82,6 +85,11 @@ export interface PublicMenuCategory {
   name_ta: string;
   meal_time?: string;
   is_featured_meal_time?: boolean;
+  offer_active?: boolean;
+  offer_label?: string;
+  offer_discount_percent?: number;
+  offer_valid_from?: string | null;
+  offer_valid_until?: string | null;
   items: PublicMenuItem[];
 }
 

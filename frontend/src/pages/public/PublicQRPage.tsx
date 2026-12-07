@@ -1194,14 +1194,28 @@ export const PublicQRPage: React.FC = () => {
         ) : (
           displayedCategories.map((cat) => (
             <section key={cat.id} className="space-y-3">
-              <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
-                <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
-                {cat.is_featured_meal_time && (
-                  <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
-                    Now Serving
+              <div className="flex items-center justify-between gap-2 flex-wrap">
+                <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
+                  <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
+                  {cat.is_featured_meal_time && (
+                    <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
+                      Now Serving
+                    </span>
+                  )}
+                </h2>
+                {cat.offer_active && (
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-[11px] font-extrabold animate-pulse">
+                    <Sparkles className="h-3 w-3" />
+                    {cat.offer_label || `${cat.offer_discount_percent}% OFF`}
+                    {(cat.offer_valid_from || cat.offer_valid_until) && (
+                      <span className="font-semibold opacity-90">
+                        · {cat.offer_valid_from ? `${cat.offer_valid_from} → ` : "Till "}
+                        {cat.offer_valid_until || "Limited"}
+                      </span>
+                    )}
                   </span>
                 )}
-              </h2>
+              </div>
               <div className="space-y-3">
                 {cat.items.map((item) => {
                   const title = pickLocalized(item.name, item.name_ta, lang);
@@ -1239,10 +1253,24 @@ export const PublicQRPage: React.FC = () => {
                               </span>
                             )}
                           {item.is_festival_offer && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-xs font-extrabold">
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-xs font-extrabold animate-pulse">
+                              <Sparkles className="h-3 w-3" />
                               {item.festival_offer_label || "Festival Offer"}
+                              {(item.festival_offer_discount_percent || 0) > 0
+                                ? ` · ${item.festival_offer_discount_percent}% OFF`
+                                : ""}
                             </span>
                           )}
+                          {item.is_festival_offer &&
+                            (item.festival_offer_valid_from || item.festival_offer_valid_until) && (
+                              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 text-[11px] font-bold">
+                                {item.festival_offer_valid_from && item.festival_offer_valid_until
+                                  ? `${item.festival_offer_valid_from} to ${item.festival_offer_valid_until}`
+                                  : item.festival_offer_valid_until
+                                    ? `Valid till ${item.festival_offer_valid_until}`
+                                    : `From ${item.festival_offer_valid_from}`}
+                              </span>
+                            )}
                           {item.is_bestseller && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/60 dark:text-amber-200 text-xs font-bold">
                               <Sparkles className="h-3 w-3" />

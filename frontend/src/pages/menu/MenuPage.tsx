@@ -60,6 +60,12 @@ export const MenuPage: React.FC = () => {
   const [catName, setCatName] = useState("");
   const [catNameTa, setCatNameTa] = useState("");
   const [catMealTime, setCatMealTime] = useState("ALL_DAY");
+  const [catOfferEnabled, setCatOfferEnabled] = useState(false);
+  const [catOfferPct, setCatOfferPct] = useState("");
+  const [catOfferLabel, setCatOfferLabel] = useState("");
+  const [catOfferFrom, setCatOfferFrom] = useState("");
+  const [catOfferUntil, setCatOfferUntil] = useState("");
+  const [catNotifyWa, setCatNotifyWa] = useState(false);
 
   // Item Editor Sheet
   const [itemSheetOpen, setItemSheetOpen] = useState(false);
@@ -140,32 +146,64 @@ export const MenuPage: React.FC = () => {
     }
   };
 
+  const notifyCustomersOfOffer = async (offerText: string): Promise<string | null> => {
+    try {
+      const custRes = await apiClient.get<any>("/customers/");
+      const custList = custRes.data?.results || custRes.data || [];
+      const ids = custList.filter((c: any) => c.phone).map((c: any) => c.id);
+      if (ids.length === 0) return null;
+      const waRes = await apiClient.post<{ sent_count: number }>(
+        "/customers/send-whatsapp-offer/",
+        { customer_ids: ids, offer_text: offerText }
+      );
+      return `WhatsApp offer sent to ${waRes.data.sent_count} customer(s)!`;
+    } catch {
+      return "Offer saved! (WhatsApp will send once your Meta offer template is Active.)";
+    }
+  };
+
   const handleSaveCategory = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!catName.trim()) return;
     setIsLoading(true);
     try {
+      const catPayload = {
+        name: catName.trim(),
+        name_ta: catNameTa.trim(),
+        meal_time: catMealTime,
+        offer_enabled: catOfferEnabled,
+        offer_discount_percent: catOfferEnabled && catOfferPct ? parseInt(catOfferPct, 10) || 0 : 0,
+        offer_label: catOfferEnabled ? catOfferLabel.trim() : "",
+        offer_valid_from: catOfferEnabled && catOfferFrom ? catOfferFrom : null,
+        offer_valid_until: catOfferEnabled && catOfferUntil ? catOfferUntil : null,
+      };
       if (editingCategory) {
-        await apiClient.patch(`/menu/categories/${editingCategory.id}/`, {
-          name: catName.trim(),
-          name_ta: catNameTa.trim(),
-          meal_time: catMealTime,
-        });
+        await apiClient.patch(`/menu/categories/${editingCategory.id}/`, catPayload);
         setSuccessMsg(`Category "${catName}" updated.`);
       } else {
         await apiClient.post("/menu/categories/", {
-          name: catName.trim(),
-          name_ta: catNameTa.trim(),
-          meal_time: catMealTime,
+          ...catPayload,
           sort_order: categories.length + 1,
         });
         setSuccessMsg(`Category "${catName}" created.`);
+      }
+      if (catOfferEnabled && catNotifyWa) {
+        const pctStr = catOfferPct ? `${catOfferPct}% OFF` : "Special Offer";
+        const msgText = `${catOfferLabel.trim() || pctStr} on ${catName.trim()}${catOfferUntil ? ` (valid till ${catOfferUntil})` : ""}!`;
+        const waMsg = await notifyCustomersOfOffer(msgText);
+        if (waMsg) setSuccessMsg(waMsg);
       }
       setCategoryModalOpen(false);
       setEditingCategory(null);
       setCatName("");
       setCatNameTa("");
       setCatMealTime("ALL_DAY");
+      setCatOfferEnabled(false);
+      setCatOfferPct("");
+      setCatOfferLabel("");
+      setCatOfferFrom("");
+      setCatOfferUntil("");
+      setCatNotifyWa(false);
       await fetchData();
     } catch (err: any) {
       setErrorMsg(err?.response?.data?.message || "Failed to save category.");
@@ -226,6 +264,17 @@ export const MenuPage: React.FC = () => {
         await apiClient.post(`/menu/items/${savedItem.id}/image/`, formData, {
           headers: { "Content-Type": "multipart/form-data" },
         });
+      }
+
+      if (payload.notify_whatsapp && savedItem?.name) {
+        const pctPart = payload.festival_offer_discount_percent
+          ? `${payload.festival_offer_discount_percent}% OFF`
+          : payload.festival_offer_price_paise
+            ? `Special price ₹${Math.round(payload.festival_offer_price_paise / 100)}`
+            : "Special Offer";
+        const msgText = `${payload.festival_offer_label || pctPart} on ${savedItem.name}${payload.festival_offer_valid_until ? ` (valid till ${payload.festival_offer_valid_until})` : ""}!`;
+        const waMsg = await notifyCustomersOfOffer(msgText);
+        if (waMsg) setSuccessMsg(waMsg);
       }
 
       setItemSheetOpen(false);
@@ -473,6 +522,12 @@ export const MenuPage: React.FC = () => {
                   setCatName("");
                   setCatNameTa("");
                   setCatMealTime("ALL_DAY");
+                  setCatOfferEnabled(false);
+                  setCatOfferPct("");
+                  setCatOfferLabel("");
+                  setCatOfferFrom("");
+                  setCatOfferUntil("");
+                  setCatNotifyWa(false);
                   setCategoryModalOpen(true);
                 }}
                 className="h-7 text-xs px-2 text-[#FF6A00] hover:bg-[#FF6A00]/10 font-semibold"
@@ -554,6 +609,14 @@ export const MenuPage: React.FC = () => {
                             setCatName(cat.name);
                             setCatNameTa(cat.name_ta || "");
                             setCatMealTime(cat.meal_time || "ALL_DAY");
+                            setCatOfferEnabled(Boolean(cat.offer_enabled));
+                            setCatOfferPct(
+                              cat.offer_discount_percent ? String(cat.offer_discount_percent) : ""
+                            );
+                            setCatOfferLabel(cat.offer_label || "");
+                            setCatOfferFrom(cat.offer_valid_from || "");
+                            setCatOfferUntil(cat.offer_valid_until || "");
+                            setCatNotifyWa(false);
                             setCategoryModalOpen(true);
                           }}
                           className={`p-1 hover:text-foreground ${
@@ -806,6 +869,64 @@ export const MenuPage: React.FC = () => {
                 <option value="DINNER">Dinner (6:30 PM – Late)</option>
               </select>
             </FormField>
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
+              <label className="flex items-center justify-between text-xs font-semibold cursor-pointer">
+                <span>Category Offer (% OFF with Auto-Expiry)</span>
+                <input
+                  type="checkbox"
+                  checked={catOfferEnabled}
+                  onChange={(e) => setCatOfferEnabled(e.target.checked)}
+                />
+              </label>
+              {catOfferEnabled && (
+                <div className="space-y-2.5">
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label="Discount %">
+                      <Input
+                        type="number"
+                        min="1"
+                        max="90"
+                        value={catOfferPct}
+                        onChange={(e) => setCatOfferPct(e.target.value)}
+                        placeholder="e.g. 10"
+                      />
+                    </FormField>
+                    <FormField label="Offer Label">
+                      <Input
+                        value={catOfferLabel}
+                        onChange={(e) => setCatOfferLabel(e.target.value)}
+                        placeholder="e.g. Weekend 10% OFF"
+                        maxLength={60}
+                      />
+                    </FormField>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <FormField label="Valid From">
+                      <Input
+                        type="date"
+                        value={catOfferFrom}
+                        onChange={(e) => setCatOfferFrom(e.target.value)}
+                      />
+                    </FormField>
+                    <FormField label="Valid Until (Auto-reverts)">
+                      <Input
+                        type="date"
+                        value={catOfferUntil}
+                        onChange={(e) => setCatOfferUntil(e.target.value)}
+                      />
+                    </FormField>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-medium cursor-pointer pt-1">
+                    <input
+                      type="checkbox"
+                      checked={catNotifyWa}
+                      onChange={(e) => setCatNotifyWa(e.target.checked)}
+                    />
+                    Auto-send this offer to existing customers on WhatsApp
+                  </label>
+                </div>
+              )}
+            </div>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCategoryModalOpen(false)}>
                 Cancel

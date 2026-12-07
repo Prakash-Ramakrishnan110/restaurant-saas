@@ -58,6 +58,10 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
   const [isFestivalOffer, setIsFestivalOffer] = useState(false);
   const [festivalOfferLabel, setFestivalOfferLabel] = useState("");
   const [festivalOfferPriceRupees, setFestivalOfferPriceRupees] = useState("");
+  const [festivalOfferDiscountPct, setFestivalOfferDiscountPct] = useState("");
+  const [festivalOfferFrom, setFestivalOfferFrom] = useState("");
+  const [festivalOfferUntil, setFestivalOfferUntil] = useState("");
+  const [festivalNotifyWa, setFestivalNotifyWa] = useState(false);
   const [isActive, setIsActive] = useState(true);
 
   // Variants state
@@ -93,6 +97,12 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
           ? String(Math.trunc(item.festival_offer_price_paise / 100))
           : ""
       );
+      setFestivalOfferDiscountPct(
+        item.festival_offer_discount_percent ? String(item.festival_offer_discount_percent) : ""
+      );
+      setFestivalOfferFrom(item.festival_offer_valid_from || "");
+      setFestivalOfferUntil(item.festival_offer_valid_until || "");
+      setFestivalNotifyWa(false);
       setIsActive(item.is_active !== false);
       setImagePreview(item.image_card || item.image_original || "");
       setFocusX(item.image_focus_x ?? 0.5);
@@ -134,6 +144,10 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
       setIsFestivalOffer(false);
       setFestivalOfferLabel("");
       setFestivalOfferPriceRupees("");
+      setFestivalOfferDiscountPct("");
+      setFestivalOfferFrom("");
+      setFestivalOfferUntil("");
+      setFestivalNotifyWa(false);
       setIsActive(true);
       setVariants([]);
       setSelectedGroupIds([]);
@@ -218,6 +232,13 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
         isFestivalOffer && festivalOfferPriceRupees.trim()
           ? parseRupeesToPaise(festivalOfferPriceRupees)
           : 0,
+      festival_offer_discount_percent:
+        isFestivalOffer && festivalOfferDiscountPct.trim()
+          ? Math.min(99, Math.max(0, parseInt(festivalOfferDiscountPct, 10) || 0))
+          : 0,
+      festival_offer_valid_from: isFestivalOffer && festivalOfferFrom ? festivalOfferFrom : null,
+      festival_offer_valid_until: isFestivalOffer && festivalOfferUntil ? festivalOfferUntil : null,
+      notify_whatsapp: isFestivalOffer && festivalNotifyWa,
       is_active: isActive,
       group_ids: selectedGroupIds,
     };
@@ -639,25 +660,61 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
               />
             </div>
             {isFestivalOffer && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-                <FormField label="Offer Badge Label">
-                  <Input
-                    value={festivalOfferLabel}
-                    onChange={(e) => setFestivalOfferLabel(e.target.value)}
-                    placeholder="e.g. Diwali Special"
-                    maxLength={60}
+              <div className="space-y-3 pt-1">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  <FormField label="Offer Badge Label">
+                    <Input
+                      value={festivalOfferLabel}
+                      onChange={(e) => setFestivalOfferLabel(e.target.value)}
+                      placeholder="e.g. Diwali Special"
+                      maxLength={60}
+                    />
+                  </FormField>
+                  <FormField label="Discount % (Optional)">
+                    <Input
+                      type="number"
+                      min="0"
+                      max="90"
+                      value={festivalOfferDiscountPct}
+                      onChange={(e) => setFestivalOfferDiscountPct(e.target.value)}
+                      placeholder="e.g. 10"
+                    />
+                  </FormField>
+                  <FormField label="Or Offer Price (₹)">
+                    <Input
+                      type="number"
+                      min="0"
+                      step="1"
+                      value={festivalOfferPriceRupees}
+                      onChange={(e) => setFestivalOfferPriceRupees(e.target.value)}
+                      placeholder="Manual ₹ price"
+                    />
+                  </FormField>
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                  <FormField label="Valid From">
+                    <Input
+                      type="date"
+                      value={festivalOfferFrom}
+                      onChange={(e) => setFestivalOfferFrom(e.target.value)}
+                    />
+                  </FormField>
+                  <FormField label="Valid Until (Auto-reverts)">
+                    <Input
+                      type="date"
+                      value={festivalOfferUntil}
+                      onChange={(e) => setFestivalOfferUntil(e.target.value)}
+                    />
+                  </FormField>
+                </div>
+                <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={festivalNotifyWa}
+                    onChange={(e) => setFestivalNotifyWa(e.target.checked)}
                   />
-                </FormField>
-                <FormField label="Special Offer Price (₹)">
-                  <Input
-                    type="number"
-                    min="0"
-                    step="1"
-                    value={festivalOfferPriceRupees}
-                    onChange={(e) => setFestivalOfferPriceRupees(e.target.value)}
-                    placeholder="Leave blank to keep base price"
-                  />
-                </FormField>
+                  Notify existing customers on WhatsApp when saving
+                </label>
               </div>
             )}
           </div>

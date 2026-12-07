@@ -333,9 +333,9 @@ class PublicQRMenuView(APIView):
                         else []
                     )
 
-                    fest_active = bool(getattr(item, "is_festival_offer", False))
-                    fest_price = int(getattr(item, "festival_offer_price_paise", 0) or 0)
-                    has_fest_discount = fest_active and 0 < fest_price < item.base_price_paise
+                    from apps.orders.services import resolve_effective_item_offer
+
+                    offer_info = resolve_effective_item_offer(item)
                     items_by_cat.setdefault(str(item.category_id), []).append(
                         {
                             "id": str(item.id),
@@ -353,12 +353,13 @@ class PublicQRMenuView(APIView):
                             "allergen_note": published_map.get(
                                 ("ITEM", str(item.id), "allergen_note"), item.allergen_note
                             ),
-                            "price_paise": fest_price if has_fest_discount else item.base_price_paise,
-                            "festival_original_price_paise": (
-                                item.base_price_paise if has_fest_discount else 0
-                            ),
-                            "is_festival_offer": fest_active,
-                            "festival_offer_label": getattr(item, "festival_offer_label", "") or "",
+                            "price_paise": offer_info["effective_price_paise"],
+                            "festival_original_price_paise": offer_info["original_price_paise"],
+                            "is_festival_offer": offer_info["active"],
+                            "festival_offer_label": offer_info["label"],
+                            "festival_offer_discount_percent": offer_info["discount_percent"],
+                            "festival_offer_valid_from": offer_info["valid_from"],
+                            "festival_offer_valid_until": offer_info["valid_until"],
                             "food_type": item.food_type,
                             "is_bestseller": item.is_bestseller,
                             "is_combo": item.is_combo,
@@ -401,6 +402,19 @@ class PublicQRMenuView(APIView):
                     cat_items = items_by_cat.get(str(cat.id), [])
                     if cat_items:
                         cat_meal = getattr(cat, "meal_time", "ALL_DAY") or "ALL_DAY"
+                        today_d = timezone.localdate()
+                        cat_offer_ok = (
+                            bool(getattr(cat, "offer_enabled", False))
+                            and int(getattr(cat, "offer_discount_percent", 0) or 0) > 0
+                            and (
+                                not getattr(cat, "offer_valid_from", None)
+                                or today_d >= cat.offer_valid_from
+                            )
+                            and (
+                                not getattr(cat, "offer_valid_until", None)
+                                or today_d <= cat.offer_valid_until
+                            )
+                        )
                         categories_payload.append(
                             {
                                 "id": str(cat.id),
@@ -410,6 +424,25 @@ class PublicQRMenuView(APIView):
                                 ),
                                 "meal_time": cat_meal,
                                 "is_featured_meal_time": cat_meal == current_meal_time_val,
+                                "offer_active": cat_offer_ok,
+                                "offer_label": (
+                                    (getattr(cat, "offer_label", "") or f"{cat.offer_discount_percent}% OFF")
+                                    if cat_offer_ok
+                                    else ""
+                                ),
+                                "offer_discount_percent": (
+                                    int(cat.offer_discount_percent or 0) if cat_offer_ok else 0
+                                ),
+                                "offer_valid_from": (
+                                    cat.offer_valid_from.isoformat()
+                                    if (cat_offer_ok and cat.offer_valid_from)
+                                    else None
+                                ),
+                                "offer_valid_until": (
+                                    cat.offer_valid_until.isoformat()
+                                    if (cat_offer_ok and cat.offer_valid_until)
+                                    else None
+                                ),
                                 "items": cat_items,
                             }
                         )
