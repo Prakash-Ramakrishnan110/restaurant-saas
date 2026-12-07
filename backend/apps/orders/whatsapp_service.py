@@ -41,8 +41,9 @@ def _send_whatsapp_template(
     phone: str,
     template_name: str,
     body_parameters: list[str],
+    header_components: list[dict[str, Any]] | None = None,
 ) -> dict[str, Any]:
-    """Sends a Meta WhatsApp Cloud API template message with body text parameters."""
+    """Sends a Meta WhatsApp Cloud API template message with optional header and body parameters."""
     access_token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
     phone_number_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
     api_version = (getattr(settings, "WHATSAPP_API_VERSION", "") or "v22.0").strip()
@@ -56,6 +57,15 @@ def _send_whatsapp_template(
 
     to_phone = normalize_whatsapp_phone(phone)
     url = f"https://graph.facebook.com/{api_version}/{phone_number_id}/messages"
+    components: list[dict[str, Any]] = []
+    if header_components:
+        components.extend(header_components)
+    components.append(
+        {
+            "type": "body",
+            "parameters": [{"type": "text", "text": val} for val in body_parameters],
+        }
+    )
     payload = {
         "messaging_product": "whatsapp",
         "to": to_phone,
@@ -63,12 +73,7 @@ def _send_whatsapp_template(
         "template": {
             "name": template_name.strip(),
             "language": {"code": "en"},
-            "components": [
-                {
-                    "type": "body",
-                    "parameters": [{"type": "text", "text": val} for val in body_parameters],
-                }
-            ],
+            "components": components,
         },
     }
 
@@ -104,8 +109,12 @@ def _send_whatsapp_template(
         ) from exc
 
 
-def _upload_whatsapp_pdf(pdf_bytes: bytes, filename: str) -> str:
-    """Upload a PDF buffer to Meta WhatsApp Media API and return its media_id."""
+def _upload_whatsapp_media(
+    file_bytes: bytes,
+    filename: str,
+    mime_type: str = "application/pdf",
+) -> str:
+    """Upload a media buffer (PDF or image) to Meta WhatsApp Media API and return its media_id."""
     access_token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
     phone_number_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
     api_version = (getattr(settings, "WHATSAPP_API_VERSION", "") or "v22.0").strip()
@@ -113,13 +122,13 @@ def _upload_whatsapp_pdf(pdf_bytes: bytes, filename: str) -> str:
     boundary = f"----ServeMyFoodBoundary{uuid.uuid4().hex}"
     parts = [
         f"--{boundary}\r\nContent-Disposition: form-data; name=\"messaging_product\"\r\n\r\nwhatsapp\r\n".encode(),
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\napplication/pdf\r\n".encode(),
+        f"--{boundary}\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\n{mime_type}\r\n".encode(),
         (
             f"--{boundary}\r\n"
             f"Content-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
-            f"Content-Type: application/pdf\r\n\r\n"
+            f"Content-Type: {mime_type}\r\n\r\n"
         ).encode(),
-        pdf_bytes,
+        file_bytes,
         f"\r\n--{boundary}--\r\n".encode(),
     ]
     body_bytes = b"".join(parts)
@@ -140,6 +149,11 @@ def _upload_whatsapp_pdf(pdf_bytes: bytes, filename: str) -> str:
     if not media_id:
         raise RuntimeError("WhatsApp Media API did not return a media id.")
     return media_id
+
+
+def _upload_whatsapp_pdf(pdf_bytes: bytes, filename: str) -> str:
+    """Upload a PDF buffer to Meta WhatsApp Media API and return its media_id."""
+    return _upload_whatsapp_media(pdf_bytes, filename, mime_type="application/pdf")
 
 
 def _send_whatsapp_document(
@@ -255,21 +269,87 @@ def send_whatsapp_order_ready(
     )
 
 
+def generate_default_offer_banner_png(restaurant_name: str, offer_text: str) -> bytes:
+    """Generate a clean 1200x630 ServeMyFood-branded Offer Banner PNG."""
+    import io
+    import textwrap
+
+    from PIL import Image, ImageDraw, ImageFont
+
+    img = Image.new("RGB", (1200, 630), color=(11, 31, 59))
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([0, 0, 1200, 18], fill=(255, 106, 0))
+    draw.rectangle([0, 612, 1200, 630], fill=(255, 106, 0))
+    draw.rounded_rectangle([60, 65, 1140, 565], radius=28, fill=(18, 46, 86), outline=(255, 106, 0), width=4)
+
+    font_lg = ImageFont.load_default(size=52)
+    font_md = ImageFont.load_default(size=36)
+    font_sm = ImageFont.load_default(size=24)
+
+    draw.text((600, 130), "SPECIAL OFFER", fill=(255, 140, 50), font=font_sm, anchor="mm")
+    draw.text((600, 195), (restaurant_name or "ServeMyFood")[:36], fill=(255, 255, 255), font=font_lg, anchor="mm")
+
+    wrapped = textwrap.wrap((offer_text or "Special Offer today!").strip(), width=38)[:4]
+    y = 290
+    for line in wrapped:
+        draw.text((600, y), line, fill=(255, 236, 209), font=font_md, anchor="mm")
+        y += 50
+
+    draw.text((600, 515), "Order now or visit us today  •  ServeMyFood", fill=(180, 198, 224), font=font_sm, anchor="mm")
+
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
 def send_whatsapp_special_offer(
     *,
     phone: str,
     restaurant_name: str,
     offer_text: str,
+    image_bytes: bytes | None = None,
+    image_filename: str = "offer.png",
+    image_mime: str = "image/png",
 ) -> dict[str, Any]:
     """Sends a festival or special offer message via Meta WhatsApp Cloud API marketing template."""
     template_name = (
         getattr(settings, "WHATSAPP_OFFER_TEMPLATE_NAME", "") or "servemyfood_special_offer"
     )
-    return _send_whatsapp_template(
+    body_params = [
+        (restaurant_name or "ServeMyFood")[:60],
+        (offer_text or "Special Offer today!")[:240],
+    ]
+
+    header_components: list[dict[str, Any]] | None = None
+    try:
+        banner_bytes = image_bytes or generate_default_offer_banner_png(restaurant_name, offer_text)
+        media_id = _upload_whatsapp_media(banner_bytes, image_filename, mime_type=image_mime)
+        header_components = [
+            {
+                "type": "header",
+                "parameters": [{"type": "image", "image": {"id": media_id}}],
+            }
+        ]
+    except Exception as exc:
+        logger.warning("Could not upload WhatsApp offer image: %s", exc)
+
+    if header_components:
+        try:
+            res = _send_whatsapp_template(
+                phone=phone,
+                template_name=template_name,
+                body_parameters=body_params,
+                header_components=header_components,
+            )
+            res["image_attached"] = True
+            return res
+        except BusinessRuleError as exc:
+            logger.warning("Offer template with image header failed (%s); retrying text-only.", exc)
+
+    res = _send_whatsapp_template(
         phone=phone,
         template_name=template_name,
-        body_parameters=[
-            (restaurant_name or "ServeMyFood")[:60],
-            (offer_text or "Special Offer today!")[:240],
-        ],
+        body_parameters=body_params,
     )
+    res["image_attached"] = False
+    return res

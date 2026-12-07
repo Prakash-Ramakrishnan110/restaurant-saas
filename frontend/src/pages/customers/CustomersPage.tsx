@@ -118,6 +118,8 @@ export const CustomersPage: React.FC = () => {
   const [offerPhone, setOfferPhone] = useState("");
   const [offerSendAll, setOfferSendAll] = useState(false);
   const [offerText, setOfferText] = useState("");
+  const [offerImage, setOfferImage] = useState<File | null>(null);
+  const [offerImagePreview, setOfferImagePreview] = useState<string | null>(null);
   const [offerSending, setOfferSending] = useState(false);
   const [offerResult, setOfferResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
@@ -1119,16 +1121,36 @@ export const CustomersPage: React.FC = () => {
               setOfferSending(true);
               setOfferResult(null);
               try {
-                const payload: Record<string, unknown> = { offer_text: offerText.trim() };
-                if (offerSendAll) {
-                  payload.customer_ids = customers.filter((c) => c.phone).map((c) => c.id);
+                let res;
+                if (offerImage) {
+                  const formData = new FormData();
+                  formData.append("offer_text", offerText.trim());
+                  formData.append("image", offerImage);
+                  if (offerSendAll) {
+                    formData.append(
+                      "customer_ids",
+                      JSON.stringify(customers.filter((c) => c.phone).map((c) => c.id))
+                    );
+                  } else {
+                    formData.append("phone", offerPhone.trim());
+                  }
+                  res = await apiClient.post<{ sent_count: number; failed_count: number }>(
+                    "/customers/send-whatsapp-offer/",
+                    formData,
+                    { headers: { "Content-Type": "multipart/form-data" } }
+                  );
                 } else {
-                  payload.phone = offerPhone.trim();
+                  const payload: Record<string, unknown> = { offer_text: offerText.trim() };
+                  if (offerSendAll) {
+                    payload.customer_ids = customers.filter((c) => c.phone).map((c) => c.id);
+                  } else {
+                    payload.phone = offerPhone.trim();
+                  }
+                  res = await apiClient.post<{ sent_count: number; failed_count: number }>(
+                    "/customers/send-whatsapp-offer/",
+                    payload
+                  );
                 }
-                const res = await apiClient.post<{ sent_count: number; failed_count: number }>(
-                  "/customers/send-whatsapp-offer/",
-                  payload
-                );
                 setOfferResult({
                   ok: true,
                   msg: `Sent WhatsApp offer to ${res.data.sent_count} guest(s)!`,
@@ -1157,6 +1179,47 @@ export const CustomersPage: React.FC = () => {
                 placeholder="e.g. Flat 20% OFF on Pongal Combos from 3 PM to 6 PM today!"
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
               />
+            </div>
+
+            <div>
+              <label className="text-xs font-bold block mb-1">Offer Banner Image (Optional)</label>
+              <div className="flex items-center gap-3">
+                <input
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] || null;
+                    setOfferImage(file);
+                    if (offerImagePreview) URL.revokeObjectURL(offerImagePreview);
+                    setOfferImagePreview(file ? URL.createObjectURL(file) : null);
+                  }}
+                  className="text-xs file:mr-3 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-[#FFF3E0] file:text-[#B84C00] hover:file:bg-[#FFE0B2] cursor-pointer"
+                />
+                {offerImage && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setOfferImage(null);
+                      if (offerImagePreview) URL.revokeObjectURL(offerImagePreview);
+                      setOfferImagePreview(null);
+                    }}
+                    className="text-xs text-red-600 font-semibold hover:underline"
+                  >
+                    Remove
+                  </button>
+                )}
+              </div>
+              {offerImagePreview ? (
+                <img
+                  src={offerImagePreview}
+                  alt="Offer banner preview"
+                  className="mt-2 h-24 w-auto rounded-lg border border-border object-cover"
+                />
+              ) : (
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  If left empty, ServeMyFood automatically generates a branded offer banner.
+                </p>
+              )}
             </div>
 
             <label className="flex items-center gap-2 text-xs font-medium cursor-pointer">

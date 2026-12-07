@@ -7,7 +7,12 @@ from unittest.mock import patch
 from django.test import override_settings
 
 from apps.orders.receipt_pdf import generate_80mm_invoice_pdf
-from apps.orders.whatsapp_service import send_whatsapp_bill_receipt, send_whatsapp_order_ready
+from apps.orders.whatsapp_service import (
+    generate_default_offer_banner_png,
+    send_whatsapp_bill_receipt,
+    send_whatsapp_order_ready,
+    send_whatsapp_special_offer,
+)
 
 
 def test_generate_80mm_invoice_pdf_returns_valid_pdf() -> None:
@@ -96,3 +101,31 @@ def test_send_whatsapp_order_ready() -> None:
         )
     assert res["sent"] is True
     assert res["message_id"] == "wamid.rdy"
+
+
+@override_settings(
+    WHATSAPP_ACCESS_TOKEN="test-token",
+    WHATSAPP_PHONE_NUMBER_ID="1234567890",
+)
+def test_send_whatsapp_special_offer_with_banner_image() -> None:
+    png_bytes = generate_default_offer_banner_png("PP Restaurant", "Flat 20% OFF today!")
+    assert png_bytes.startswith(b"\x89PNG")
+
+    calls: list[str] = []
+
+    def fake_urlopen(req, timeout=12):  # type: ignore[no-untyped-def]
+        calls.append(req.full_url)
+        if req.full_url.endswith("/media"):
+            return _FakeResp({"id": "img-media-1"})
+        return _FakeResp({"messages": [{"id": "wamid.off1"}]})
+
+    with patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        res = send_whatsapp_special_offer(
+            phone="9876543210",
+            restaurant_name="PP Restaurant",
+            offer_text="Flat 20% OFF today!",
+        )
+
+    assert res["sent"] is True
+    assert res["image_attached"] is True
+    assert len(calls) == 2  # media upload + template with image header

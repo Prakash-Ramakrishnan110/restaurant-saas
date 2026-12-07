@@ -1340,6 +1340,11 @@ class CustomerViewSet(viewsets.ModelViewSet):
         if raw_phone:
             phones.append(raw_phone)
         raw_ids = request.data.get("customer_ids") or []
+        if isinstance(raw_ids, str):
+            try:
+                raw_ids = json.loads(raw_ids)
+            except Exception:
+                raw_ids = [s.strip() for s in raw_ids.split(",") if s.strip()]
         if isinstance(raw_ids, list) and raw_ids:
             for c in Customer.objects.filter(tenant=tenant, id__in=raw_ids):
                 if c.phone:
@@ -1350,6 +1355,15 @@ class CustomerViewSet(viewsets.ModelViewSet):
         unique_phones = [p for p in phones if not (p in seen or seen.add(p))]
         if not unique_phones:
             raise ValidationError({"phone": "Provide a guest mobile number or select guests."})
+
+        image_file = request.FILES.get("image")
+        image_bytes: bytes | None = None
+        image_filename = "offer.png"
+        image_mime = "image/png"
+        if image_file is not None:
+            image_bytes = image_file.read()
+            image_filename = str(getattr(image_file, "name", None) or "offer.png")
+            image_mime = str(getattr(image_file, "content_type", None) or "image/png")
 
         biz = BusinessSettings.objects.filter(tenant=tenant).first()
         restaurant_name = (
@@ -1366,6 +1380,9 @@ class CustomerViewSet(viewsets.ModelViewSet):
                     phone=p,
                     restaurant_name=restaurant_name,
                     offer_text=offer_text,
+                    image_bytes=image_bytes,
+                    image_filename=image_filename,
+                    image_mime=image_mime,
                 )
                 sent_count += 1
             except BusinessRuleError as exc:
