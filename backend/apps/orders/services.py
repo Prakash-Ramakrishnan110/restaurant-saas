@@ -494,9 +494,9 @@ def create_order(
         item_ids = [str(item["menu_item_id"]) for item in items_data]
         menu_items_map = {
             str(mi.id): mi
-            for mi in MenuItem.objects.filter(
-                tenant=branch.tenant, id__in=item_ids
-            ).select_related("category")
+            for mi in MenuItem.objects.filter(tenant=branch.tenant, id__in=item_ids).select_related(
+                "category"
+            )
         }
 
         if len(menu_items_map) != len(set(item_ids)):
@@ -844,9 +844,7 @@ def _compute_tax_breakdown(
     }
 
 
-def resolve_effective_item_offer(
-    item: Any, today: datetime.date | None = None
-) -> dict[str, Any]:
+def resolve_effective_item_offer(item: Any, today: datetime.date | None = None) -> dict[str, Any]:
     """Resolves active item or category scheduled offer; auto-reverts to base_price_paise after expiry."""
     cur_date = today or timezone.localdate()
     base = int(getattr(item, "base_price_paise", 0) or 0)
@@ -890,9 +888,13 @@ def resolve_effective_item_offer(
 
     # 2. Category-level scheduled offer fallback
     cat = getattr(item, "category", None)
-    if cat and getattr(cat, "offer_enabled", False) and _within_dates(
-        getattr(cat, "offer_valid_from", None),
-        getattr(cat, "offer_valid_until", None),
+    if (
+        cat
+        and getattr(cat, "offer_enabled", False)
+        and _within_dates(
+            getattr(cat, "offer_valid_from", None),
+            getattr(cat, "offer_valid_until", None),
+        )
     ):
         pct = int(getattr(cat, "offer_discount_percent", 0) or 0)
         if 0 < pct < 100 and base > 0:
@@ -991,7 +993,7 @@ def calculate_bill(
         ).prefetch_related("items")
 
         items_summary: list[dict[str, Any]] = []
-        seat_buckets: dict[int | None, dict[str, int]] = {}
+        seat_buckets: dict[int | None, dict[str, Any]] = {}
         subtotal_paise = 0
         has_room_service_order = False
 
@@ -1014,7 +1016,7 @@ def calculate_bill(
                     }
                 )
                 subtotal_paise += it.subtotal_paise
-                bucket = seat_buckets.setdefault(
+                bucket: dict[str, Any] = seat_buckets.setdefault(
                     it.seat_number,
                     {
                         "items_count": 0,
@@ -1026,9 +1028,9 @@ def calculate_bill(
                 )
                 bucket["items_count"] += int(it.quantity)
                 bucket["subtotal_paise"] += int(it.subtotal_paise)
-                if not bucket["guest_name"] and getattr(order, "guest_label", ""):
+                if not bucket["guest_name"] and order.guest_label:
                     bucket["guest_name"] = order.guest_label
-                if not bucket["guest_phone"] and getattr(order, "guest_phone", ""):
+                if not bucket["guest_phone"] and order.guest_phone:
                     bucket["guest_phone"] = order.guest_phone
                 oid_str = str(order.id)
                 if oid_str not in bucket["order_ids"]:
@@ -1049,10 +1051,20 @@ def calculate_bill(
         )
 
         hh_active = is_happy_hour_active(biz_settings)
-        hh_percent = int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0) if hh_active else 0
-        hh_label = (getattr(biz_settings, "happy_hour_label", "") or "Happy Hour Offer") if hh_active else ""
+        hh_percent = (
+            int(getattr(biz_settings, "happy_hour_discount_percent", 0) or 0) if hh_active else 0
+        )
+        hh_label = (
+            (getattr(biz_settings, "happy_hour_label", "") or "Happy Hour Offer")
+            if hh_active
+            else ""
+        )
         hh_discount_paise = (
-            int((Decimal(subtotal_paise) * Decimal(hh_percent) / Decimal("100")).quantize(Decimal("1")))
+            int(
+                (Decimal(subtotal_paise) * Decimal(hh_percent) / Decimal("100")).quantize(
+                    Decimal("1")
+                )
+            )
             if hh_active and hh_percent > 0
             else 0
         )
@@ -1095,9 +1107,9 @@ def calculate_bill(
         session_guest_phone = ""
         session_guest_name = ""
         for o in active_orders:
-            if not session_guest_phone and getattr(o, "guest_phone", ""):
+            if not session_guest_phone and o.guest_phone:
                 session_guest_phone = o.guest_phone
-            if not session_guest_name and getattr(o, "guest_label", ""):
+            if not session_guest_name and o.guest_label:
                 session_guest_name = o.guest_label
 
         result: dict[str, Any] = {
@@ -1507,7 +1519,7 @@ def settle_order_bill(
                 user=user_membership,
                 notes=f"Settled on counter invoice {invoice.invoice_number}",
             )
-            if order.table_session_id:
+            if order.table_session_id and order.table_session is not None:
                 ts = order.table_session
                 has_remaining = Order.objects.filter(
                     table_session=ts,

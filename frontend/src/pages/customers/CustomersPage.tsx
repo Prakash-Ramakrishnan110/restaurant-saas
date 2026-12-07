@@ -1184,13 +1184,26 @@ export const CustomersPage: React.FC = () => {
             <div>
               <label className="text-xs font-bold block mb-1">Offer Banner Image (Optional)</label>
               <p className="text-[11px] text-muted-foreground mb-2">
-                Tip: Best size is <strong>1200×630 (16:9 landscape)</strong>, PNG or JPG (max 5 MB). Pick a preset below or upload your own.
+                Tip: Best size is <strong>1200×630 (16:9 landscape)</strong>, PNG or JPG (max 5 MB).
+                Pick a preset below or upload your own.
               </p>
               <div className="grid grid-cols-3 gap-2 mb-2.5">
                 {[
-                  { label: "Restaurant", src: "/offers/offer-restaurant.png", file: "offer-restaurant.png" },
-                  { label: "Tea Shop", src: "/offers/offer-teashop.png", file: "offer-teashop.png" },
-                  { label: "Festival", src: "/offers/offer-festival.png", file: "offer-festival.png" },
+                  {
+                    label: "Restaurant",
+                    src: "/offers/offer-restaurant.png",
+                    file: "offer-restaurant.png",
+                  },
+                  {
+                    label: "Tea Shop",
+                    src: "/offers/offer-teashop.png",
+                    file: "offer-teashop.png",
+                  },
+                  {
+                    label: "Festival",
+                    src: "/offers/offer-festival.png",
+                    file: "offer-festival.png",
+                  },
                 ].map((preset) => (
                   <button
                     key={preset.src}
@@ -1261,7 +1274,8 @@ export const CustomersPage: React.FC = () => {
                 checked={offerSendAll}
                 onChange={(e) => setOfferSendAll(e.target.checked)}
               />
-              Send to all saved guests with phone numbers ({customers.filter((c) => c.phone).length})
+              Send to all saved guests with phone numbers ({customers.filter((c) => c.phone).length}
+              )
             </label>
 
             {!offerSendAll && (
@@ -1294,7 +1308,9 @@ export const CustomersPage: React.FC = () => {
               </Button>
               <Button
                 type="submit"
-                disabled={offerSending || !offerText.trim() || (!offerSendAll && !offerPhone.trim())}
+                disabled={
+                  offerSending || !offerText.trim() || (!offerSendAll && !offerPhone.trim())
+                }
                 className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold"
               >
                 {offerSending ? "Sending..." : "Send Offer"}

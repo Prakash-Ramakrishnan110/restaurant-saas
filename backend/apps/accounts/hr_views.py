@@ -23,11 +23,7 @@ def _resolve_staff_branch(tenant: Any, membership: Membership) -> Branch | None:
 
 
 def _staff_display_name(m: Membership) -> str:
-    return (
-        (m.user.full_name or "").strip()
-        or (m.user.email or "").split("@")[0]
-        or "Staff"
-    )
+    return (m.user.full_name or "").strip() or (m.user.email or "").split("@")[0] or "Staff"
 
 
 def _compute_earned_pay(
@@ -403,8 +399,12 @@ class StaffPayrollView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        mid = request.data.get("membership_id")
-        member = Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+        mid = str(request.data.get("membership_id") or "").strip()
+        member = (
+            Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+            if mid
+            else None
+        )
         if not member:
             return Response(
                 {"error": {"code": "NOT_FOUND", "message": "Staff member not found."}},
@@ -423,7 +423,10 @@ class StaffPayrollView(APIView):
 
         # Update salary configuration if provided
         update_fields: list[str] = []
-        if "monthly_salary_paise" in request.data and request.data["monthly_salary_paise"] is not None:
+        if (
+            "monthly_salary_paise" in request.data
+            and request.data["monthly_salary_paise"] is not None
+        ):
             member.monthly_salary_paise = max(0, int(request.data["monthly_salary_paise"]))
             update_fields.append("monthly_salary_paise")
         if "wage_type" in request.data and str(request.data["wage_type"]).upper() in (
@@ -473,8 +476,7 @@ class StaffPayrollView(APIView):
             else (int(existing.bonus_paise) if existing else 0)
         )
         raw_pm = str(
-            request.data.get("payment_method")
-            or (existing.payment_method if existing else "CASH")
+            request.data.get("payment_method") or (existing.payment_method if existing else "CASH")
         ).upper()
         payment_method = raw_pm if raw_pm in ("CASH", "UPI", "BANK") else "CASH"
         net_pay = max(0, base_pay + overtime + bonus - advance)
@@ -563,8 +565,12 @@ class StaffAdvanceView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        mid = request.data.get("membership_id")
-        member = Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+        mid = str(request.data.get("membership_id") or "").strip()
+        member = (
+            Membership.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+            if mid
+            else None
+        )
         if not member:
             return Response(
                 {"error": {"code": "NOT_FOUND", "message": "Staff member not found."}},
@@ -629,7 +635,7 @@ class StaffAdvanceView(APIView):
 
     def delete(self, request: Request, pk: str | None = None) -> Response:
         tenant = getattr(request, "tenant", None)
-        adv = StaffAdvance.objects.filter(tenant=tenant, id=pk).first()
+        adv = StaffAdvance.objects.filter(tenant=tenant, id=pk).first() if pk else None
         if not adv:
             return Response(
                 {"error": {"code": "NOT_FOUND", "message": "Advance entry not found."}},

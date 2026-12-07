@@ -1526,7 +1526,9 @@ export const FloorPOSPage: React.FC = () => {
                         </span>
                         <div className="min-w-0">
                           <div className="flex items-center gap-1.5">
-                            <p className="text-sm font-bold text-foreground truncate">{item.name}</p>
+                            <p className="text-sm font-bold text-foreground truncate">
+                              {item.name}
+                            </p>
                             {item.is_combo && (
                               <span className="px-1.5 py-0.5 rounded bg-[#FF6A00]/15 text-[#FF6A00] text-[10px] font-black shrink-0">
                                 COMBO

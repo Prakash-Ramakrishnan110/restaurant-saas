@@ -47,10 +47,7 @@ export const StampCardClaimBox: React.FC = () => {
     }
   };
 
-  const handleAction = async (
-    card: StampCardMatch,
-    action: "STAMP" | "REDEEM_1" | "REDEEM_2"
-  ) => {
+  const handleAction = async (card: StampCardMatch, action: "STAMP" | "REDEEM_1" | "REDEEM_2") => {
     setBusyCode(card.card_code);
     setNotice(null);
     try {
@@ -60,9 +57,7 @@ export const StampCardClaimBox: React.FC = () => {
       );
       const updated = res.data?.card;
       if (updated) {
-        setCards((prev) =>
-          prev.map((c) => (c.card_code === card.card_code ? updated : c))
-        );
+        setCards((prev) => prev.map((c) => (c.card_code === card.card_code ? updated : c)));
       }
       if (action === "REDEEM_1") {
         setNotice({

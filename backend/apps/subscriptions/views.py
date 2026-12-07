@@ -644,8 +644,7 @@ class AdminTenantSubscriptionUpdateView(APIView):
                 )
 
         reason = (
-            str(request.data.get("reason", "")).strip()[:300]
-            or "Updated from Admin Plans console"
+            str(request.data.get("reason", "")).strip()[:300] or "Updated from Admin Plans console"
         )
         now = timezone.now()
 

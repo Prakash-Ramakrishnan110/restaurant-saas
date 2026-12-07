@@ -790,9 +790,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                       <select
                         id="branding-ac-charge-type"
                         value={acChargeType}
-                        onChange={(e) =>
-                          setAcChargeType(e.target.value as "FIXED" | "PERCENT")
-                        }
+                        onChange={(e) => setAcChargeType(e.target.value as "FIXED" | "PERCENT")}
                         className="w-full rounded-md border border-input bg-card p-2 text-xs min-h-[44px]"
                       >
                         <option value="FIXED">Fixed Amount (₹)</option>
@@ -829,7 +827,8 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                         Festival / Happy Hour Auto-Discount
                       </label>
                       <p className="text-[11px] text-muted-foreground">
-                        Automatically applies a % discount during selected hours &amp; days and shows a banner on the QR menu.
+                        Automatically applies a % discount during selected hours &amp; days and
+                        shows a banner on the QR menu.
                       </p>
                     </div>
                     <Button
@@ -888,9 +887,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                           />
                         </div>
                         <div className="space-y-1">
-                          <label className="text-xs font-semibold text-foreground">
-                            End Time
-                          </label>
+                          <label className="text-xs font-semibold text-foreground">End Time</label>
                           <Input
                             type="time"
                             value={happyHourEndTime}

@@ -70,7 +70,9 @@ export const WaiterActivityCard: React.FC = () => {
       </CardHeader>
       <CardContent>
         {loading && waiters.length === 0 ? (
-          <p className="text-xs text-muted-foreground py-4 text-center">Loading waiter activity...</p>
+          <p className="text-xs text-muted-foreground py-4 text-center">
+            Loading waiter activity...
+          </p>
         ) : waiters.length === 0 ? (
           <p className="text-xs text-muted-foreground py-4 text-center">
             No active waiter table activity yet today.
@@ -100,8 +102,8 @@ export const WaiterActivityCard: React.FC = () => {
                         : "bg-muted text-muted-foreground"
                     }`}
                   >
-                    {w.active_tables_count}{" "}
-                    {w.active_tables_count === 1 ? "Table" : "Tables"} Working
+                    {w.active_tables_count} {w.active_tables_count === 1 ? "Table" : "Tables"}{" "}
+                    Working
                   </span>
                 </div>
 
@@ -123,7 +125,8 @@ export const WaiterActivityCard: React.FC = () => {
 
                 <div className="pt-2 border-t border-border/60 flex items-center justify-between text-[11px] text-muted-foreground">
                   <span>
-                    Today: <strong className="text-foreground">{w.today_orders_count}</strong> orders
+                    Today: <strong className="text-foreground">{w.today_orders_count}</strong>{" "}
+                    orders
                   </span>
                   <span className="font-mono font-bold text-foreground">
                     {formatRupees(w.today_sales_paise)}

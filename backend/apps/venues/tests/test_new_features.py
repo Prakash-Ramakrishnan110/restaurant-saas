@@ -1,3 +1,4 @@
+import datetime as dt
 from datetime import time, timedelta
 from unittest.mock import patch
 
@@ -8,10 +9,21 @@ from apps.accounts.hr_views import _compute_earned_pay
 from apps.accounts.models import Membership, StaffAttendance, StaffPayrollRecord
 from apps.menu.models import MenuCategory, MenuItem
 from apps.orders.models import DailyExpense, OrderSource, OrderWorkflow, PaymentMethod
-from apps.orders.services import calculate_bill, create_order, get_current_meal_time, is_happy_hour_active
+from apps.orders.services import (
+    calculate_bill,
+    create_order,
+    get_current_meal_time,
+    is_happy_hour_active,
+)
 from apps.tenants.models import Branch, BusinessSettings, Tenant
 from apps.venues.constants import QRTargetType, TableStatus, TableType
-from apps.venues.models import DiningTable, QRCode, Section, ServiceArea, TableReservation, TableSession
+from apps.venues.models import (
+    DiningTable,
+    QRCode,
+    Section,
+    ServiceArea,
+    TableSession,
+)
 from apps.venues.tests.conftest import make_client
 
 
@@ -29,16 +41,25 @@ def test_payroll_weekly_overtime_and_payment_mode(venue_test_setup):
     membership.monthly_salary_paise = 700000  # ₹7,000 / week => ₹1,000 / day
     membership.save(update_fields=["wage_type", "monthly_salary_paise"])
 
-    assert _compute_earned_pay(membership, present=0, half_days=0, absent_days=0, days_in_month=30) == 700000
-    assert _compute_earned_pay(membership, present=7, half_days=0, absent_days=0, days_in_month=30) == 700000
-    assert _compute_earned_pay(membership, present=3, half_days=1, absent_days=0, days_in_month=30) == 350000
+    assert (
+        _compute_earned_pay(membership, present=0, half_days=0, absent_days=0, days_in_month=30)
+        == 700000
+    )
+    assert (
+        _compute_earned_pay(membership, present=7, half_days=0, absent_days=0, days_in_month=30)
+        == 700000
+    )
+    assert (
+        _compute_earned_pay(membership, present=3, half_days=1, absent_days=0, days_in_month=30)
+        == 350000
+    )
 
     # 2. Mark 4 days present in 2026-12 so base_pay = 4 * 100000 = 400000
     for day in range(1, 5):
         StaffAttendance.objects.create(
             tenant=tenant,
             membership=membership,
-            date=timezone.datetime(2026, 12, day).date(),
+            date=dt.datetime(2026, 12, day).date(),
             status=StaffAttendance.AttendanceStatus.PRESENT,
             marked_by=owner_membership,
         )
@@ -168,17 +189,17 @@ def test_happy_hour_active_and_bill_discount():
     )
 
     # Saturday 16:00 local -> active
-    sat_4pm = timezone.make_aware(timezone.datetime(2026, 12, 5, 16, 0, 0))
+    sat_4pm = timezone.make_aware(dt.datetime(2026, 12, 5, 16, 0, 0))
     with patch("apps.orders.services.timezone.localtime", return_value=sat_4pm):
         assert is_happy_hour_active(biz) is True
 
     # Saturday 19:00 local -> inactive (outside time window)
-    sat_7pm = timezone.make_aware(timezone.datetime(2026, 12, 5, 19, 0, 0))
+    sat_7pm = timezone.make_aware(dt.datetime(2026, 12, 5, 19, 0, 0))
     with patch("apps.orders.services.timezone.localtime", return_value=sat_7pm):
         assert is_happy_hour_active(biz) is False
 
     # Sunday 16:00 local -> inactive (outside days)
-    sun_4pm = timezone.make_aware(timezone.datetime(2026, 12, 6, 16, 0, 0))
+    sun_4pm = timezone.make_aware(dt.datetime(2026, 12, 6, 16, 0, 0))
     with patch("apps.orders.services.timezone.localtime", return_value=sun_4pm):
         assert is_happy_hour_active(biz) is False
 
@@ -187,7 +208,12 @@ def test_happy_hour_active_and_bill_discount():
     area = ServiceArea.unscoped.create(tenant=tenant, branch=branch, name="Main")
     sec = Section.unscoped.create(tenant=tenant, branch=branch, service_area=area, name="Indoor")
     table = DiningTable.unscoped.create(
-        tenant=tenant, branch=branch, section=sec, label="T1", table_type=TableType.TABLE, capacity=4
+        tenant=tenant,
+        branch=branch,
+        section=sec,
+        label="T1",
+        table_type=TableType.TABLE,
+        capacity=4,
     )
     cat = MenuCategory.objects.create(tenant=tenant, name="Coffee")
     latte = MenuItem.objects.create(
@@ -237,7 +263,10 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
         tenant=tenant, name="Beverages", meal_time=MenuCategory.MealTime.ALL_DAY, sort_order=2
     )
     cat_breakfast = MenuCategory.objects.create(
-        tenant=tenant, name="Breakfast Tiffin", meal_time=MenuCategory.MealTime.BREAKFAST, sort_order=3
+        tenant=tenant,
+        name="Breakfast Tiffin",
+        meal_time=MenuCategory.MealTime.BREAKFAST,
+        sort_order=3,
     )
     cat_combo = MenuCategory.objects.create(
         tenant=tenant, name="Combo Offers", meal_time=MenuCategory.MealTime.ALL_DAY, sort_order=4
@@ -279,7 +308,7 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
     anon = APIClient()
 
     # 1. At 8:30 AM -> BREAKFAST should float to top, then ALL_DAY, then DINNER
-    morning = timezone.make_aware(timezone.datetime(2026, 12, 5, 8, 30, 0))
+    morning = timezone.make_aware(dt.datetime(2026, 12, 5, 8, 30, 0))
     with patch("apps.orders.services.timezone.localtime", return_value=morning):
         assert get_current_meal_time() == "BREAKFAST"
         res = anon.get(f"/api/v1/public/qr/{qr.public_token}/menu/")
@@ -308,7 +337,9 @@ def test_meal_time_sorting_and_festival_offer_menu_card(venue_test_setup):
         order_workflow=OrderWorkflow.TABLE_SERVICE,
         items_data=[{"menu_item_id": str(idli.id), "quantity": 1}],
     )
-    assert order.items.first().unit_price_paise == 9000
+    first_item = order.items.first()
+    assert first_item is not None
+    assert first_item.unit_price_paise == 9000
 
 
 @pytest.mark.django_db
@@ -363,10 +394,14 @@ def test_whatsapp_bill_receipt_send_and_validation(venue_test_setup, settings):
 
     # 3. Valid phone -> sends Meta Cloud API template payload and returns 200
     mock_resp = MagicMock()
-    mock_resp.read.return_value = json.dumps({"messages": [{"id": "wamid.test123"}]}).encode("utf-8")
+    mock_resp.read.return_value = json.dumps({"messages": [{"id": "wamid.test123"}]}).encode(
+        "utf-8"
+    )
     mock_resp.__enter__.return_value = mock_resp
 
-    with patch("apps.orders.whatsapp_service.urllib.request.urlopen", return_value=mock_resp) as m_open:
+    with patch(
+        "apps.orders.whatsapp_service.urllib.request.urlopen", return_value=mock_resp
+    ) as m_open:
         res_ok = client.post(
             f"/api/v1/orders/invoices/{invoice.id}/send-whatsapp/",
             {"phone": "9876543210"},
@@ -380,5 +415,3 @@ def test_whatsapp_bill_receipt_send_and_validation(venue_test_setup, settings):
         sent_payload = json.loads(sent_req.data.decode("utf-8"))
         assert sent_payload["template"]["name"] == "servemyfood_bill_receipt"
         assert sent_payload["to"] == "919876543210"
-
-

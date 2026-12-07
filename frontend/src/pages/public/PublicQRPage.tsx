@@ -871,7 +871,7 @@ export const PublicQRPage: React.FC = () => {
               </div>
               <Link
                 to={`/q/${encodeURIComponent(token)}/o/${encodeURIComponent(activeOrder.tracking_token)}`}
-                className="shrink-0 rounded-lg bg-[#FF6A00] hover:bg-[#E55E00] text-white text-xs font-bold px-3 py-2 transition"
+                className="shrink-0 rounded-lg bg-[#FF6A00] hover:bg-[#E55E00] text-[#0B1F3B] text-xs font-bold px-3 py-2 transition"
               >
                 {lang === "ta" ? "ஆர்டர் / பில்" : "View Order & Bill"}
               </Link>

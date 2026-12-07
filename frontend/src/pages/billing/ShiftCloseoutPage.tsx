@@ -828,7 +828,7 @@ export const ShiftCloseoutPage: React.FC = () => {
           <Button
             type="submit"
             disabled={expSaving || !expTitle.trim() || !expAmount}
-            className="h-9 text-xs font-bold bg-[#FF6A00] hover:bg-[#E55E00] text-white"
+            className="h-9 text-xs font-bold bg-[#FF6A00] hover:bg-[#E55E00] text-[#0B1F3B]"
           >
             {expSaving ? "Adding..." : "Add Expense"}
           </Button>

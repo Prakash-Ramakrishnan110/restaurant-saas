@@ -79,9 +79,7 @@ def test_gemini_provider_handles_network_failure():
 
 
 def test_gemini_provider_handles_invalid_json_response():
-    fake_resp = _FakeHTTPResponse(
-        {"candidates": [{"content": {"parts": [{"text": "not-json"}]}}]}
-    )
+    fake_resp = _FakeHTTPResponse({"candidates": [{"content": {"parts": [{"text": "not-json"}]}}]})
     provider = LLMProvider("gemini", "test-key", "gemini-2.5-flash")
     with (
         patch("urllib.request.urlopen", return_value=fake_resp),

@@ -82,9 +82,7 @@ class LLMProvider:
     def _translate_via_gemini(self, texts: list[str], target_language: str) -> list[str]:
         lang_spec = LANGUAGE_MAP.get(target_language)
         target_label = (
-            f"{lang_spec.english_name} ({lang_spec.native_name})"
-            if lang_spec
-            else target_language
+            f"{lang_spec.english_name} ({lang_spec.native_name})" if lang_spec else target_language
         )
         candidate_models: list[str] = []
         for m in (self.model or DEFAULT_GEMINI_MODEL, *GEMINI_FALLBACK_MODELS):

@@ -325,11 +325,7 @@ def find_catalog_match(item_name: str) -> FoodCatalogItem | None:
     clean = (item_name or "").strip()
     if not clean:
         return None
-    exact = (
-        FoodCatalogItem.objects.filter(name__iexact=clean)
-        .exclude(image_card="")
-        .first()
-    )
+    exact = FoodCatalogItem.objects.filter(name__iexact=clean).exclude(image_card="").first()
     if exact:
         return exact
     norm_target = _normalize_dish_name(clean)

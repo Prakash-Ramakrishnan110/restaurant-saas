@@ -383,6 +383,7 @@ class PublicQRMenuView(APIView):
                 from apps.orders.services import get_current_meal_time
 
                 current_meal_time_val = get_current_meal_time()
+
                 def _cat_priority(c: MenuCategory) -> int:
                     c_items = items_by_cat.get(str(c.id), [])
                     is_combo_cat = "combo" in (c.name or "").lower() or any(
@@ -403,17 +404,13 @@ class PublicQRMenuView(APIView):
                     if cat_items:
                         cat_meal = getattr(cat, "meal_time", "ALL_DAY") or "ALL_DAY"
                         today_d = timezone.localdate()
+                        v_from = getattr(cat, "offer_valid_from", None)
+                        v_until = getattr(cat, "offer_valid_until", None)
                         cat_offer_ok = (
                             bool(getattr(cat, "offer_enabled", False))
                             and int(getattr(cat, "offer_discount_percent", 0) or 0) > 0
-                            and (
-                                not getattr(cat, "offer_valid_from", None)
-                                or today_d >= cat.offer_valid_from
-                            )
-                            and (
-                                not getattr(cat, "offer_valid_until", None)
-                                or today_d <= cat.offer_valid_until
-                            )
+                            and (v_from is None or today_d >= v_from)
+                            and (v_until is None or today_d <= v_until)
                         )
                         categories_payload.append(
                             {
@@ -426,7 +423,10 @@ class PublicQRMenuView(APIView):
                                 "is_featured_meal_time": cat_meal == current_meal_time_val,
                                 "offer_active": cat_offer_ok,
                                 "offer_label": (
-                                    (getattr(cat, "offer_label", "") or f"{cat.offer_discount_percent}% OFF")
+                                    (
+                                        getattr(cat, "offer_label", "")
+                                        or f"{cat.offer_discount_percent}% OFF"
+                                    )
                                     if cat_offer_ok
                                     else ""
                                 ),

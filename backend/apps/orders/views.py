@@ -438,8 +438,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         base_qs = (
             Order.objects.filter(tenant=tenant)
             .filter(
-                Q(order_workflow=OrderWorkflow.DELIVERY)
-                | ~Q(delivery_status=DeliveryStatus.NONE)
+                Q(order_workflow=OrderWorkflow.DELIVERY) | ~Q(delivery_status=DeliveryStatus.NONE)
             )
             .select_related("assigned_rider__user", "table_session__table")
             .prefetch_related("items__menu_item")
@@ -449,9 +448,11 @@ class OrderViewSet(viewsets.ModelViewSet):
                 Q(assigned_rider=membership) | Q(delivery_status=DeliveryStatus.PENDING_ASSIGN)
             )
 
-        active_qs = base_qs.exclude(
-            delivery_status=DeliveryStatus.DELIVERED
-        ).exclude(status=OrderStatus.CANCELLED).order_by("-placed_at")[:50]
+        active_qs = (
+            base_qs.exclude(delivery_status=DeliveryStatus.DELIVERED)
+            .exclude(status=OrderStatus.CANCELLED)
+            .order_by("-placed_at")[:50]
+        )
 
         completed_qs = base_qs.filter(
             delivery_status=DeliveryStatus.DELIVERED,
@@ -481,9 +482,7 @@ class OrderViewSet(viewsets.ModelViewSet):
         rider_id = request.data.get("rider_id")
         if not rider_id:
             raise ValidationError({"rider_id": "Delivery rider is required."})
-        rider = Membership.objects.filter(
-            tenant=order.tenant, id=rider_id, is_active=True
-        ).first()
+        rider = Membership.objects.filter(tenant=order.tenant, id=rider_id, is_active=True).first()
         if not rider:
             raise ValidationError({"rider_id": "Active staff member not found."})
 
@@ -576,7 +575,9 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         order.delivery_status = DeliveryStatus.DELIVERED
         order.delivered_at = timezone.now()
-        order.save(update_fields=["delivery_status", "delivered_at", "cod_collected_paise", "updated_at"])
+        order.save(
+            update_fields=["delivery_status", "delivered_at", "cod_collected_paise", "updated_at"]
+        )
 
         membership = getattr(request, "membership", None)
         if order.status == OrderStatus.READY:
@@ -585,7 +586,9 @@ class OrderViewSet(viewsets.ModelViewSet):
             if order.status in (OrderStatus.PLACED, OrderStatus.PREPARING):
                 transition_order_status(order, OrderStatus.READY, user_membership=membership)
                 transition_order_status(order, OrderStatus.SERVED, user_membership=membership)
-            order = transition_order_status(order, OrderStatus.COMPLETED, user_membership=membership)
+            order = transition_order_status(
+                order, OrderStatus.COMPLETED, user_membership=membership
+            )
 
         return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 
@@ -1538,7 +1541,11 @@ class CustomerViewSet(viewsets.ModelViewSet):
 
         # Deduplicate while preserving order
         seen: set[str] = set()
-        unique_phones = [p for p in phones if not (p in seen or seen.add(p))]
+        unique_phones: list[str] = []
+        for p in phones:
+            if p not in seen:
+                seen.add(p)
+                unique_phones.append(p)
         if not unique_phones:
             raise ValidationError({"phone": "Provide a guest mobile number or select guests."})
 
@@ -1760,7 +1767,9 @@ class CustomerViewSet(viewsets.ModelViewSet):
 
         tenant = getattr(self.request, "tenant", None)
         if not tenant:
-            raise BusinessRuleError("TENANT_REQUIRED", "Active restaurant required.", status_code=400)
+            raise BusinessRuleError(
+                "TENANT_REQUIRED", "Active restaurant required.", status_code=400
+            )
 
         raw_phone = str(request.data.get("phone") or "").strip()
         digits = re.sub(r"[\s\-+]", "", raw_phone)
@@ -2560,9 +2569,7 @@ class WaiterActivityView(APIView):
             ):
                 continue
             display_name = (
-                (m.user.full_name or "").strip()
-                or (m.user.email or "").split("@")[0]
-                or "Staff"
+                (m.user.full_name or "").strip() or (m.user.email or "").split("@")[0] or "Staff"
             )
             results.append(
                 {

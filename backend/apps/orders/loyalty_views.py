@@ -390,9 +390,11 @@ class PublicStampJoinView(APIView):
                 customer.name = name
                 customer.save(update_fields=["name", "updated_at"])
 
-            card = CustomerStampCard.unscoped.select_related("customer").filter(
-                tenant=tenant, customer=customer
-            ).first()
+            card = (
+                CustomerStampCard.unscoped.select_related("customer")
+                .filter(tenant=tenant, customer=customer)
+                .first()
+            )
             if not card:
                 card = CustomerStampCard.unscoped.create(
                     tenant=tenant,
@@ -450,8 +452,7 @@ def get_order_loyalty_payload(order: Order) -> dict[str, Any]:
         }
 
     eligible = (
-        order.payment_status == OrderPaymentStatus.PAID
-        or order.status == OrderStatus.COMPLETED
+        order.payment_status == OrderPaymentStatus.PAID or order.status == OrderStatus.COMPLETED
     )
     if not eligible:
         return {
@@ -490,8 +491,7 @@ class PublicOrderStampClaimView(APIView):
             )
 
         eligible = (
-            order.payment_status == OrderPaymentStatus.PAID
-            or order.status == OrderStatus.COMPLETED
+            order.payment_status == OrderPaymentStatus.PAID or order.status == OrderStatus.COMPLETED
         )
         if not eligible:
             return Response(

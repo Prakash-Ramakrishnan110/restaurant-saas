@@ -241,9 +241,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
             "is_available",
         ]
 
-    def _sync_combo_components(
-        self, combo_item: MenuItem, components: list[dict] | None
-    ) -> None:
+    def _sync_combo_components(self, combo_item: MenuItem, components: list[dict] | None) -> None:
         if components is None:
             return
         seen_ids = set()
@@ -282,7 +280,9 @@ class MenuItemSerializer(serializers.ModelSerializer):
         if total_compare > 0:
             combo_item.combo_compare_price_paise = total_compare
             update_fields.append("combo_compare_price_paise")
-        if summary_parts and (not combo_item.description or combo_item.description.startswith("Includes: ")):
+        if summary_parts and (
+            not combo_item.description or combo_item.description.startswith("Includes: ")
+        ):
             combo_item.description = "Includes: " + " + ".join(summary_parts)
             update_fields.append("description")
         if update_fields:

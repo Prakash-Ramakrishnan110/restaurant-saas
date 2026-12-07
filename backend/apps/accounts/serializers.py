@@ -104,9 +104,13 @@ class StaffCreateSerializer(serializers.Serializer):
     phone = serializers.CharField(max_length=32, required=False, allow_blank=True, default="")
     password = serializers.CharField(write_only=True, required=False, default="")
     role = serializers.ChoiceField(choices=Role.CHOICES)
-    shift_label = serializers.CharField(max_length=32, required=False, allow_blank=True, default="FULL_DAY")
+    shift_label = serializers.CharField(
+        max_length=32, required=False, allow_blank=True, default="FULL_DAY"
+    )
     job_title = serializers.CharField(max_length=80, required=False, allow_blank=True, default="")
-    wage_type = serializers.ChoiceField(choices=["MONTHLY", "WEEKLY", "DAILY"], required=False, default="MONTHLY")
+    wage_type = serializers.ChoiceField(
+        choices=["MONTHLY", "WEEKLY", "DAILY"], required=False, default="MONTHLY"
+    )
     monthly_salary_paise = serializers.IntegerField(required=False, min_value=0, default=0)
     branch_ids = serializers.ListField(
         child=serializers.UUIDField(),

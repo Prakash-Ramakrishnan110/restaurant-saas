@@ -66,7 +66,9 @@ def test_delivery_assign_start_and_complete_flow(inv_env: dict[str, Any]) -> Non
 
     # 2. Start delivery (triggers Out for Delivery WhatsApp)
     with patch("apps.orders.whatsapp_service.send_whatsapp_out_for_delivery") as mock_wa:
-        start_resp = owner_client.post(f"/api/v1/orders/{order.id}/start-delivery/", {}, format="json")
+        start_resp = owner_client.post(
+            f"/api/v1/orders/{order.id}/start-delivery/", {}, format="json"
+        )
         assert start_resp.status_code == status.HTTP_200_OK
         assert start_resp.json()["delivery_status"] == DeliveryStatus.OUT_FOR_DELIVERY
         mock_wa.assert_called_once()

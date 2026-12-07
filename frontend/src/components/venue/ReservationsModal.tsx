@@ -1,12 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { apiClient } from "../../api/client";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { CalendarClock, CheckCircle2, Plus, Trash2, Users } from "lucide-react";
@@ -79,10 +73,7 @@ export const ReservationsModal: React.FC<ReservationsModalProps> = ({
     setError("");
     try {
       let branchId =
-        tables.find((t) => t.id === tableId)?.branch ||
-        tables[0]?.branch ||
-        defaultBranchId ||
-        "";
+        tables.find((t) => t.id === tableId)?.branch || tables[0]?.branch || defaultBranchId || "";
       if (!branchId) {
         const bRes = await apiClient.get<any>("/branches/");
         const bList = bRes.data?.results || bRes.data || [];

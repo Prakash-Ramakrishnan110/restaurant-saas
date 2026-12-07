@@ -30,7 +30,7 @@ def test_top_items_roles_and_isolation():
         tenant=tenant_a,
         branch=branch_a,
         order_number="ORD-TOP-1",
-        source=OrderSource.POS,
+        source=OrderSource.STAFF,
         order_workflow=OrderWorkflow.TABLE_SERVICE,
         status=OrderStatus.SERVED,
         placed_at=timezone.now(),
@@ -99,7 +99,7 @@ def test_table_serializer_summary_fields():
         branch=branch,
         table_session=session,
         order_number="ORD-T4-1",
-        source=OrderSource.POS,
+        source=OrderSource.STAFF,
         order_workflow=OrderWorkflow.TABLE_SERVICE,
         status=OrderStatus.READY,
     )

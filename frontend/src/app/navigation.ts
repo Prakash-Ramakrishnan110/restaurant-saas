@@ -59,7 +59,15 @@ export interface NavigationContext {
 }
 
 export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
-  const { role, isPlatformAdmin, businessType, venueProfile, usesTables = true, deliveryEnabled = false, can } = ctx;
+  const {
+    role,
+    isPlatformAdmin,
+    businessType,
+    venueProfile,
+    usesTables = true,
+    deliveryEnabled = false,
+    can,
+  } = ctx;
 
   const isQuickService =
     !usesTables ||
@@ -200,9 +208,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
       icon: CheckCircle2,
       badgeKey: "readyOrders",
     },
-    ...(deliveryEnabled
-      ? [{ label: "Delivery App", path: "/delivery", icon: Truck }]
-      : []),
+    ...(deliveryEnabled ? [{ label: "Delivery App", path: "/delivery", icon: Truck }] : []),
     { label: "Kitchen KDS", path: "/kds", icon: ChefHat, permission: "menu.availability" },
     { label: "Cashier Billing", path: "/billing", icon: Receipt, permission: "billing.manage" },
     { label: "Bills", path: "/billing/bills", icon: FileText, permission: "billing.manage" },
@@ -235,6 +241,12 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
   ];
 
   const setupItems: NavItem[] = [
+    {
+      label: "Setup Wizard",
+      path: "/onboarding",
+      icon: PlusCircle,
+      permission: "business.manage",
+    },
     {
       label: "Branches",
       path: "/branches",

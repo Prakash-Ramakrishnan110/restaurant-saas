@@ -22,12 +22,7 @@ export const ComboImageCollage: React.FC<ComboImageCollageProps> = ({
 }) => {
   if (customImage) {
     return (
-      <img
-        src={customImage}
-        alt={alt}
-        loading="lazy"
-        className={`${className} object-cover`}
-      />
+      <img src={customImage} alt={alt} loading="lazy" className={`${className} object-cover`} />
     );
   }
 

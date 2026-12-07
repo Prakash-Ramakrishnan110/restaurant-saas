@@ -367,7 +367,11 @@ export function resolveTableIdentity(options: {
     const upper = cNum.toUpperCase();
     if (!upper || upper === "COUNTER") {
       numberHeading = "PARCEL COUNTER";
-    } else if (upper.includes("PARCEL") || upper.includes("TAKEAWAY") || upper.startsWith("COUNTER")) {
+    } else if (
+      upper.includes("PARCEL") ||
+      upper.includes("TAKEAWAY") ||
+      upper.startsWith("COUNTER")
+    ) {
       numberHeading = upper;
     } else {
       numberHeading = `COUNTER NO. ${upper}`;

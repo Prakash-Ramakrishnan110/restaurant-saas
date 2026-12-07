@@ -104,7 +104,9 @@ def generate_80mm_invoice_pdf(
     table_session = getattr(invoice, "table_session", None)
     table = getattr(table_session, "table", None) if table_session else None
     if table:
-        c.drawString(left, y, f"Table: {getattr(table, 'label', None) or getattr(table, 'name', '')}")
+        c.drawString(
+            left, y, f"Table: {getattr(table, 'label', None) or getattr(table, 'name', '')}"
+        )
         y -= 3.8 * mm
 
     draw_dashed()
@@ -156,13 +158,25 @@ def generate_80mm_invoice_pdf(
     if tax_mode == "INCLUSIVE" and tax_paise > 0 and taxable_paise > 0:
         draw_kv("Taxable Value (Incl.)", _fmt_rs(taxable_paise))
     if int(invoice.cgst_paise or 0) > 0:
-        lbl = f"CGST ({half_rate}{incl_tag})" if half_rate else f"CGST{' (Incl.)' if incl_tag else ''}"
+        lbl = (
+            f"CGST ({half_rate}{incl_tag})"
+            if half_rate
+            else f"CGST{' (Incl.)' if incl_tag else ''}"
+        )
         draw_kv(lbl, _fmt_rs(int(invoice.cgst_paise)))
     if int(invoice.sgst_paise or 0) > 0:
-        lbl = f"SGST ({half_rate}{incl_tag})" if half_rate else f"SGST{' (Incl.)' if incl_tag else ''}"
+        lbl = (
+            f"SGST ({half_rate}{incl_tag})"
+            if half_rate
+            else f"SGST{' (Incl.)' if incl_tag else ''}"
+        )
         draw_kv(lbl, _fmt_rs(int(invoice.sgst_paise)))
     if tax_paise > 0 and int(invoice.cgst_paise or 0) == 0 and int(invoice.sgst_paise or 0) == 0:
-        lbl = f"Tax ({tax_rate:g}%{incl_tag})" if tax_rate > 0 else f"Tax{' (Incl.)' if incl_tag else ''}"
+        lbl = (
+            f"Tax ({tax_rate:g}%{incl_tag})"
+            if tax_rate > 0
+            else f"Tax{' (Incl.)' if incl_tag else ''}"
+        )
         draw_kv(lbl, _fmt_rs(tax_paise))
 
     draw_dashed()

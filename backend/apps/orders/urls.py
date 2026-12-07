@@ -20,8 +20,8 @@ from apps.orders.views import (
     OrderViewSet,
     ServiceRequestViewSet,
     ShiftCloseoutViewSet,
-    WSTicketView,
     WaiterActivityView,
+    WSTicketView,
 )
 
 router = DefaultRouter()

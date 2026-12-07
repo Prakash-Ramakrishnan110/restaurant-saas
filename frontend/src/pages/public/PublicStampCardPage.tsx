@@ -399,7 +399,7 @@ export const PublicStampCardPage: React.FC = () => {
                   rel="noopener noreferrer"
                   className="h-11 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 flex items-center justify-center gap-2 text-xs font-bold text-[#0B1F3B] transition-colors"
                 >
-                  <Star className="w-4 h-4 text-amber-500 fill-amber-500" />
+                  <Star className="w-4 h-4 text-amber-600 fill-amber-600" />
                   Leave Google Review
                 </a>
               )}

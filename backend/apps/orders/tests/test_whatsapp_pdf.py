@@ -65,7 +65,7 @@ class _FakeResp:
 def test_send_whatsapp_bill_receipt_attaches_80mm_pdf() -> None:
     calls: list[str] = []
 
-    def fake_urlopen(req, timeout=12):  # type: ignore[no-untyped-def]
+    def fake_urlopen(req, timeout=12):
         calls.append(req.full_url)
         if req.full_url.endswith("/media"):
             return _FakeResp({"id": "media-999"})
@@ -92,7 +92,9 @@ def test_send_whatsapp_bill_receipt_attaches_80mm_pdf() -> None:
     WHATSAPP_PHONE_NUMBER_ID="1234567890",
 )
 def test_send_whatsapp_order_ready() -> None:
-    with patch("urllib.request.urlopen", return_value=_FakeResp({"messages": [{"id": "wamid.rdy"}]})):
+    with patch(
+        "urllib.request.urlopen", return_value=_FakeResp({"messages": [{"id": "wamid.rdy"}]})
+    ):
         res = send_whatsapp_order_ready(
             phone="9876543210",
             guest_name="Prakash",
@@ -113,7 +115,7 @@ def test_send_whatsapp_special_offer_with_banner_image() -> None:
 
     calls: list[str] = []
 
-    def fake_urlopen(req, timeout=12):  # type: ignore[no-untyped-def]
+    def fake_urlopen(req, timeout=12):
         calls.append(req.full_url)
         if req.full_url.endswith("/media"):
             return _FakeResp({"id": "img-media-1"})

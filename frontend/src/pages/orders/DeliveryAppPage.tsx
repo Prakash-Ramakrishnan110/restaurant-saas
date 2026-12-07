@@ -142,7 +142,12 @@ export const DeliveryAppPage: React.FC = () => {
             </p>
           </div>
         </div>
-        <Button variant="outline" size="sm" onClick={() => void loadQueue()} className="min-h-[40px]">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => void loadQueue()}
+          className="min-h-[40px]"
+        >
           <RefreshCw className={`w-4 h-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
         </Button>
@@ -182,7 +187,7 @@ export const DeliveryAppPage: React.FC = () => {
           variant={tab === "ACTIVE" ? "default" : "outline"}
           size="sm"
           onClick={() => setTab("ACTIVE")}
-          className={tab === "ACTIVE" ? "bg-[#FF6A00] hover:bg-[#e55f00] text-white" : ""}
+          className={tab === "ACTIVE" ? "bg-[#FF6A00] hover:bg-[#e55f00] text-[#0B1F3B]" : ""}
         >
           Active ({data.active.length})
         </Button>
@@ -190,7 +195,7 @@ export const DeliveryAppPage: React.FC = () => {
           variant={tab === "COMPLETED" ? "default" : "outline"}
           size="sm"
           onClick={() => setTab("COMPLETED")}
-          className={tab === "COMPLETED" ? "bg-[#FF6A00] hover:bg-[#e55f00] text-white" : ""}
+          className={tab === "COMPLETED" ? "bg-[#FF6A00] hover:bg-[#e55f00] text-[#0B1F3B]" : ""}
         >
           Completed Today ({data.completed_today.length})
         </Button>
@@ -291,7 +296,7 @@ export const DeliveryAppPage: React.FC = () => {
                       size="sm"
                       disabled={busyId === ord.id}
                       onClick={() => void handleStartDelivery(ord)}
-                      className="ml-auto bg-[#FF6A00] hover:bg-[#e55f00] text-white font-semibold min-h-[38px]"
+                      className="ml-auto bg-[#FF6A00] hover:bg-[#e55f00] text-[#0B1F3B] font-semibold min-h-[38px]"
                     >
                       <Bike className="w-4 h-4 mr-1.5" />
                       {busyId === ord.id ? "Starting..." : "Start Delivery"}

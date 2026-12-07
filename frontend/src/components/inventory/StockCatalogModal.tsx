@@ -59,7 +59,7 @@ function CategoryIcon({ category }: { category: string }) {
     case "GRAINS_FLOUR":
       return <Wheat className={`${cls} text-yellow-600`} />;
     case "OIL_GHEE":
-      return <Droplets className={`${cls} text-amber-500`} />;
+      return <Droplets className={`${cls} text-amber-600`} />;
     case "BEVERAGES":
       return <Coffee className={`${cls} text-orange-600`} />;
     case "PACKAGING":
@@ -283,7 +283,8 @@ export const StockCatalogModal: React.FC<StockCatalogModalProps> = ({
             </div>
           ) : items.length === 0 ? (
             <div className="py-16 text-center text-sm text-muted-foreground">
-              No matching items in the Stock Library. Try clearing filters or searching another keyword.
+              No matching items in the Stock Library. Try clearing filters or searching another
+              keyword.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
@@ -350,7 +351,7 @@ export const StockCatalogModal: React.FC<StockCatalogModalProps> = ({
                         className={
                           alreadyAdded
                             ? "h-8 px-2.5 text-xs bg-emerald-600 hover:bg-emerald-600 text-white shrink-0"
-                            : "h-8 px-3 text-xs bg-[#FF6A00] hover:bg-[#e55f00] text-white font-semibold shrink-0"
+                            : "h-8 px-3 text-xs bg-[#FF6A00] hover:bg-[#e55f00] text-[#0B1F3B] font-semibold shrink-0"
                         }
                         data-testid={`stock-catalog-add-${item.code}`}
                       >
@@ -378,8 +379,8 @@ export const StockCatalogModal: React.FC<StockCatalogModalProps> = ({
 
         <div className="px-6 py-3 border-t border-border/60 flex items-center justify-between text-xs text-muted-foreground shrink-0 bg-muted/20">
           <span>
-            Showing {totalCount === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE_SIZE, totalCount)} of{" "}
-            {totalCount.toLocaleString()} matching items
+            Showing {totalCount === 0 ? 0 : offset + 1}–{Math.min(offset + PAGE_SIZE, totalCount)}{" "}
+            of {totalCount.toLocaleString()} matching items
           </span>
           <div className="flex items-center gap-2">
             <Button

@@ -48,9 +48,7 @@ def _serialize_expense(exp: DailyExpense) -> dict[str, Any]:
         "payment_method": exp.payment_method,
         "note": exp.note,
         "recorded_by_name": (
-            (exp.recorded_by.full_name or exp.recorded_by.email)
-            if exp.recorded_by
-            else ""
+            (exp.recorded_by.full_name or exp.recorded_by.email) if exp.recorded_by else ""
         ),
         "created_at": exp.created_at.isoformat(),
     }

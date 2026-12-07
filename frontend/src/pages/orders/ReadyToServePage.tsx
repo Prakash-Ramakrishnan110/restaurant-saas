@@ -166,7 +166,7 @@ export const ReadyToServePage: React.FC = () => {
   };
 
   const handleNotifyWhatsApp = async (ord: Order) => {
-    const existingPhone = (ord as any).customer_phone || "";
+    const existingPhone = ord.customer_phone || ord.guest_phone || "";
     const phone =
       existingPhone || window.prompt("Enter guest WhatsApp mobile number (10 digits):") || "";
     if (!phone.trim()) return;
@@ -798,7 +798,7 @@ export const ReadyToServePage: React.FC = () => {
                 {deliveryEnabled && riders.length > 0 && (
                   <div className="flex items-center gap-2 pt-2 border-t border-border/50">
                     <select
-                      value={selectedRider[ord.id] ?? (ord as any).assigned_rider_id ?? riders[0]?.id ?? ""}
+                      value={selectedRider[ord.id] ?? ord.assigned_rider_id ?? riders[0]?.id ?? ""}
                       onChange={(e) =>
                         setSelectedRider((prev) => ({ ...prev, [ord.id]: e.target.value }))
                       }
@@ -821,8 +821,8 @@ export const ReadyToServePage: React.FC = () => {
                     >
                       {assigningId === ord.id
                         ? "Assigning..."
-                        : (ord as any).assigned_rider_name
-                          ? `Assigned: ${(ord as any).assigned_rider_name}`
+                        : ord.assigned_rider_name
+                          ? `Assigned: ${ord.assigned_rider_name}`
                           : "Assign Rider"}
                     </Button>
                   </div>

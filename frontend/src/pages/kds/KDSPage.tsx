@@ -1,5 +1,14 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
-import { ChefHat, Clock, CheckCircle2, Volume2, VolumeX, Flame, Search, Printer } from "lucide-react";
+import {
+  ChefHat,
+  Clock,
+  CheckCircle2,
+  Volume2,
+  VolumeX,
+  Flame,
+  Search,
+  Printer,
+} from "lucide-react";
 import { printKotTicket } from "../../lib/kotPrint";
 import { ordersApi, KDSTicket } from "../../api/orders";
 import { unwrapList } from "../../api/pagination";
@@ -199,11 +208,12 @@ export const KDSPage: React.FC = () => {
                         <div>
                           {line.quantity}× {line.item_name}
                         </div>
-                        {Array.isArray(line.combo_components) && line.combo_components.length > 0 && (
-                          <div className="text-xs font-medium text-muted-foreground pl-5">
-                            Includes: {line.combo_components.join(" + ")}
-                          </div>
-                        )}
+                        {Array.isArray(line.combo_components) &&
+                          line.combo_components.length > 0 && (
+                            <div className="text-xs font-medium text-muted-foreground pl-5">
+                              Includes: {line.combo_components.join(" + ")}
+                            </div>
+                          )}
                       </div>
                     ))}
                   </div>
@@ -482,10 +492,10 @@ export const KDSPage: React.FC = () => {
                             {line.course}
                           </Badge>
                         </div>
-                        {Array.isArray((line as any).combo_components) &&
-                          (line as any).combo_components.length > 0 && (
+                        {Array.isArray(line.combo_components) &&
+                          line.combo_components.length > 0 && (
                             <span className="text-xs text-muted-foreground font-medium pl-9">
-                              Includes: {(line as any).combo_components.join(" + ")}
+                              Includes: {line.combo_components.join(" + ")}
                             </span>
                           )}
                         {line.notes && (

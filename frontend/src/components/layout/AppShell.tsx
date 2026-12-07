@@ -600,7 +600,16 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       deliveryEnabled,
       can,
     });
-  }, [activeTenant, user, businessType, venueProfile, usesTables, allowsRoomService, deliveryEnabled, can]);
+  }, [
+    activeTenant,
+    user,
+    businessType,
+    venueProfile,
+    usesTables,
+    allowsRoomService,
+    deliveryEnabled,
+    can,
+  ]);
 
   // Flattened items for command palette search
   const flatNavItems = useMemo(() => {

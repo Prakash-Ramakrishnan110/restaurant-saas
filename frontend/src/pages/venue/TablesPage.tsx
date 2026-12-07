@@ -47,11 +47,7 @@ function extractTableError(err: any): string {
 }
 
 function isOutdoorSectionType(sectionType?: string): boolean {
-  return (
-    sectionType === "OUTDOOR" ||
-    sectionType === "GARDEN_HUTS" ||
-    sectionType === "DHABA_LAWN"
-  );
+  return sectionType === "OUTDOOR" || sectionType === "GARDEN_HUTS" || sectionType === "DHABA_LAWN";
 }
 
 function suggestNextTableLabel(label: string): string {
@@ -587,9 +583,7 @@ export const TablesPage: React.FC = () => {
             <select
               aria-label="Filter tables by location"
               value={selectedLocation}
-              onChange={(e) =>
-                setSelectedLocation(e.target.value as "" | "INDOOR" | "OUTDOOR")
-              }
+              onChange={(e) => setSelectedLocation(e.target.value as "" | "INDOOR" | "OUTDOOR")}
               className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
             >
               <option value="">All Locations (Indoor &amp; Outdoor)</option>
@@ -934,9 +928,7 @@ export const TablesPage: React.FC = () => {
 
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    Prefix
-                  </label>
+                  <label className="font-semibold block mb-1 text-foreground">Prefix</label>
                   <input
                     value={bulkForm.prefix}
                     onChange={(e) => setBulkForm({ ...bulkForm, prefix: e.target.value })}
@@ -945,9 +937,7 @@ export const TablesPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    Start From
-                  </label>
+                  <label className="font-semibold block mb-1 text-foreground">Start From</label>
                   <input
                     type="number"
                     min="1"
@@ -959,9 +949,7 @@ export const TablesPage: React.FC = () => {
                   />
                 </div>
                 <div>
-                  <label className="font-semibold block mb-1 text-foreground">
-                    How Many
-                  </label>
+                  <label className="font-semibold block mb-1 text-foreground">How Many</label>
                   <input
                     type="number"
                     min="1"
@@ -975,9 +963,7 @@ export const TablesPage: React.FC = () => {
 
               {/* Label Preview */}
               <div className="p-3 rounded-lg bg-muted/40 border border-border text-xs">
-                <span className="font-bold text-muted-foreground block mb-0.5">
-                  Will create:
-                </span>
+                <span className="font-bold text-muted-foreground block mb-0.5">Will create:</span>
                 <span className="font-mono text-primary font-bold">{getBulkPreviewString()}</span>
               </div>
 
@@ -1002,12 +988,10 @@ export const TablesPage: React.FC = () => {
                         })
                       }
                       className={`h-10 text-xs font-bold ${
-                        bulkForm.capacity === cap
-                          ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]"
-                          : ""
+                        bulkForm.capacity === cap ? "bg-[#FF6A00] text-navy hover:bg-[#E55F00]" : ""
                       }`}
                     >
-                      {cap} Seats
+                      {cap}-Seater
                     </Button>
                   ))}
                   <input
@@ -1186,7 +1170,7 @@ export const TablesPage: React.FC = () => {
                           : ""
                       }`}
                     >
-                      {cap} Seats
+                      {cap}-Seater
                     </Button>
                   ))}
                   <input
@@ -1210,7 +1194,7 @@ export const TablesPage: React.FC = () => {
               {/* Live Seat Preview */}
               <div className="flex flex-col items-center justify-center p-3 rounded-xl bg-muted/20 border border-border/50">
                 <span className="text-[11px] font-semibold text-muted-foreground mb-1">
-                  Seat Layout Preview ({singleForm.capacity} Seats •{" "}
+                  Live Seating Preview ({singleForm.capacity} Chairs •{" "}
                   {singleLocation === "OUTDOOR" ? "Outdoor" : "Indoor"})
                 </span>
                 <TableChairsVisual

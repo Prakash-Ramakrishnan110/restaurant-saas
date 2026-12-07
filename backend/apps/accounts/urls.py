@@ -1,5 +1,11 @@
 from django.urls import path
 
+from apps.accounts.hr_views import (
+    StaffAdvanceView,
+    StaffAttendanceHistoryView,
+    StaffAttendanceView,
+    StaffPayrollView,
+)
 from apps.accounts.native_views import (
     AndroidAppConfigView,
     BranchStaffDevicesView,
@@ -17,12 +23,6 @@ from apps.accounts.views import (
     LogoutView,
     RefreshTokenView,
     StaffViewSet,
-)
-from apps.accounts.hr_views import (
-    StaffAdvanceView,
-    StaffAttendanceHistoryView,
-    StaffAttendanceView,
-    StaffPayrollView,
 )
 
 urlpatterns = [

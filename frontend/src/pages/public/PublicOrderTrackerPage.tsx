@@ -963,7 +963,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                               key={idx}
                               className={`h-10 rounded-xl border flex items-center justify-center text-xs font-bold transition ${
                                 filled
-                                  ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm"
+                                  ? "bg-[#FF6A00] border-[#FF6A00] text-[#0B1F3B] shadow-sm"
                                   : isMilestone
                                     ? "bg-amber-50 border-amber-300 text-amber-700"
                                     : "bg-background border-border text-muted-foreground"
@@ -1006,7 +1006,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             rel="noreferrer"
                             className="inline-flex items-center gap-1.5 rounded-xl bg-white border border-border px-3 py-2 text-xs font-semibold hover:bg-muted/60"
                           >
-                            <Star className="h-3.5 w-3.5 text-amber-500 fill-amber-500" />
+                            <Star className="h-3.5 w-3.5 text-amber-600 fill-amber-600" />
                             <span>Leave Google Review</span>
                           </a>
                         )}
@@ -1092,7 +1092,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                       <button
                         type="submit"
                         disabled={stampBusy}
-                        className="w-full rounded-xl bg-[#FF6A00] hover:bg-[#E55E00] text-white font-bold text-sm py-2.5 px-4 transition disabled:opacity-60"
+                        className="w-full rounded-xl bg-[#FF6A00] hover:bg-[#E55E00] text-[#0B1F3B] font-bold text-sm py-2.5 px-4 transition disabled:opacity-60"
                       >
                         {stampBusy ? "Adding Stamp..." : "Claim +1 Loyalty Stamp"}
                       </button>

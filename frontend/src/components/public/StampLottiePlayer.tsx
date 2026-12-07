@@ -81,12 +81,12 @@ export const StampLottiePlayer: React.FC<StampLottiePlayerProps> = ({
         }`}
       />
       <Sparkles
-        className="smf-float absolute right-7 top-5 h-4 w-4 text-amber-500"
+        className="smf-float absolute right-7 top-5 h-4 w-4 text-amber-600"
         style={{ animationDelay: "0.4s" }}
       />
       <Sparkles
         className={`smf-float absolute left-10 bottom-4 h-3.5 w-3.5 ${
-          isReward ? "text-amber-500" : "text-emerald-500"
+          isReward ? "text-amber-600" : "text-emerald-500"
         }`}
         style={{ animationDelay: "0.8s" }}
       />

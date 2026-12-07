@@ -1,11 +1,5 @@
 import React, { useEffect, useMemo, useState } from "react";
-import {
-  Dialog,
-  DialogContent,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "../ui/dialog";
+import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { apiClient } from "../../api/client";
@@ -53,9 +47,7 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
     if (editingCombo) {
       setName(editingCombo.name || "");
       setComboPriceRupees(
-        editingCombo.base_price_paise
-          ? String(Math.round(editingCombo.base_price_paise / 100))
-          : ""
+        editingCombo.base_price_paise ? String(Math.round(editingCombo.base_price_paise / 100)) : ""
       );
       setCategoryId(editingCombo.category || "");
       setFoodType(editingCombo.food_type || "VEG");
@@ -64,13 +56,17 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
         map[ci.item_id] = ci.quantity || 1;
       }
       setSelectedQty(map);
-      setValidDays(Array.isArray(editingCombo.combo_valid_days) ? editingCombo.combo_valid_days : []);
+      setValidDays(
+        Array.isArray(editingCombo.combo_valid_days) ? editingCombo.combo_valid_days : []
+      );
       setValidUntil(editingCombo.combo_valid_until || "");
     } else {
       setName("");
       setComboPriceRupees("");
-      const comboCat = categories.find(
-        (c) => String(c.name || "").toLowerCase().includes("combo")
+      const comboCat = categories.find((c) =>
+        String(c.name || "")
+          .toLowerCase()
+          .includes("combo")
       );
       setCategoryId(comboCat?.id || "");
       setFoodType("VEG");
@@ -113,7 +109,11 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
   const filteredDishes = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return availableDishes;
-    return availableDishes.filter((d) => String(d.name || "").toLowerCase().includes(q));
+    return availableDishes.filter((d) =>
+      String(d.name || "")
+        .toLowerCase()
+        .includes(q)
+    );
   }, [availableDishes, search]);
 
   const setDishQty = (id: string, nextQty: number) => {
@@ -241,7 +241,9 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
                 <p className="text-[11px] text-muted-foreground line-clamp-2">
                   {selectedEntries.length > 0
                     ? selectedEntries
-                        .map((e) => (e.quantity > 1 ? `${e.quantity}x ${e.item.name}` : e.item.name))
+                        .map((e) =>
+                          e.quantity > 1 ? `${e.quantity}x ${e.item.name}` : e.item.name
+                        )
                         .join(" + ")
                     : "Pick 2, 3, or more dishes below — their photos combine automatically."}
                 </p>
@@ -386,9 +388,7 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
               </div>
 
               <div>
-                <label className="font-semibold block mb-1 text-foreground">
-                  Menu Section
-                </label>
+                <label className="font-semibold block mb-1 text-foreground">Menu Section</label>
                 <select
                   value={categoryId}
                   onChange={(e) => setCategoryId(e.target.value)}
@@ -481,11 +481,7 @@ export const ComboOfferModal: React.FC<ComboOfferModalProps> = ({
               disabled={saving || selectedEntries.length < 2}
               className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold min-h-[42px]"
             >
-              {saving
-                ? "Saving..."
-                : editingCombo
-                  ? "Save Combo"
-                  : "Create Combo Offer"}
+              {saving ? "Saving..." : editingCombo ? "Save Combo" : "Create Combo Offer"}
             </Button>
           </DialogFooter>
         </form>

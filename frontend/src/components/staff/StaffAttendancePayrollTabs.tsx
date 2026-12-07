@@ -4,7 +4,16 @@ import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { formatRupees } from "../../utils/currency";
-import { Calendar, CheckCircle2, ChevronLeft, ChevronRight, Download, Plus, Trash2, Wallet } from "lucide-react";
+import {
+  Calendar,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Plus,
+  Trash2,
+  Wallet,
+} from "lucide-react";
 
 interface AttendanceRow {
   membership_id: string;
@@ -346,7 +355,15 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
                 variant="outline"
                 onClick={() => {
                   const dayNums = Array.from({ length: historyDays }, (_, i) => i + 1);
-                  const header = ["Staff", "Role", "Present", "Half Day", "Absent", "Leave", ...dayNums];
+                  const header = [
+                    "Staff",
+                    "Role",
+                    "Present",
+                    "Half Day",
+                    "Absent",
+                    "Leave",
+                    ...dayNums,
+                  ];
                   const csvRows = historyRows.map((r) => [
                     r.name,
                     r.role,
@@ -356,7 +373,15 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
                     r.leave,
                     ...dayNums.map((d) => {
                       const st = r.days[String(d)];
-                      return st === "PRESENT" ? "P" : st === "HALF_DAY" ? "H" : st === "ABSENT" ? "A" : st === "LEAVE" ? "L" : "-";
+                      return st === "PRESENT"
+                        ? "P"
+                        : st === "HALF_DAY"
+                          ? "H"
+                          : st === "ABSENT"
+                            ? "A"
+                            : st === "LEAVE"
+                              ? "L"
+                              : "-";
                     }),
                   ]);
                   downloadCsvFile(`attendance-${historyMonth}.csv`, [header, ...csvRows]);
@@ -551,7 +576,8 @@ export const StaffPayrollSection: React.FC<{ canManage: boolean }> = ({ canManag
           </CardTitle>
           <p className="text-xs text-muted-foreground mt-0.5">
             1) Set Salary (Monthly or Daily Wage) → 2) Log any Date-Wise Advances / Bonus → 3) Click{" "}
-            <strong>Save Salary</strong> or <strong>Mark Paid</strong> (auto-added to Expenses). Total Net Payable:{" "}
+            <strong>Save Salary</strong> or <strong>Mark Paid</strong> (auto-added to Expenses).
+            Total Net Payable:{" "}
             <strong className="text-foreground font-mono">{formatRupees(totalNetPaise)}</strong>
           </p>
         </div>

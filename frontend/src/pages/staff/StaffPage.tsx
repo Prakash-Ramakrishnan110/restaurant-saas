@@ -123,10 +123,10 @@ export const StaffPage: React.FC = () => {
       if (branchFilter) queryParams.branch = branchFilter;
 
       const [staffRes, branchRes, secRes, assignRes] = await Promise.all([
-        apiClient.get<any>("/staff/", { params: queryParams }),
-        apiClient.get<any>("/branches/"),
-        apiClient.get<any>("/sections/").catch(() => ({ data: [] })),
-        apiClient.get<any>("/staff-assignments/").catch(() => ({ data: [] })),
+        Promise.resolve(apiClient.get<any>("/staff/", { params: queryParams })),
+        Promise.resolve(apiClient.get<any>("/branches/")),
+        Promise.resolve(apiClient.get<any>("/sections/")).catch(() => ({ data: [] })),
+        Promise.resolve(apiClient.get<any>("/staff-assignments/")).catch(() => ({ data: [] })),
       ]);
 
       setStaffList(staffRes.data?.results || staffRes.data || []);
@@ -184,7 +184,13 @@ export const StaffPage: React.FC = () => {
     setIsAddOpen(true);
   };
 
-  const handleOpenEdit = (staff: StaffMembership & { shift_label?: string; wage_type?: "MONTHLY" | "WEEKLY" | "DAILY"; monthly_salary_paise?: number }) => {
+  const handleOpenEdit = (
+    staff: StaffMembership & {
+      shift_label?: string;
+      wage_type?: "MONTHLY" | "WEEKLY" | "DAILY";
+      monthly_salary_paise?: number;
+    }
+  ) => {
     setEditTarget(staff);
     setEditForm({
       role: staff.role,
@@ -212,10 +218,7 @@ export const StaffPage: React.FC = () => {
         role: addForm.role,
         shift_label: addForm.shift_label,
         wage_type: addForm.wage_type,
-        monthly_salary_paise: Math.max(
-          0,
-          Math.round((Number(addForm.salary_rupees) || 0) * 100)
-        ),
+        monthly_salary_paise: Math.max(0, Math.round((Number(addForm.salary_rupees) || 0) * 100)),
         branch_ids: addForm.branch_ids,
       });
       setIsAddOpen(false);
@@ -244,10 +247,7 @@ export const StaffPage: React.FC = () => {
         role: editForm.role,
         shift_label: editForm.shift_label,
         wage_type: editForm.wage_type,
-        monthly_salary_paise: Math.max(
-          0,
-          Math.round((Number(editForm.salary_rupees) || 0) * 100)
-        ),
+        monthly_salary_paise: Math.max(0, Math.round((Number(editForm.salary_rupees) || 0) * 100)),
         is_active: editForm.is_active,
         branch_ids: editForm.branch_ids,
       });
@@ -393,208 +393,210 @@ export const StaffPage: React.FC = () => {
       {staffTab === "list" && (
         <>
           {/* Filter Toolbar */}
-      <Card className="border border-border">
-        <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
-          <div>
-            <label className="font-semibold block mb-1 text-muted-foreground">
-              {t("staff.filterRole")}
-            </label>
-            <select
-              aria-label="Filter staff by role"
-              value={roleFilter}
-              onChange={(e) => setRoleFilter(e.target.value)}
-              className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
-            >
-              <option value="">{t("staff.filterRole")}</option>
-              <option value="OWNER">Owner</option>
-              <option value="BRANCH_MANAGER">Branch Manager</option>
-              <option value="CASHIER">Cashier</option>
-              <option value="WAITER">Waiter</option>
-              <option value="KITCHEN">Kitchen Staff</option>
-            </select>
-          </div>
+          <Card className="border border-border">
+            <CardContent className="p-4 grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div>
+                <label className="font-semibold block mb-1 text-muted-foreground">
+                  {t("staff.filterRole")}
+                </label>
+                <select
+                  aria-label="Filter staff by role"
+                  value={roleFilter}
+                  onChange={(e) => setRoleFilter(e.target.value)}
+                  className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
+                >
+                  <option value="">{t("staff.filterRole")}</option>
+                  <option value="OWNER">Owner</option>
+                  <option value="BRANCH_MANAGER">Branch Manager</option>
+                  <option value="CASHIER">Cashier</option>
+                  <option value="WAITER">Waiter</option>
+                  <option value="KITCHEN">Kitchen Staff</option>
+                </select>
+              </div>
 
-          <div>
-            <label className="font-semibold block mb-1 text-muted-foreground">
-              {t("staff.filterActive")}
-            </label>
-            <select
-              aria-label="Filter staff by status"
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
-            >
-              <option value="">{t("staff.filterActive")}</option>
-              <option value="true">{t("staff.active")}</option>
-              <option value="false">{t("staff.inactive")}</option>
-            </select>
-          </div>
+              <div>
+                <label className="font-semibold block mb-1 text-muted-foreground">
+                  {t("staff.filterActive")}
+                </label>
+                <select
+                  aria-label="Filter staff by status"
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                  className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
+                >
+                  <option value="">{t("staff.filterActive")}</option>
+                  <option value="true">{t("staff.active")}</option>
+                  <option value="false">{t("staff.inactive")}</option>
+                </select>
+              </div>
 
-          <div>
-            <label className="font-semibold block mb-1 text-muted-foreground">
-              {t("staff.filterBranch")}
-            </label>
-            <select
-              aria-label="Filter staff by branch"
-              value={branchFilter}
-              onChange={(e) => setBranchFilter(e.target.value)}
-              className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
-            >
-              <option value="">{t("staff.filterBranch")}</option>
-              {branches.map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        </CardContent>
-      </Card>
+              <div>
+                <label className="font-semibold block mb-1 text-muted-foreground">
+                  {t("staff.filterBranch")}
+                </label>
+                <select
+                  aria-label="Filter staff by branch"
+                  value={branchFilter}
+                  onChange={(e) => setBranchFilter(e.target.value)}
+                  className="w-full rounded-md border border-input bg-card p-2 min-h-[40px]"
+                >
+                  <option value="">{t("staff.filterBranch")}</option>
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </CardContent>
+          </Card>
 
-      {/* Staff DataTable */}
-      {loading ? (
-        <div className="p-12 text-center text-muted-foreground">{t("common.loading")}</div>
-      ) : staffList.length === 0 ? (
-        <Card>
-          <CardContent className="p-12 text-center">
-            <Users className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
-            <h3 className="text-base font-bold text-foreground">No team members found</h3>
-            <p className="text-xs text-muted-foreground mt-1">
-              Add staff members to grant them role-based access.
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="border border-border rounded-xl bg-card overflow-x-auto shadow-sm">
-          <table className="w-full text-left text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-border bg-muted/30 text-muted-foreground font-semibold">
-                <th className="p-3.5">Name</th>
-                <th className="p-3.5">Contact</th>
-                <th className="p-3.5">Role</th>
-                <th className="p-3.5">Branches</th>
-                <th className="p-3.5">Status</th>
-                <th className="p-3.5 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-border/60">
-              {staffList.map((staff) => (
-                <tr key={staff.id} className="hover:bg-muted/10 transition">
-                  <td className="p-3.5 font-bold text-foreground">
-                    <span className="text-sm">{staff.user.full_name}</span>
-                  </td>
-                  <td className="p-3.5 text-muted-foreground">
-                    <div>{staff.user.email}</div>
-                    {staff.user.phone && <div className="text-[11px]">{staff.user.phone}</div>}
-                  </td>
-                  <td className="p-3.5">
-                    <span
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleBadges[staff.role] || ""}`}
-                    >
-                      {staff.role}
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-muted-foreground">
-                    <div>{staff.branches.map((b) => b.name).join(", ") || "All Branches"}</div>
-                    {assignments.filter((a) => a.membership === staff.id).length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {assignments
-                          .filter((a) => a.membership === staff.id)
-                          .map((a) => {
-                            const sec = sections.find((s) => s.id === a.section);
-                            return (
-                              <span
-                                key={a.id}
-                                className="px-1.5 py-0.5 rounded bg-[#FF6A00]/15 text-[#0B1F3B] dark:text-amber-200 text-[10px] font-semibold"
-                              >
-                                {sec?.name || "Section"}
-                                {a.shift_name ? ` • ${a.shift_name.replace(/_/g, " ")}` : ""}
-                                {a.shift_start && a.shift_end
-                                  ? ` (${a.shift_start}-${a.shift_end})`
-                                  : ""}
-                              </span>
-                            );
-                          })}
-                      </div>
-                    )}
-                  </td>
-                  <td className="p-3.5">
-                    <span
-                      className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
-                        staff.is_active
-                          ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
-                          : "bg-muted text-muted-foreground border-border"
-                      }`}
-                    >
-                      {staff.is_active ? t("staff.active") : t("staff.inactive")}
-                    </span>
-                  </td>
-                  <td className="p-3.5 text-right">
-                    {canManage && (
-                      <div className="flex items-center justify-end gap-1.5">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setAssignTarget(staff)}
-                          className="h-8 px-2 text-xs font-semibold"
-                          title="Assign dining sections"
+          {/* Staff DataTable */}
+          {loading ? (
+            <div className="p-12 text-center text-muted-foreground">{t("common.loading")}</div>
+          ) : staffList.length === 0 ? (
+            <Card>
+              <CardContent className="p-12 text-center">
+                <Users className="w-12 h-12 text-muted-foreground mx-auto mb-3 opacity-40" />
+                <h3 className="text-base font-bold text-foreground">No team members found</h3>
+                <p className="text-xs text-muted-foreground mt-1">
+                  Add staff members to grant them role-based access.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="border border-border rounded-xl bg-card overflow-x-auto shadow-sm">
+              <table className="w-full text-left text-xs border-collapse">
+                <thead>
+                  <tr className="border-b border-border bg-muted/30 text-muted-foreground font-semibold">
+                    <th className="p-3.5">Name</th>
+                    <th className="p-3.5">Contact</th>
+                    <th className="p-3.5">Role</th>
+                    <th className="p-3.5">Branches</th>
+                    <th className="p-3.5">Status</th>
+                    <th className="p-3.5 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-border/60">
+                  {staffList.map((staff) => (
+                    <tr key={staff.id} className="hover:bg-muted/10 transition">
+                      <td className="p-3.5 font-bold text-foreground">
+                        <span className="text-sm">{staff.user?.full_name || "—"}</span>
+                      </td>
+                      <td className="p-3.5 text-muted-foreground">
+                        <div>{staff.user?.email || "—"}</div>
+                        {staff.user?.phone && <div className="text-[11px]">{staff.user.phone}</div>}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border ${roleBadges[staff.role] || ""}`}
                         >
-                          <LayoutGrid className="w-3.5 h-3.5 mr-1" />
-                          Sections
-                        </Button>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          onClick={() => setResetTarget(staff)}
-                          className="h-8 px-2 text-xs font-semibold"
-                          title={t("staff.resetPassword")}
-                        >
-                          <Key className="w-3.5 h-3.5 mr-1" />
-                          Reset
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => handleOpenEdit(staff)}
-                          className="h-8 px-2"
-                          aria-label={`Edit ${staff.user.full_name}`}
-                          title={`Edit ${staff.user.full_name}`}
-                        >
-                          <Edit2 className="w-3.5 h-3.5" />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeactivateTarget(staff)}
-                          className="h-8 px-2 text-amber-700 hover:bg-amber-50"
-                          aria-label={`${staff.is_active ? "Deactivate" : "Activate"} ${staff.user.full_name}`}
-                          title={staff.is_active ? "Deactivate staff" : "Activate staff"}
-                        >
-                          <Power className="w-3.5 h-3.5" />
-                        </Button>
-                        {staff.user.id !== user?.id && staff.role !== "OWNER" && (
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => setDeleteTarget(staff)}
-                            className="h-8 px-2 text-destructive hover:bg-destructive/10"
-                            aria-label={`Delete ${staff.user.full_name}`}
-                            title="Delete staff member"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                          </Button>
+                          {staff.role}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-muted-foreground">
+                        <div>
+                          {(staff.branches || []).map((b) => b.name).join(", ") || "All Branches"}
+                        </div>
+                        {assignments.filter((a) => a.membership === staff.id).length > 0 && (
+                          <div className="flex flex-wrap gap-1 mt-1">
+                            {assignments
+                              .filter((a) => a.membership === staff.id)
+                              .map((a) => {
+                                const sec = sections.find((s) => s.id === a.section);
+                                return (
+                                  <span
+                                    key={a.id}
+                                    className="px-1.5 py-0.5 rounded bg-[#FF6A00]/15 text-[#0B1F3B] dark:text-amber-200 text-[10px] font-semibold"
+                                  >
+                                    {sec?.name || "Section"}
+                                    {a.shift_name ? ` • ${a.shift_name.replace(/_/g, " ")}` : ""}
+                                    {a.shift_start && a.shift_end
+                                      ? ` (${a.shift_start}-${a.shift_end})`
+                                      : ""}
+                                  </span>
+                                );
+                              })}
+                          </div>
                         )}
-                      </div>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      </td>
+                      <td className="p-3.5">
+                        <span
+                          className={`px-2 py-0.5 text-xs font-bold rounded-full border ${
+                            staff.is_active
+                              ? "bg-emerald-500/10 text-emerald-600 border-emerald-500/30"
+                              : "bg-muted text-muted-foreground border-border"
+                          }`}
+                        >
+                          {staff.is_active ? t("staff.active") : t("staff.inactive")}
+                        </span>
+                      </td>
+                      <td className="p-3.5 text-right">
+                        {canManage && (
+                          <div className="flex items-center justify-end gap-1.5">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setAssignTarget(staff)}
+                              className="h-8 px-2 text-xs font-semibold"
+                              title="Assign dining sections"
+                            >
+                              <LayoutGrid className="w-3.5 h-3.5 mr-1" />
+                              Sections
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              onClick={() => setResetTarget(staff)}
+                              className="h-8 px-2 text-xs font-semibold"
+                              title={t("staff.resetPassword")}
+                            >
+                              <Key className="w-3.5 h-3.5 mr-1" />
+                              Reset
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleOpenEdit(staff)}
+                              className="h-8 px-2"
+                              aria-label={`Edit ${staff.user?.full_name || "staff"}`}
+                              title={`Edit ${staff.user?.full_name || "staff"}`}
+                            >
+                              <Edit2 className="w-3.5 h-3.5" />
+                            </Button>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => setDeactivateTarget(staff)}
+                              className="h-8 px-2 text-amber-700 hover:bg-amber-50"
+                              aria-label={`${staff.is_active ? "Deactivate" : "Activate"} ${staff.user?.full_name || "staff"}`}
+                              title={staff.is_active ? "Deactivate staff" : "Activate staff"}
+                            >
+                              <Power className="w-3.5 h-3.5" />
+                            </Button>
+                            {staff.user?.id !== user?.id && staff.role !== "OWNER" && (
+                              <Button
+                                variant="ghost"
+                                size="sm"
+                                onClick={() => setDeleteTarget(staff)}
+                                className="h-8 px-2 text-destructive hover:bg-destructive/10"
+                                aria-label={`Delete ${staff.user?.full_name || "staff"}`}
+                                title="Delete staff member"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </Button>
+                            )}
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
 
-      <StaffPhonesPanel />
+          <StaffPhonesPanel />
         </>
       )}
 
@@ -701,7 +703,7 @@ export const StaffPage: React.FC = () => {
                   type="email"
                   value={addForm.email}
                   onChange={(e) => setAddForm({ ...addForm, email: e.target.value })}
-                  placeholder="Leave blank for Cleaner / Helper"
+                  placeholder="anand@example.com"
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 />
               </div>

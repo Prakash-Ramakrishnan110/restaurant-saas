@@ -4,6 +4,73 @@ info:
   version: 1.0.0
   description: Multi-tenant Restaurant Management SaaS backend foundation API
 paths:
+  /api/v1/admin/requests/:
+    get:
+      operationId: admin_requests_retrieve
+      description: Super Admin inbox for tenant plan upgrade and renewal requests.
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/admin/requests/{id}/approve/:
+    post:
+      operationId: admin_requests_approve_create
+      description: Approve and immediately activate a tenant's requested plan and
+        billing cycle.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/admin/requests/{id}/reject/:
+    post:
+      operationId: admin_requests_reject_create
+      description: Reject a tenant's plan upgrade or renewal request.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/admin/tenants/{id}/subscription/:
+    post:
+      operationId: admin_tenants_subscription_create
+      description: Super Admin quick-action endpoint to change a tenant's plan, cycle,
+        or validity dates.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - admin
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
   /api/v1/announcements/:
     get:
       operationId: announcements_list
@@ -906,6 +973,122 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/v1/customers/coupons/:
+    get:
+      operationId: customers_coupons_retrieve
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/issue-coupon/:
+    post:
+      operationId: customers_issue_coupon_create
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/lookup-coupon/:
+    get:
+      operationId: customers_lookup_coupon_retrieve
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - customers
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/redeem-coupon/:
+    post:
+      operationId: customers_redeem_coupon_create
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/customers/send-whatsapp-offer/:
+    post:
+      operationId: customers_send_whatsapp_offer_create
+      description: Send Festival / Special Offer WhatsApp message to one phone or
+        selected guests.
+      tags:
+      - customers
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
   /api/v1/devices/:
     get:
       operationId: devices_list
@@ -1108,6 +1291,34 @@ paths:
   /api/v1/inventory/alerts/:
     get:
       operationId: inventory_alerts_retrieve
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/inventory/catalog/:
+    get:
+      operationId: inventory_catalog_retrieve
+      description: Search and browse the bundled universal Stock Library catalog.
+      tags:
+      - inventory
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/inventory/catalog/{catalog_code}/add/:
+    post:
+      operationId: inventory_catalog_add_create
+      description: Add a Stock Library catalog item into the tenant's active inventory.
+      parameters:
+      - in: path
+        name: catalog_code
+        schema:
+          type: string
+        required: true
       tags:
       - inventory
       security:
@@ -2777,6 +2988,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/BillInvoice'
           description: ''
+  /api/v1/invoices/{id}/receipt-pdf/:
+    get:
+      operationId: invoices_receipt_pdf_retrieve
+      description: Download the 80mm thermal receipt PDF for an invoice.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bill invoice.
+        required: true
+      tags:
+      - invoices
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillInvoice'
+          description: ''
   /api/v1/invoices/{id}/refunds/:
     get:
       operationId: invoices_refunds_retrieve
@@ -2805,6 +3039,42 @@ paths:
       operationId: invoices_refunds_create
       description: Authoritative Invoices directory, detail, and append-only refund
         endpoints.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bill invoice.
+        required: true
+      tags:
+      - invoices
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillInvoice'
+          description: ''
+  /api/v1/invoices/{id}/send-whatsapp/:
+    post:
+      operationId: invoices_send_whatsapp_create
+      description: Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp
+        Cloud API.
       parameters:
       - in: path
         name: id
@@ -4133,6 +4403,29 @@ paths:
       responses:
         '200':
           description: No response body
+  /api/v1/menu/translations/publish-all/:
+    get:
+      operationId: menu_translations_publish_all_retrieve
+      description: 'Stage B2: Language registry & OWNER/BRANCH_MANAGER translation
+        workflow.'
+      tags:
+      - menu
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    post:
+      operationId: menu_translations_publish_all_create
+      description: 'Stage B2: Language registry & OWNER/BRANCH_MANAGER translation
+        workflow.'
+      tags:
+      - menu
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
   /api/v1/menu/translations/review/:
     get:
       operationId: menu_translations_review_retrieve
@@ -4419,6 +4712,41 @@ paths:
               schema:
                 $ref: '#/components/schemas/Order'
           description: ''
+  /api/v1/orders/{id}/assign-rider/:
+    post:
+      operationId: orders_assign_rider_create
+      description: Assign a delivery boy to an order and generate a 4-digit delivery
+        OTP.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this order.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
   /api/v1/orders/{id}/call/:
     post:
       operationId: orders_call_create
@@ -4459,6 +4787,40 @@ paths:
       operationId: orders_cancel_create
       description: Production ViewSet for placing, tracking, serving, and cancelling
         orders.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this order.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/complete-delivery/:
+    post:
+      operationId: orders_complete_delivery_create
+      description: Complete delivery with optional OTP check and COD cash amount.
       parameters:
       - in: path
         name: id
@@ -4559,11 +4921,79 @@ paths:
               schema:
                 $ref: '#/components/schemas/Order'
           description: ''
+  /api/v1/orders/{id}/send-ready-whatsapp/:
+    post:
+      operationId: orders_send_ready_whatsapp_create
+      description: Send Order Ready WhatsApp notification to the guest.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this order.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
   /api/v1/orders/{id}/serve/:
     post:
       operationId: orders_serve_create
       description: Production ViewSet for placing, tracking, serving, and cancelling
         orders.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this order.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/OrderRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/{id}/start-delivery/:
+    post:
+      operationId: orders_start_delivery_create
+      description: Mark order Out for Delivery and send WhatsApp notification if configured.
       parameters:
       - in: path
         name: id
@@ -5056,6 +5486,195 @@ paths:
               schema:
                 $ref: '#/components/schemas/Customer'
           description: ''
+  /api/v1/orders/customers/coupons/:
+    get:
+      operationId: orders_customers_coupons_retrieve
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orders/customers/issue-coupon/:
+    post:
+      operationId: orders_customers_issue_coupon_create
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orders/customers/lookup-coupon/:
+    get:
+      operationId: orders_customers_lookup_coupon_retrieve
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orders/customers/redeem-coupon/:
+    post:
+      operationId: orders_customers_redeem_coupon_create
+      description: Customer CRM directory for guest preferences, visit counts, and
+        consent (H-24).
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orders/customers/send-whatsapp-offer/:
+    post:
+      operationId: orders_customers_send_whatsapp_offer_create
+      description: Send Festival / Special Offer WhatsApp message to one phone or
+        selected guests.
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Customer'
+          description: ''
+  /api/v1/orders/delivery-queue/:
+    get:
+      operationId: orders_delivery_queue_retrieve
+      description: Return active delivery orders and today's completed summary for
+        rider or manager.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/delivery-riders/:
+    get:
+      operationId: orders_delivery_riders_retrieve
+      description: List active staff members eligible for delivery assignment (DELIVERY
+        role first).
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+          description: ''
+  /api/v1/orders/expenses/:
+    get:
+      operationId: orders_expenses_retrieve
+      description: List or record daily petty-cash & vendor expenses with daily net
+        profit summary.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    post:
+      operationId: orders_expenses_create
+      description: List or record daily petty-cash & vendor expenses with daily net
+        profit summary.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/expenses/{id}/:
+    delete:
+      operationId: orders_expenses_destroy
+      description: Delete a daily expense entry.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
   /api/v1/orders/feedback/:
     get:
       operationId: orders_feedback_list
@@ -5210,6 +5829,29 @@ paths:
               schema:
                 $ref: '#/components/schemas/BillInvoice'
           description: ''
+  /api/v1/orders/invoices/{id}/receipt-pdf/:
+    get:
+      operationId: orders_invoices_receipt_pdf_retrieve
+      description: Download the 80mm thermal receipt PDF for an invoice.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bill invoice.
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillInvoice'
+          description: ''
   /api/v1/orders/invoices/{id}/refunds/:
     get:
       operationId: orders_invoices_refunds_retrieve
@@ -5238,6 +5880,42 @@ paths:
       operationId: orders_invoices_refunds_create
       description: Authoritative Invoices directory, detail, and append-only refund
         endpoints.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this bill invoice.
+        required: true
+      tags:
+      - orders
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/BillInvoiceRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BillInvoice'
+          description: ''
+  /api/v1/orders/invoices/{id}/send-whatsapp/:
+    post:
+      operationId: orders_invoices_send_whatsapp_create
+      description: Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp
+        Cloud API.
       parameters:
       - in: path
         name: id
@@ -5369,6 +6047,132 @@ paths:
               schema:
                 $ref: '#/components/schemas/KDSTicket'
           description: ''
+  /api/v1/orders/loyalty/cards/:
+    get:
+      operationId: orders_loyalty_cards_retrieve
+      description: List or search customer Digital Stamp Cards for staff counter/CRM
+        use.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/loyalty/cards/{card_code}/stamp/:
+    post:
+      operationId: orders_loyalty_cards_stamp_create
+      description: Add +1 stamp or redeem a milestone reward on a customer's Digital
+        Stamp Card.
+      parameters:
+      - in: path
+        name: card_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/loyalty/program/:
+    get:
+      operationId: orders_loyalty_program_retrieve
+      description: View or configure the tenant's Digital Loyalty Stamp Card program.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    patch:
+      operationId: orders_loyalty_program_partial_update
+      description: View or configure the tenant's Digital Loyalty Stamp Card program.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/public/loyalty/{tenant_slug}/:
+    get:
+      operationId: orders_public_loyalty_retrieve
+      description: Public landing info for a restaurant's Digital Loyalty Stamp Card
+        QR.
+      parameters:
+      - in: path
+        name: tenant_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/public/loyalty/{tenant_slug}/join/:
+    post:
+      operationId: orders_public_loyalty_join_create
+      description: Public guest signup / lookup for Digital Stamp Card using Name
+        + Phone.
+      parameters:
+      - in: path
+        name: tenant_slug
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/public/loyalty/card/{card_code}/:
+    get:
+      operationId: orders_public_loyalty_card_retrieve
+      description: Public live Digital Stamp Card lookup by card_code.
+      parameters:
+      - in: path
+        name: card_code
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
+  /api/v1/orders/public/loyalty/order/{tracking_token}/claim/:
+    post:
+      operationId: orders_public_loyalty_order_claim_create
+      description: Award +1 Digital Loyalty Stamp for a completed/paid QR order (idempotent
+        per order).
+      parameters:
+      - in: path
+        name: tracking_token
+        schema:
+          type: string
+        required: true
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          description: No response body
   /api/v1/orders/service-requests/:
     get:
       operationId: orders_service_requests_list
@@ -5770,6 +6574,18 @@ paths:
               schema:
                 $ref: '#/components/schemas/CashierShiftCloseout'
           description: ''
+  /api/v1/orders/waiter-activity/:
+    get:
+      operationId: orders_waiter_activity_retrieve
+      description: Live view of each waiter/staff member's active tables and today's
+        order counts.
+      tags:
+      - orders
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
   /api/v1/orders/ws-ticket/:
     post:
       operationId: orders_ws_ticket_create
@@ -6009,6 +6825,18 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/public/news/:
+    get:
+      operationId: public_news_retrieve
+      description: Public cached free RSS news feed for customers waiting on their
+        order.
+      tags:
+      - public
+      security:
+      - {}
+      responses:
+        '200':
+          description: No response body
   /api/v1/public/orders/{tracking_token}/:
     get:
       operationId: public_orders_retrieve
@@ -6033,6 +6861,51 @@ paths:
           description: ''
         '404':
           description: Order not found or expired
+  /api/v1/public/orders/{tracking_token}/claim-coupon/:
+    post:
+      operationId: public_orders_claim_coupon_create
+      description: Captures guest phone + optional name/birthday after ordering and
+        issues a 14-day coupon.
+      parameters:
+      - in: path
+        name: tracking_token
+        schema:
+          type: string
+        required: true
+      tags:
+      - public
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PublicOrderClaimCouponRequestRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PublicOrderClaimCouponRequestRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PublicOrderClaimCouponRequestRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
+        '200':
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: {}
+                description: Unspecified response body
+          description: ''
   /api/v1/public/orders/{tracking_token}/feedback/:
     post:
       operationId: public_orders_feedback_create
@@ -6537,6 +7410,215 @@ paths:
                 type: object
                 additionalProperties: {}
                 description: Unspecified response body
+          description: ''
+  /api/v1/request-change/:
+    post:
+      operationId: request_change_create
+      description: Submit a plan upgrade or renewal request for Super Admin activation.
+      tags:
+      - request-change
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/reservations/:
+    get:
+      operationId: reservations_list
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: A page number within the paginated result set.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Number of results to return per page.
+        schema:
+          type: integer
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedTableReservationList'
+          description: ''
+    post:
+      operationId: reservations_create
+      description: CRUD and seating action for advance table reservations.
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableReservation'
+          description: ''
+  /api/v1/reservations/{id}/:
+    get:
+      operationId: reservations_retrieve
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table reservation.
+        required: true
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableReservation'
+          description: ''
+    patch:
+      operationId: reservations_partial_update
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedTableReservationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedTableReservationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedTableReservationRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableReservation'
+          description: ''
+    delete:
+      operationId: reservations_destroy
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table reservation.
+        required: true
+      tags:
+      - reservations
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/reservations/{id}/cancel/:
+    post:
+      operationId: reservations_cancel_create
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableReservation'
+          description: ''
+  /api/v1/reservations/{id}/seat/:
+    post:
+      operationId: reservations_seat_create
+      description: CRUD and seating action for advance table reservations.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        description: A UUID string identifying this table reservation.
+        required: true
+      tags:
+      - reservations
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/TableReservationRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TableReservation'
           description: ''
   /api/v1/sections/:
     get:
@@ -7205,6 +8287,182 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/staff/advances/:
+    post:
+      operationId: staff_advances_create
+      description: Create or delete date-wise salary advances (auto-synced to DailyExpense).
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    delete:
+      operationId: staff_advances_destroy
+      description: Create or delete date-wise salary advances (auto-synced to DailyExpense).
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/staff/advances/{id}/:
+    post:
+      operationId: staff_advances_create_2
+      description: Create or delete date-wise salary advances (auto-synced to DailyExpense).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    delete:
+      operationId: staff_advances_destroy_2
+      description: Create or delete date-wise salary advances (auto-synced to DailyExpense).
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '204':
+          description: No response body
+  /api/v1/staff/attendance/:
+    get:
+      operationId: staff_attendance_retrieve
+      description: Daily staff attendance list and marking endpoint.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    post:
+      operationId: staff_attendance_create
+      description: Daily staff attendance list and marking endpoint.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/staff/attendance/history/:
+    get:
+      operationId: staff_attendance_history_retrieve
+      description: Monthly day-by-day attendance register for all active staff.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/staff/payroll/:
+    get:
+      operationId: staff_payroll_retrieve
+      description: Monthly staff payroll calculation and settlement endpoint.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+    post:
+      operationId: staff_payroll_create
+      description: Monthly staff payroll calculation and settlement endpoint.
+      tags:
+      - staff
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/subscriptions/admin/requests/:
+    get:
+      operationId: subscriptions_admin_requests_retrieve
+      description: Super Admin inbox for tenant plan upgrade and renewal requests.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/subscriptions/admin/requests/{id}/approve/:
+    post:
+      operationId: subscriptions_admin_requests_approve_create
+      description: Approve and immediately activate a tenant's requested plan and
+        billing cycle.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/subscriptions/admin/requests/{id}/reject/:
+    post:
+      operationId: subscriptions_admin_requests_reject_create
+      description: Reject a tenant's plan upgrade or renewal request.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
+  /api/v1/subscriptions/admin/tenants/{id}/subscription/:
+    post:
+      operationId: subscriptions_admin_tenants_subscription_create
+      description: Super Admin quick-action endpoint to change a tenant's plan, cycle,
+        or validity dates.
+      parameters:
+      - in: path
+        name: id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          description: No response body
   /api/v1/subscriptions/entitlements/:
     get:
       operationId: subscriptions_entitlements_retrieve
@@ -7287,6 +8545,17 @@ paths:
       - jwtAuth: []
       responses:
         '204':
+          description: No response body
+  /api/v1/subscriptions/request-change/:
+    post:
+      operationId: subscriptions_request_change_create
+      description: Submit a plan upgrade or renewal request for Super Admin activation.
+      tags:
+      - subscriptions
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
           description: No response body
   /api/v1/support-tickets/:
     get:
@@ -8171,6 +9440,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/Tenant'
           description: ''
+  /api/v1/tts/:
+    get:
+      operationId: tts_retrieve
+      description: Synthesize cached MP3 voice announcements in Indian English, Tamil,
+        Hindi, etc.
+      tags:
+      - tts
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: string
+                format: binary
+          description: ''
   /api/v1/venues/presets/:
     get:
       operationId: venues_presets_retrieve
@@ -8206,6 +9493,14 @@ paths:
           description: ''
 components:
   schemas:
+    AcChargeTypeEnum:
+      enum:
+      - FIXED
+      - PERCENT
+      type: string
+      description: |-
+        * `FIXED` - Fixed Amount
+        * `PERCENT` - Percentage
     AndroidConfigResponse:
       type: object
       properties:
@@ -8363,6 +9658,11 @@ components:
           maximum: 9223372036854775807
           minimum: -9223372036854775808
           format: int64
+        ac_charge_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         tax_mode:
           type: string
           maxLength: 20
@@ -8473,6 +9773,11 @@ components:
           minimum: -9223372036854775808
           format: int64
         discount_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
+        ac_charge_paise:
           type: integer
           maximum: 9223372036854775807
           minimum: -9223372036854775808
@@ -8836,6 +10141,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ac_charge_type:
+          $ref: '#/components/schemas/AcChargeTypeEnum'
+        ac_charge_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
         review_qr_url:
           type: string
           format: uri
@@ -8843,6 +10154,43 @@ components:
         review_qr_label:
           type: string
           maxLength: 80
+        next_visit_offer_enabled:
+          type: boolean
+        next_visit_offer_text:
+          type: string
+          maxLength: 120
+        next_visit_discount_percent:
+          type: integer
+          maximum: 50
+          minimum: 0
+        happy_hour_enabled:
+          type: boolean
+        happy_hour_label:
+          type: string
+          maxLength: 80
+        happy_hour_discount_percent:
+          type: integer
+          maximum: 50
+          minimum: 0
+        happy_hour_start_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_end_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_days:
+          type: array
+          items:
+            type: string
+        delivery_enabled:
+          type: boolean
+        whatsapp_ordering_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          minimum: 0
         created_at:
           type: string
           format: date-time
@@ -8874,6 +10222,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ac_charge_type:
+          $ref: '#/components/schemas/AcChargeTypeEnum'
+        ac_charge_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
         review_qr_url:
           type: string
           format: uri
@@ -8909,6 +10263,41 @@ components:
         receipt_footer_text:
           type: string
           maxLength: 200
+        next_visit_offer_enabled:
+          type: boolean
+        next_visit_offer_text:
+          type: string
+          maxLength: 120
+        next_visit_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        happy_hour_enabled:
+          type: boolean
+        happy_hour_label:
+          type: string
+          maxLength: 80
+        happy_hour_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        happy_hour_start_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_end_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_days: {}
+        delivery_enabled:
+          type: boolean
+        whatsapp_ordering_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
     BusinessSettingsRequest:
       type: object
       properties:
@@ -8922,6 +10311,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ac_charge_type:
+          $ref: '#/components/schemas/AcChargeTypeEnum'
+        ac_charge_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
         review_qr_url:
           type: string
           format: uri
@@ -8960,6 +10355,41 @@ components:
         receipt_footer_text:
           type: string
           maxLength: 200
+        next_visit_offer_enabled:
+          type: boolean
+        next_visit_offer_text:
+          type: string
+          maxLength: 120
+        next_visit_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        happy_hour_enabled:
+          type: boolean
+        happy_hour_label:
+          type: string
+          maxLength: 80
+        happy_hour_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        happy_hour_start_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_end_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_days: {}
+        delivery_enabled:
+          type: boolean
+        whatsapp_ordering_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
     BusinessType:
       enum:
       - TEA_SHOP
@@ -9291,6 +10721,30 @@ components:
       required:
       - current_password
       - new_password
+    ComboItemInput:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+      required:
+      - item_id
+    ComboItemInputRequest:
+      type: object
+      properties:
+        item_id:
+          type: string
+          format: uuid
+        quantity:
+          type: integer
+          minimum: 1
+          default: 1
+      required:
+      - item_id
     CountTypeEnum:
       enum:
       - FULL
@@ -9339,6 +10793,10 @@ components:
           maxLength: 255
         notes:
           type: string
+        birthday:
+          type: string
+          format: date
+          nullable: true
         visit_count:
           type: integer
           maximum: 2147483647
@@ -9399,6 +10857,10 @@ components:
           maxLength: 255
         notes:
           type: string
+        birthday:
+          type: string
+          format: date
+          nullable: true
         visit_count:
           type: integer
           maximum: 2147483647
@@ -9419,6 +10881,20 @@ components:
       required:
       - name
       - phone
+    DeliveryStatusEnum:
+      enum:
+      - NONE
+      - PENDING_ASSIGN
+      - ASSIGNED
+      - OUT_FOR_DELIVERY
+      - DELIVERED
+      type: string
+      description: |-
+        * `NONE` - Not Delivery
+        * `PENDING_ASSIGN` - Waiting for Rider
+        * `ASSIGNED` - Rider Assigned
+        * `OUT_FOR_DELIVERY` - Out for Delivery
+        * `DELIVERED` - Delivered
     DemoLeadAdmin:
       type: object
       properties:
@@ -10296,7 +11772,7 @@ components:
           type: string
           readOnly: true
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowDafEnum'
+          $ref: '#/components/schemas/OrderWorkflowEabEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -10347,7 +11823,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowDafEnum'
+          $ref: '#/components/schemas/OrderWorkflowEabEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -10504,6 +11980,20 @@ components:
       - active_tenant_id
       - memberships
       - user
+    MealTimeEnum:
+      enum:
+      - ALL_DAY
+      - BREAKFAST
+      - LUNCH
+      - SNACKS
+      - DINNER
+      type: string
+      description: |-
+        * `ALL_DAY` - All Day
+        * `BREAKFAST` - Breakfast
+        * `LUNCH` - Lunch
+        * `SNACKS` - Snacks / Tea
+        * `DINNER` - Dinner
     MembershipSummary:
       type: object
       properties:
@@ -10570,6 +12060,25 @@ components:
         name_ta:
           type: string
           maxLength: 100
+        meal_time:
+          $ref: '#/components/schemas/MealTimeEnum'
+        offer_enabled:
+          type: boolean
+        offer_label:
+          type: string
+          maxLength: 60
+        offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        offer_valid_until:
+          type: string
+          format: date
+          nullable: true
         sort_order:
           type: integer
           maximum: 2147483647
@@ -10603,6 +12112,25 @@ components:
         name_ta:
           type: string
           maxLength: 100
+        meal_time:
+          $ref: '#/components/schemas/MealTimeEnum'
+        offer_enabled:
+          type: boolean
+        offer_label:
+          type: string
+          maxLength: 60
+        offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        offer_valid_until:
+          type: string
+          format: date
+          nullable: true
         sort_order:
           type: integer
           maximum: 2147483647
@@ -10651,6 +12179,44 @@ components:
           nullable: true
         is_bestseller:
           type: boolean
+        is_festival_offer:
+          type: boolean
+        festival_offer_label:
+          type: string
+          maxLength: 60
+        festival_offer_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        festival_offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        festival_offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        festival_offer_valid_until:
+          type: string
+          format: date
+          nullable: true
+        is_combo:
+          type: boolean
+        combo_compare_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        combo_valid_days: {}
+        combo_valid_until:
+          type: string
+          format: date
+          nullable: true
+        combo_items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+          readOnly: true
         is_active:
           type: boolean
         sort_order:
@@ -10705,6 +12271,7 @@ components:
       required:
       - category
       - category_name
+      - combo_items
       - created_at
       - gallery
       - id
@@ -10751,6 +12318,43 @@ components:
           nullable: true
         is_bestseller:
           type: boolean
+        is_festival_offer:
+          type: boolean
+        festival_offer_label:
+          type: string
+          maxLength: 60
+        festival_offer_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        festival_offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        festival_offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        festival_offer_valid_until:
+          type: string
+          format: date
+          nullable: true
+        is_combo:
+          type: boolean
+        combo_compare_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        combo_valid_days: {}
+        combo_valid_until:
+          type: string
+          format: date
+          nullable: true
+        combo_components:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComboItemInputRequest'
+          writeOnly: true
         is_active:
           type: boolean
         sort_order:
@@ -11028,7 +12632,7 @@ components:
           nullable: true
           readOnly: true
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowDafEnum'
+          $ref: '#/components/schemas/OrderWorkflowEabEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -11073,6 +12677,39 @@ components:
         guest_label:
           type: string
           maxLength: 20
+        guest_phone:
+          type: string
+          maxLength: 20
+        delivery_status:
+          $ref: '#/components/schemas/DeliveryStatusEnum'
+        delivery_address:
+          type: string
+        delivery_landmark:
+          type: string
+          maxLength: 200
+        delivery_otp:
+          type: string
+          maxLength: 6
+        assigned_rider_id:
+          type: string
+          format: uuid
+          readOnly: true
+        assigned_rider_name:
+          type: string
+          nullable: true
+          readOnly: true
+        out_for_delivery_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        cod_collected_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         notes:
           type: string
         items:
@@ -11089,6 +12726,8 @@ components:
           type: integer
           readOnly: true
       required:
+      - assigned_rider_id
+      - assigned_rider_name
       - branch_id
       - events
       - id
@@ -11225,6 +12864,7 @@ components:
         menu_item_id:
           type: string
           format: uuid
+          nullable: true
           readOnly: true
         item_name:
           type: string
@@ -11233,6 +12873,11 @@ components:
           type: string
           maxLength: 100
         options_snapshot: {}
+        combo_components:
+          type: array
+          items:
+            type: string
+          readOnly: true
         quantity:
           type: integer
           maximum: 2147483647
@@ -11270,6 +12915,7 @@ components:
         status:
           $ref: '#/components/schemas/OrderItemStatusEnum'
       required:
+      - combo_components
       - id
       - item_name
       - menu_item_id
@@ -11347,7 +12993,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowDafEnum'
+          $ref: '#/components/schemas/OrderWorkflowEabEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -11392,6 +13038,31 @@ components:
         guest_label:
           type: string
           maxLength: 20
+        guest_phone:
+          type: string
+          maxLength: 20
+        delivery_status:
+          $ref: '#/components/schemas/DeliveryStatusEnum'
+        delivery_address:
+          type: string
+        delivery_landmark:
+          type: string
+          maxLength: 200
+        delivery_otp:
+          type: string
+          maxLength: 6
+        out_for_delivery_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        cod_collected_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         notes:
           type: string
     OrderWorkflow:
@@ -11406,18 +13077,20 @@ components:
         * `TABLE_SERVICE` - Table Service
         * `BAR_TAB` - Bar Tab
         * `ROOM_SERVICE` - Room Service
-    OrderWorkflowDafEnum:
+    OrderWorkflowEabEnum:
       enum:
       - TABLE_SERVICE
       - COUNTER_TOKEN
       - ROOM_SERVICE
       - BAR_TAB
+      - DELIVERY
       type: string
       description: |-
         * `TABLE_SERVICE` - Table Service
         * `COUNTER_TOKEN` - Counter Token
         * `ROOM_SERVICE` - Room Service
         * `BAR_TAB` - Bar Tab
+        * `DELIVERY` - Home Delivery
     PackagingModeEnum:
       enum:
       - NONE
@@ -12164,6 +13837,29 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/TableGroup'
+    PaginatedTableReservationList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/TableReservation'
     PaginatedTableSessionList:
       type: object
       required:
@@ -12347,6 +14043,12 @@ components:
           type: string
           format: decimal
           pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        ac_charge_type:
+          $ref: '#/components/schemas/AcChargeTypeEnum'
+        ac_charge_value:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,6}(?:\.\d{0,2})?$
         review_qr_url:
           type: string
           format: uri
@@ -12354,6 +14056,44 @@ components:
         review_qr_label:
           type: string
           maxLength: 80
+        next_visit_offer_enabled:
+          type: boolean
+        next_visit_offer_text:
+          type: string
+          maxLength: 120
+        next_visit_discount_percent:
+          type: integer
+          maximum: 50
+          minimum: 0
+        happy_hour_enabled:
+          type: boolean
+        happy_hour_label:
+          type: string
+          maxLength: 80
+        happy_hour_discount_percent:
+          type: integer
+          maximum: 50
+          minimum: 0
+        happy_hour_start_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_end_time:
+          type: string
+          format: time
+          nullable: true
+        happy_hour_days:
+          type: array
+          items:
+            type: string
+            minLength: 1
+        delivery_enabled:
+          type: boolean
+        whatsapp_ordering_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          minimum: 0
     PatchedCustomerRequest:
       type: object
       properties:
@@ -12380,6 +14120,10 @@ components:
           maxLength: 255
         notes:
           type: string
+        birthday:
+          type: string
+          format: date
+          nullable: true
         visit_count:
           type: integer
           maximum: 2147483647
@@ -12509,6 +14253,25 @@ components:
         name_ta:
           type: string
           maxLength: 100
+        meal_time:
+          $ref: '#/components/schemas/MealTimeEnum'
+        offer_enabled:
+          type: boolean
+        offer_label:
+          type: string
+          maxLength: 60
+        offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        offer_valid_until:
+          type: string
+          format: date
+          nullable: true
         sort_order:
           type: integer
           maximum: 2147483647
@@ -12549,6 +14312,43 @@ components:
           nullable: true
         is_bestseller:
           type: boolean
+        is_festival_offer:
+          type: boolean
+        festival_offer_label:
+          type: string
+          maxLength: 60
+        festival_offer_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        festival_offer_discount_percent:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        festival_offer_valid_from:
+          type: string
+          format: date
+          nullable: true
+        festival_offer_valid_until:
+          type: string
+          format: date
+          nullable: true
+        is_combo:
+          type: boolean
+        combo_compare_price_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        combo_valid_days: {}
+        combo_valid_until:
+          type: string
+          format: date
+          nullable: true
+        combo_components:
+          type: array
+          items:
+            $ref: '#/components/schemas/ComboItemInputRequest'
+          writeOnly: true
         is_active:
           type: boolean
         sort_order:
@@ -12597,7 +14397,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowDafEnum'
+          $ref: '#/components/schemas/OrderWorkflowEabEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -12642,6 +14442,31 @@ components:
         guest_label:
           type: string
           maxLength: 20
+        guest_phone:
+          type: string
+          maxLength: 20
+        delivery_status:
+          $ref: '#/components/schemas/DeliveryStatusEnum'
+        delivery_address:
+          type: string
+        delivery_landmark:
+          type: string
+          maxLength: 200
+        delivery_otp:
+          type: string
+          maxLength: 6
+        out_for_delivery_at:
+          type: string
+          format: date-time
+          nullable: true
+        delivered_at:
+          type: string
+          format: date-time
+          nullable: true
+        cod_collected_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
         notes:
           type: string
     PatchedPlatformAnnouncementRequest:
@@ -12811,6 +14636,21 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+        shift_label:
+          type: string
+          maxLength: 32
+        job_title:
+          type: string
+          maxLength: 80
+        wage_type:
+          type: string
+          minLength: 1
+          maxLength: 16
+        monthly_salary_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         is_active:
           type: boolean
     PatchedStockLocationRequest:
@@ -12900,6 +14740,35 @@ components:
           type: string
           format: date-time
           nullable: true
+    PatchedTableReservationRequest:
+      type: object
+      properties:
+        branch:
+          type: string
+          format: uuid
+        table:
+          type: string
+          format: uuid
+          nullable: true
+        guest_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        guest_phone:
+          type: string
+          maxLength: 32
+        party_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        reserved_for:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/TableReservationStatusEnum'
+        notes:
+          type: string
+          maxLength: 200
     PaymentMethodEnum:
       enum:
       - CASH
@@ -13116,6 +14985,21 @@ components:
       - city
       - consent
       - name
+      - phone
+    PublicOrderClaimCouponRequestRequest:
+      type: object
+      properties:
+        phone:
+          type: string
+          minLength: 1
+        name:
+          type: string
+        birthday:
+          type: string
+        consent:
+          type: boolean
+      required:
+      - consent
       - phone
     PublicOrderReceiptResponse:
       type: object
@@ -14114,10 +15998,12 @@ components:
       enum:
       - STAFF
       - QR
+      - WHATSAPP
       type: string
       description: |-
         * `STAFF` - Staff
         * `QR` - QR Code
+        * `WHATSAPP` - WhatsApp
     StaffDetail:
       type: object
       properties:
@@ -14130,6 +16016,20 @@ components:
         role:
           type: string
           maxLength: 32
+        shift_label:
+          type: string
+          maxLength: 32
+        job_title:
+          type: string
+          maxLength: 80
+        wage_type:
+          type: string
+          maxLength: 16
+        monthly_salary_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         branches:
           type: array
           items:
@@ -14154,6 +16054,21 @@ components:
           type: string
           minLength: 1
           maxLength: 32
+        shift_label:
+          type: string
+          maxLength: 32
+        job_title:
+          type: string
+          maxLength: 80
+        wage_type:
+          type: string
+          minLength: 1
+          maxLength: 16
+        monthly_salary_paise:
+          type: integer
+          maximum: 9223372036854775807
+          minimum: -9223372036854775808
+          format: int64
         is_active:
           type: boolean
       required:
@@ -15058,6 +16973,98 @@ components:
       - label
       - table_ids
       - updated_at
+    TableReservation:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        branch:
+          type: string
+          format: uuid
+        table:
+          type: string
+          format: uuid
+          nullable: true
+        table_label:
+          type: string
+          readOnly: true
+          default: ''
+        guest_name:
+          type: string
+          maxLength: 120
+        guest_phone:
+          type: string
+          maxLength: 32
+        party_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        reserved_for:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/TableReservationStatusEnum'
+        notes:
+          type: string
+          maxLength: 200
+        created_at:
+          type: string
+          format: date-time
+          readOnly: true
+      required:
+      - branch
+      - created_at
+      - guest_name
+      - id
+      - reserved_for
+      - table_label
+    TableReservationRequest:
+      type: object
+      properties:
+        branch:
+          type: string
+          format: uuid
+        table:
+          type: string
+          format: uuid
+          nullable: true
+        guest_name:
+          type: string
+          minLength: 1
+          maxLength: 120
+        guest_phone:
+          type: string
+          maxLength: 32
+        party_size:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        reserved_for:
+          type: string
+          format: date-time
+        status:
+          $ref: '#/components/schemas/TableReservationStatusEnum'
+        notes:
+          type: string
+          maxLength: 200
+      required:
+      - branch
+      - guest_name
+      - reserved_for
+    TableReservationStatusEnum:
+      enum:
+      - CONFIRMED
+      - SEATED
+      - CANCELLED
+      - NO_SHOW
+      type: string
+      description: |-
+        * `CONFIRMED` - Confirmed
+        * `SEATED` - Seated
+        * `CANCELLED` - Cancelled
+        * `NO_SHOW` - No Show
     TableSession:
       type: object
       properties:
@@ -15257,6 +17264,17 @@ components:
         plan_name:
           type: string
           readOnly: true
+        billing_cycle:
+          type: string
+          readOnly: true
+        subscription_starts_at:
+          type: string
+          nullable: true
+          readOnly: true
+        subscription_ends_at:
+          type: string
+          nullable: true
+          readOnly: true
         created_at:
           type: string
           format: date-time
@@ -15266,6 +17284,7 @@ components:
           format: date-time
           readOnly: true
       required:
+      - billing_cycle
       - branches_count
       - business_settings
       - created_at
@@ -15273,6 +17292,8 @@ components:
       - name
       - plan_name
       - slug
+      - subscription_ends_at
+      - subscription_starts_at
       - subscription_status
       - suggested_venue_profile
       - updated_at

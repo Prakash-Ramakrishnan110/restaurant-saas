@@ -646,7 +646,10 @@ export const ItemEditorSheet: React.FC<ItemEditorSheetProps> = ({
           <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-3 space-y-3">
             <div className="flex items-center justify-between">
               <div>
-                <label htmlFor="festival_offer" className="text-xs font-semibold cursor-pointer block">
+                <label
+                  htmlFor="festival_offer"
+                  className="text-xs font-semibold cursor-pointer block"
+                >
                   Festival / Special Offer on Menu Card
                 </label>
                 <span className="text-[11px] text-muted-foreground">

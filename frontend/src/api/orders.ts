@@ -47,6 +47,7 @@ export interface OrderItem {
   station: string;
   notes: string;
   status: string;
+  combo_components?: string[];
 }
 
 export interface Order {
@@ -78,6 +79,10 @@ export interface Order {
   created_at?: string;
   ready_at?: string;
   last_called_at?: string | null;
+  customer_phone?: string;
+  guest_phone?: string;
+  assigned_rider_id?: string | null;
+  assigned_rider_name?: string | null;
   call_count?: number;
   served_at?: string;
   notes?: string;

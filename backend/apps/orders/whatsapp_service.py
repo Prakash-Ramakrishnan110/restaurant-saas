@@ -121,11 +121,11 @@ def _upload_whatsapp_media(
 
     boundary = f"----ServeMyFoodBoundary{uuid.uuid4().hex}"
     parts = [
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"messaging_product\"\r\n\r\nwhatsapp\r\n".encode(),
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"type\"\r\n\r\n{mime_type}\r\n".encode(),
+        f'--{boundary}\r\nContent-Disposition: form-data; name="messaging_product"\r\n\r\nwhatsapp\r\n'.encode(),
+        f'--{boundary}\r\nContent-Disposition: form-data; name="type"\r\n\r\n{mime_type}\r\n'.encode(),
         (
             f"--{boundary}\r\n"
-            f"Content-Disposition: form-data; name=\"file\"; filename=\"{filename}\"\r\n"
+            f'Content-Disposition: form-data; name="file"; filename="{filename}"\r\n'
             f"Content-Type: {mime_type}\r\n\r\n"
         ).encode(),
         file_bytes,
@@ -303,14 +303,22 @@ def generate_default_offer_banner_png(restaurant_name: str, offer_text: str) -> 
     draw = ImageDraw.Draw(img)
     draw.rectangle([0, 0, 1200, 18], fill=(255, 106, 0))
     draw.rectangle([0, 612, 1200, 630], fill=(255, 106, 0))
-    draw.rounded_rectangle([60, 65, 1140, 565], radius=28, fill=(18, 46, 86), outline=(255, 106, 0), width=4)
+    draw.rounded_rectangle(
+        [60, 65, 1140, 565], radius=28, fill=(18, 46, 86), outline=(255, 106, 0), width=4
+    )
 
     font_lg = ImageFont.load_default(size=52)
     font_md = ImageFont.load_default(size=36)
     font_sm = ImageFont.load_default(size=24)
 
     draw.text((600, 130), "SPECIAL OFFER", fill=(255, 140, 50), font=font_sm, anchor="mm")
-    draw.text((600, 195), (restaurant_name or "ServeMyFood")[:36], fill=(255, 255, 255), font=font_lg, anchor="mm")
+    draw.text(
+        (600, 195),
+        (restaurant_name or "ServeMyFood")[:36],
+        fill=(255, 255, 255),
+        font=font_lg,
+        anchor="mm",
+    )
 
     wrapped = textwrap.wrap((offer_text or "Special Offer today!").strip(), width=38)[:4]
     y = 290
@@ -318,7 +326,13 @@ def generate_default_offer_banner_png(restaurant_name: str, offer_text: str) -> 
         draw.text((600, y), line, fill=(255, 236, 209), font=font_md, anchor="mm")
         y += 50
 
-    draw.text((600, 515), "Order now or visit us today  •  ServeMyFood", fill=(180, 198, 224), font=font_sm, anchor="mm")
+    draw.text(
+        (600, 515),
+        "Order now or visit us today  •  ServeMyFood",
+        fill=(180, 198, 224),
+        font=font_sm,
+        anchor="mm",
+    )
 
     buf = io.BytesIO()
     img.save(buf, format="PNG")
