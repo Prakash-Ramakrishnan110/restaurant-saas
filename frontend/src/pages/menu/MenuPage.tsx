@@ -712,14 +712,14 @@ export const MenuPage: React.FC = () => {
               )}
             </div>
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-3">
               {filteredItems.map((item) => (
                 <div
                   key={item.id}
                   className="border border-border rounded-xl bg-card overflow-hidden flex flex-col justify-between hover:shadow-md transition-shadow"
                 >
                   {/* Item Image / Combined Combo Collage */}
-                  <div className="relative h-36 bg-muted/30 overflow-hidden">
+                  <div className="relative h-24 bg-muted/30 overflow-hidden">
                     {item.is_combo ? (
                       <ComboImageCollage
                         customImage={item.image_card || item.image_thumb}
@@ -758,7 +758,7 @@ export const MenuPage: React.FC = () => {
                   </div>
 
                   {/* Item Info */}
-                  <div className="p-4 flex-1 flex flex-col justify-between">
+                  <div className="p-2.5 flex-1 flex flex-col justify-between">
                     <div>
                       <div className="flex items-start justify-between gap-2">
                         <div>
@@ -777,7 +777,7 @@ export const MenuPage: React.FC = () => {
                       </div>
 
                       {item.description && (
-                        <p className="text-xs text-muted-foreground line-clamp-2 mt-2 leading-relaxed">
+                        <p className="text-[11px] text-muted-foreground line-clamp-1 mt-1 leading-snug">
                           {item.description}
                         </p>
                       )}
