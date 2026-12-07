@@ -59,6 +59,10 @@ const ReadyToServePage = lazyNamed(
   () => import("./pages/orders/ReadyToServePage"),
   "ReadyToServePage"
 );
+const DeliveryAppPage = lazyNamed(
+  () => import("./pages/orders/DeliveryAppPage"),
+  "DeliveryAppPage"
+);
 const InvoicesHistoryPage = lazyNamed(
   () => import("./pages/billing/InvoicesHistoryPage"),
   "InvoicesHistoryPage"
@@ -361,6 +365,14 @@ export const StaffApp: React.FC = () => {
                   element={
                     <ProtectedRoute requiredPermission="order.create">
                       <ReadyToServePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/delivery"
+                  element={
+                    <ProtectedRoute requiredPermission="order.view">
+                      <DeliveryAppPage />
                     </ProtectedRoute>
                   }
                 />

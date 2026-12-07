@@ -53,6 +53,10 @@ interface BusinessSettingsData {
   logo_128_url?: string | null;
   display_name?: string;
   tenant_name?: string;
+  slug?: string;
+  delivery_enabled?: boolean;
+  whatsapp_ordering_enabled?: boolean;
+  delivery_fee_paise?: number;
 }
 
 interface BrandingSettingsPageProps {
@@ -76,6 +80,10 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [loading, setLoading] = useState(true);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [businessSlug, setBusinessSlug] = useState("");
+  const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  const [whatsappOrderingEnabled, setWhatsappOrderingEnabled] = useState(false);
+  const [deliveryFeeRupees, setDeliveryFeeRupees] = useState("0");
 
   // Form states
   const [displayName, setDisplayName] = useState("");
@@ -163,6 +171,10 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         setNextVisitOfferEnabled(b.next_visit_offer_enabled !== false);
         setNextVisitOfferText(b.next_visit_offer_text || "");
         setNextVisitDiscountPercent(String(b.next_visit_discount_percent ?? 10));
+        setBusinessSlug(b.slug || "");
+        setDeliveryEnabled(Boolean(b.delivery_enabled));
+        setWhatsappOrderingEnabled(Boolean(b.whatsapp_ordering_enabled));
+        setDeliveryFeeRupees(String(Math.round((b.delivery_fee_paise ?? 0) / 100)));
         setLogoUrl(b.logo_url || null);
         setLogo128Url(b.logo_128_url || null);
         setLoading(false);
@@ -302,6 +314,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
           0,
           Math.min(50, Number(nextVisitDiscountPercent) || 10)
         ),
+        delivery_enabled: deliveryEnabled,
+        whatsapp_ordering_enabled: whatsappOrderingEnabled,
+        delivery_fee_paise: Math.max(0, Math.round((Number(deliveryFeeRupees) || 0) * 100)),
       });
       const generatedCount = res.data?.qr_codes_generated ?? 0;
       setSaveStatus("saved");
@@ -1017,6 +1032,58 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                           className="min-h-[44px] font-mono"
                         />
                       </div>
+                    </div>
+                  )}
+                </div>
+
+                {/* Delivery & WhatsApp Ordering (Optional per business) */}
+                <div className="p-4 rounded-xl border border-border/80 bg-muted/20 space-y-3">
+                  <div>
+                    <h4 className="text-sm font-bold text-foreground">
+                      Home Delivery &amp; WhatsApp Ordering
+                    </h4>
+                    <p className="text-xs text-muted-foreground">
+                      Turn on only if this outlet uses Delivery Boys or WhatsApp Ordering.
+                    </p>
+                  </div>
+                  <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={deliveryEnabled}
+                      onChange={(e) => setDeliveryEnabled(e.target.checked)}
+                    />
+                    Enable Home Delivery &amp; Delivery Boy App
+                  </label>
+                  <label className="flex items-center gap-2 text-xs font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={whatsappOrderingEnabled}
+                      onChange={(e) => setWhatsappOrderingEnabled(e.target.checked)}
+                    />
+                    Enable WhatsApp Ordering (via ServeMyFood WhatsApp)
+                  </label>
+                  {deliveryEnabled && (
+                    <div>
+                      <label className="text-xs font-semibold block mb-1">
+                        Default Delivery Fee (₹)
+                      </label>
+                      <Input
+                        type="number"
+                        min={0}
+                        value={deliveryFeeRupees}
+                        onChange={(e) => setDeliveryFeeRupees(e.target.value)}
+                        className="min-h-[40px] w-40 font-mono"
+                      />
+                    </div>
+                  )}
+                  {whatsappOrderingEnabled && businessSlug && (
+                    <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 text-xs">
+                      <span className="font-bold text-emerald-800 dark:text-emerald-200 block mb-0.5">
+                        Your WhatsApp Order Link:
+                      </span>
+                      <code className="text-[11px] break-all select-all">
+                        https://wa.me/916369884331?text=ORDER%20{businessSlug}
+                      </code>
                     </div>
                   )}
                 </div>

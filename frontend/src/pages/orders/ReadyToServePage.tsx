@@ -36,6 +36,10 @@ export const ReadyToServePage: React.FC = () => {
   const [rejectOrderTarget, setRejectOrderTarget] = useState<Order | null>(null);
   const [waNotifyingId, setWaNotifyingId] = useState<string | null>(null);
   const [waNotifiedIds, setWaNotifiedIds] = useState<Set<string>>(new Set());
+  const [deliveryEnabled, setDeliveryEnabled] = useState(false);
+  const [riders, setRiders] = useState<Array<{ id: string; name: string; role: string }>>([]);
+  const [selectedRider, setSelectedRider] = useState<Record<string, string>>({});
+  const [assigningId, setAssigningId] = useState<string | null>(null);
   const [rejectReason, setRejectReason] = useState<string>("Out of stock");
   const [loading, setLoading] = useState<boolean>(true);
   const [servingId, setServingId] = useState<string | null>(null);
@@ -87,6 +91,35 @@ export const ReadyToServePage: React.FC = () => {
       console.error("Failed to fetch ready orders", err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    apiClient
+      .get<any>("/business/")
+      .then((res) => {
+        const enabled = Boolean(res.data?.delivery_enabled);
+        setDeliveryEnabled(enabled);
+        if (enabled) {
+          return apiClient
+            .get<Array<{ id: string; name: string; role: string }>>("/orders/delivery-riders/")
+            .then((r) => setRiders(Array.isArray(r.data) ? r.data : []));
+        }
+      })
+      .catch(() => {});
+  }, []);
+
+  const handleAssignRider = async (orderId: string) => {
+    const riderId = selectedRider[orderId] || riders[0]?.id;
+    if (!riderId) return;
+    setAssigningId(orderId);
+    try {
+      await apiClient.post(`/orders/${orderId}/assign-rider/`, { rider_id: riderId });
+      await fetchReadyOrders();
+    } catch (err: any) {
+      alert(err?.response?.data?.error?.message || "Failed to assign delivery rider.");
+    } finally {
+      setAssigningId(null);
     }
   };
 
@@ -761,6 +794,39 @@ export const ReadyToServePage: React.FC = () => {
                     )}
                   </Button>
                 </div>
+
+                {deliveryEnabled && riders.length > 0 && (
+                  <div className="flex items-center gap-2 pt-2 border-t border-border/50">
+                    <select
+                      value={selectedRider[ord.id] ?? (ord as any).assigned_rider_id ?? riders[0]?.id ?? ""}
+                      onChange={(e) =>
+                        setSelectedRider((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                      }
+                      aria-label="Select delivery boy"
+                      className="h-9 flex-1 rounded-lg border border-input bg-background px-2.5 text-xs"
+                    >
+                      {riders.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} ({r.role})
+                        </option>
+                      ))}
+                    </select>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      disabled={assigningId === ord.id}
+                      onClick={() => void handleAssignRider(ord.id)}
+                      className="h-9 px-3 text-xs font-semibold shrink-0"
+                    >
+                      {assigningId === ord.id
+                        ? "Assigning..."
+                        : (ord as any).assigned_rider_name
+                          ? `Assigned: ${(ord as any).assigned_rider_name}`
+                          : "Assign Rider"}
+                    </Button>
+                  </div>
+                )}
               </CardContent>
             </Card>
           ))}

@@ -54,11 +54,12 @@ export interface NavigationContext {
   venueProfile?: string;
   usesTables?: boolean;
   allowsRoomService?: boolean;
+  deliveryEnabled?: boolean;
   can: (perm: string) => boolean;
 }
 
 export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
-  const { role, isPlatformAdmin, businessType, venueProfile, usesTables = true, can } = ctx;
+  const { role, isPlatformAdmin, businessType, venueProfile, usesTables = true, deliveryEnabled = false, can } = ctx;
 
   const isQuickService =
     !usesTables ||
@@ -90,7 +91,17 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
     ];
   }
 
-  // 2. Kitchen role
+  // 2. Delivery rider role
+  if (role === "DELIVERY") {
+    return [
+      {
+        label: "Delivery Partner",
+        items: [{ label: "My Deliveries", path: "/delivery", icon: Truck }],
+      },
+    ];
+  }
+
+  // 2b. Kitchen role
   if (role === "KITCHEN") {
     const kitchenInventory: NavItem[] = [
       { label: "Stock", path: "/inventory", icon: Boxes, permission: "inventory.view" },
@@ -189,6 +200,9 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
       icon: CheckCircle2,
       badgeKey: "readyOrders",
     },
+    ...(deliveryEnabled
+      ? [{ label: "Delivery App", path: "/delivery", icon: Truck }]
+      : []),
     { label: "Kitchen KDS", path: "/kds", icon: ChefHat, permission: "menu.availability" },
     { label: "Cashier Billing", path: "/billing", icon: Receipt, permission: "billing.manage" },
     { label: "Bills", path: "/billing/bills", icon: FileText, permission: "billing.manage" },

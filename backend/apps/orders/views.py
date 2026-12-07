@@ -403,6 +403,192 @@ class OrderViewSet(viewsets.ModelViewSet):
         )
         return Response(result, status=status.HTTP_200_OK)
 
+    @action(detail=False, methods=["get"], url_path="delivery-riders")
+    def delivery_riders(self, request: Request) -> Response:
+        """List active staff members eligible for delivery assignment (DELIVERY role first)."""
+        tenant = getattr(request, "tenant", None)
+        members = (
+            Membership.objects.filter(tenant=tenant, is_active=True)
+            .select_related("user")
+            .order_by("role", "user__full_name")
+        )
+        delivery_first = [m for m in members if m.role == "DELIVERY"]
+        pool = delivery_first if delivery_first else list(members)
+        return Response(
+            [
+                {
+                    "id": str(m.id),
+                    "name": (m.user.full_name or m.user.email) if m.user else str(m.id),
+                    "role": m.role,
+                    "phone": getattr(m.user, "phone", "") if m.user else "",
+                }
+                for m in pool
+            ]
+        )
+
+    @action(detail=False, methods=["get"], url_path="delivery-queue")
+    def delivery_queue(self, request: Request) -> Response:
+        """Return active delivery orders and today's completed summary for rider or manager."""
+        from apps.orders.models import DeliveryStatus, OrderWorkflow
+
+        tenant = getattr(request, "tenant", None)
+        membership = getattr(request, "membership", None)
+        today = timezone.localdate()
+
+        base_qs = (
+            Order.objects.filter(tenant=tenant)
+            .filter(
+                Q(order_workflow=OrderWorkflow.DELIVERY)
+                | ~Q(delivery_status=DeliveryStatus.NONE)
+            )
+            .select_related("assigned_rider__user", "table_session__table")
+            .prefetch_related("items__menu_item")
+        )
+        if membership and membership.role == "DELIVERY":
+            base_qs = base_qs.filter(
+                Q(assigned_rider=membership) | Q(delivery_status=DeliveryStatus.PENDING_ASSIGN)
+            )
+
+        active_qs = base_qs.exclude(
+            delivery_status=DeliveryStatus.DELIVERED
+        ).exclude(status=OrderStatus.CANCELLED).order_by("-placed_at")[:50]
+
+        completed_qs = base_qs.filter(
+            delivery_status=DeliveryStatus.DELIVERED,
+            delivered_at__date=today,
+        ).order_by("-delivered_at")[:50]
+
+        cod_total = sum(int(o.cod_collected_paise or 0) for o in completed_qs)
+        return Response(
+            {
+                "active": OrderSerializer(active_qs, many=True).data,
+                "completed_today": OrderSerializer(completed_qs, many=True).data,
+                "summary": {
+                    "delivered_count": len(completed_qs),
+                    "cod_collected_paise": cod_total,
+                },
+            }
+        )
+
+    @action(detail=True, methods=["post"], url_path="assign-rider")
+    def assign_rider(self, request: Request, pk: str | None = None) -> Response:
+        """Assign a delivery boy to an order and generate a 4-digit delivery OTP."""
+        import random
+
+        from apps.orders.models import DeliveryStatus, OrderWorkflow
+
+        order = self.get_object()
+        rider_id = request.data.get("rider_id")
+        if not rider_id:
+            raise ValidationError({"rider_id": "Delivery rider is required."})
+        rider = Membership.objects.filter(
+            tenant=order.tenant, id=rider_id, is_active=True
+        ).first()
+        if not rider:
+            raise ValidationError({"rider_id": "Active staff member not found."})
+
+        order.assigned_rider = rider
+        if order.order_workflow != OrderWorkflow.DELIVERY:
+            order.order_workflow = OrderWorkflow.DELIVERY
+        order.delivery_status = DeliveryStatus.ASSIGNED
+        if not order.delivery_otp:
+            order.delivery_otp = f"{random.randint(1000, 9999)}"
+        if request.data.get("delivery_address"):
+            order.delivery_address = str(request.data["delivery_address"]).strip()
+        order.save(
+            update_fields=[
+                "assigned_rider",
+                "order_workflow",
+                "delivery_status",
+                "delivery_otp",
+                "delivery_address",
+                "updated_at",
+            ]
+        )
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="start-delivery")
+    def start_delivery(self, request: Request, pk: str | None = None) -> Response:
+        """Mark order Out for Delivery and send WhatsApp notification if configured."""
+        from apps.orders.models import DeliveryStatus
+        from apps.orders.whatsapp_service import (
+            is_whatsapp_configured,
+            send_whatsapp_out_for_delivery,
+        )
+        from apps.tenants.models import BusinessSettings
+
+        order = self.get_object()
+        membership = getattr(request, "membership", None)
+        if not order.assigned_rider_id and membership:
+            order.assigned_rider = membership
+        order.delivery_status = DeliveryStatus.OUT_FOR_DELIVERY
+        order.out_for_delivery_at = timezone.now()
+        order.save(
+            update_fields=[
+                "assigned_rider",
+                "delivery_status",
+                "out_for_delivery_at",
+                "updated_at",
+            ]
+        )
+
+        phone = (getattr(order, "guest_phone", "") or "").strip()
+        if phone and is_whatsapp_configured():
+            biz = BusinessSettings.objects.filter(tenant=order.tenant).first()
+            restaurant_name = (
+                (getattr(biz, "display_name", "") or "").strip()
+                or (getattr(biz, "legal_name", "") or "").strip()
+                or order.tenant.name
+            )
+            rider_name = (
+                (order.assigned_rider.user.full_name or order.assigned_rider.user.email)
+                if order.assigned_rider and order.assigned_rider.user
+                else "Our delivery partner"
+            )
+            try:
+                send_whatsapp_out_for_delivery(
+                    phone=phone,
+                    order_number=order.order_number,
+                    restaurant_name=restaurant_name,
+                    rider_name=rider_name,
+                )
+            except Exception:
+                pass
+
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"], url_path="complete-delivery")
+    def complete_delivery(self, request: Request, pk: str | None = None) -> Response:
+        """Complete delivery with optional OTP check and COD cash amount."""
+        from apps.orders.models import DeliveryStatus
+
+        order = self.get_object()
+        supplied_otp = str(request.data.get("otp") or "").strip()
+        if order.delivery_otp and supplied_otp and supplied_otp != order.delivery_otp:
+            raise ValidationError({"otp": "Invalid 4-digit delivery OTP."})
+
+        raw_cod = request.data.get("cod_collected_paise")
+        if raw_cod is not None:
+            try:
+                order.cod_collected_paise = max(0, int(raw_cod))
+            except (TypeError, ValueError):
+                raise ValidationError({"cod_collected_paise": "Must be a valid integer."}) from None
+
+        order.delivery_status = DeliveryStatus.DELIVERED
+        order.delivered_at = timezone.now()
+        order.save(update_fields=["delivery_status", "delivered_at", "cod_collected_paise", "updated_at"])
+
+        membership = getattr(request, "membership", None)
+        if order.status == OrderStatus.READY:
+            transition_order_status(order, OrderStatus.SERVED, user_membership=membership)
+        if order.status in (OrderStatus.PLACED, OrderStatus.PREPARING, OrderStatus.SERVED):
+            if order.status in (OrderStatus.PLACED, OrderStatus.PREPARING):
+                transition_order_status(order, OrderStatus.READY, user_membership=membership)
+                transition_order_status(order, OrderStatus.SERVED, user_membership=membership)
+            order = transition_order_status(order, OrderStatus.COMPLETED, user_membership=membership)
+
+        return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
+
 
 class KDSViewSet(viewsets.ReadOnlyModelViewSet):
     """Kitchen Display System real-time ticket queue."""

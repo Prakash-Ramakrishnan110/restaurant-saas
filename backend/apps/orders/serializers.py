@@ -82,6 +82,8 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
     events = OrderEventSerializer(many=True, read_only=True)
     table_label = serializers.SerializerMethodField()
     total_paise = serializers.ReadOnlyField()
+    assigned_rider_id = serializers.UUIDField(read_only=True)
+    assigned_rider_name = serializers.SerializerMethodField()
 
     class Meta:
         model = Order
@@ -107,11 +109,25 @@ class OrderSerializer(serializers.ModelSerializer[Order]):
             "cancelled_at",
             "guest_label",
             "guest_phone",
+            "delivery_status",
+            "delivery_address",
+            "delivery_landmark",
+            "delivery_otp",
+            "assigned_rider_id",
+            "assigned_rider_name",
+            "out_for_delivery_at",
+            "delivered_at",
+            "cod_collected_paise",
             "notes",
             "items",
             "events",
             "total_paise",
         ]
+
+    def get_assigned_rider_name(self, obj: Order) -> str | None:
+        if obj.assigned_rider_id and obj.assigned_rider and obj.assigned_rider.user:
+            return obj.assigned_rider.user.full_name or obj.assigned_rider.user.email
+        return None
 
     def get_table_label(self, obj: Order) -> str | None:
         if obj.table_session and obj.table_session.table:

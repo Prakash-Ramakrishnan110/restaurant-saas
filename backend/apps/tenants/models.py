@@ -174,6 +174,9 @@ class BusinessSettings(TenantOwnedModel):
     happy_hour_start_time = models.TimeField(null=True, blank=True)
     happy_hour_end_time = models.TimeField(null=True, blank=True)
     happy_hour_days = models.JSONField(default=list, blank=True)
+    delivery_enabled = models.BooleanField(default=False)
+    whatsapp_ordering_enabled = models.BooleanField(default=False)
+    delivery_fee_paise = models.PositiveIntegerField(default=0)
 
     class Meta:
         verbose_name_plural = "Business settings"

@@ -269,6 +269,29 @@ def send_whatsapp_order_ready(
     )
 
 
+def send_whatsapp_out_for_delivery(
+    *,
+    phone: str,
+    order_number: str,
+    restaurant_name: str,
+    rider_name: str = "",
+) -> dict[str, Any]:
+    """Sends an out-for-delivery WhatsApp notification using servemyfood_out_for_delivery."""
+    template_name = (
+        getattr(settings, "WHATSAPP_OUT_FOR_DELIVERY_TEMPLATE_NAME", "")
+        or "servemyfood_out_for_delivery"
+    )
+    return _send_whatsapp_template(
+        phone=phone,
+        template_name=template_name,
+        body_parameters=[
+            str(order_number)[:40],
+            (restaurant_name or "ServeMyFood")[:60],
+            (rider_name or "Our delivery partner")[:40],
+        ],
+    )
+
+
 def generate_default_offer_banner_png(restaurant_name: str, offer_text: str) -> bytes:
     """Generate a clean 1200x630 ServeMyFood-branded Offer Banner PNG."""
     import io

@@ -45,6 +45,9 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "happy_hour_start_time",
             "happy_hour_end_time",
             "happy_hour_days",
+            "delivery_enabled",
+            "whatsapp_ordering_enabled",
+            "delivery_fee_paise",
         )
 
 
@@ -177,6 +180,19 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
         source="business_settings.happy_hour_days",
         required=False,
     )
+    delivery_enabled = serializers.BooleanField(
+        source="business_settings.delivery_enabled",
+        required=False,
+    )
+    whatsapp_ordering_enabled = serializers.BooleanField(
+        source="business_settings.whatsapp_ordering_enabled",
+        required=False,
+    )
+    delivery_fee_paise = serializers.IntegerField(
+        source="business_settings.delivery_fee_paise",
+        required=False,
+        min_value=0,
+    )
     subscription_status = serializers.CharField(source="subscription.status", read_only=True)
 
     class Meta:
@@ -219,6 +235,9 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
             "happy_hour_start_time",
             "happy_hour_end_time",
             "happy_hour_days",
+            "delivery_enabled",
+            "whatsapp_ordering_enabled",
+            "delivery_fee_paise",
             "created_at",
             "updated_at",
         )

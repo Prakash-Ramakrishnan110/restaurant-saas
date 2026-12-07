@@ -338,6 +338,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     () => (activeTenant as any)?.business_type || ""
   );
   const [allowsRoomService, setAllowsRoomService] = useState<boolean>(false);
+  const [deliveryEnabled, setDeliveryEnabled] = useState<boolean>(false);
   const [usesTables, setUsesTables] = useState<boolean>(() => {
     const tenant: any = activeTenant;
     if (!tenant) return true;
@@ -399,6 +400,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
         setBusinessType(bType || "");
         setVenueProfile(vProf || "");
         setAllowsRoomService(!!roomSvc);
+        setDeliveryEnabled(Boolean(res.data?.delivery_enabled));
         if (
           bType === "TEA_SHOP" ||
           bType === "BAKERY" ||
@@ -595,9 +597,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       venueProfile,
       usesTables,
       allowsRoomService,
+      deliveryEnabled,
       can,
     });
-  }, [activeTenant, user, businessType, venueProfile, usesTables, allowsRoomService, can]);
+  }, [activeTenant, user, businessType, venueProfile, usesTables, allowsRoomService, deliveryEnabled, can]);
 
   // Flattened items for command palette search
   const flatNavItems = useMemo(() => {

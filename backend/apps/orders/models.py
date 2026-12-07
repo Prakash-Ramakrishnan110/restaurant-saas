@@ -11,6 +11,15 @@ class OrderWorkflow(models.TextChoices):
     COUNTER_TOKEN = "COUNTER_TOKEN", "Counter Token"
     ROOM_SERVICE = "ROOM_SERVICE", "Room Service"
     BAR_TAB = "BAR_TAB", "Bar Tab"
+    DELIVERY = "DELIVERY", "Home Delivery"
+
+
+class DeliveryStatus(models.TextChoices):
+    NONE = "NONE", "Not Delivery"
+    PENDING_ASSIGN = "PENDING_ASSIGN", "Waiting for Rider"
+    ASSIGNED = "ASSIGNED", "Rider Assigned"
+    OUT_FOR_DELIVERY = "OUT_FOR_DELIVERY", "Out for Delivery"
+    DELIVERED = "DELIVERED", "Delivered"
 
 
 class OrderStatus(models.TextChoices):
@@ -27,6 +36,7 @@ class OrderStatus(models.TextChoices):
 class OrderSource(models.TextChoices):
     STAFF = "STAFF", "Staff"
     QR = "QR", "QR Code"
+    WHATSAPP = "WHATSAPP", "WhatsApp"
 
 
 class OrderPaymentStatus(models.TextChoices):
@@ -139,6 +149,25 @@ class Order(BranchOwnedModel):
     served_at = models.DateTimeField(null=True, blank=True)
     guest_label = models.CharField(max_length=20, blank=True, default="")
     guest_phone = models.CharField(max_length=20, blank=True, default="", db_index=True)
+    delivery_status = models.CharField(
+        max_length=24,
+        choices=DeliveryStatus.choices,
+        default=DeliveryStatus.NONE,
+        db_index=True,
+    )
+    delivery_address = models.TextField(blank=True, default="")
+    delivery_landmark = models.CharField(max_length=200, blank=True, default="")
+    delivery_otp = models.CharField(max_length=6, blank=True, default="")
+    assigned_rider = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="delivery_orders",
+    )
+    out_for_delivery_at = models.DateTimeField(null=True, blank=True)
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    cod_collected_paise = models.PositiveIntegerField(default=0)
     notes = models.TextField(blank=True, default="")
 
     class Meta:
