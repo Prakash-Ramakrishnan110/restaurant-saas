@@ -368,6 +368,41 @@ class OrderViewSet(viewsets.ModelViewSet):
         )
         return Response(OrderSerializer(updated).data, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=["post"], url_path="send-ready-whatsapp")
+    def send_ready_whatsapp(self, request: Request, pk: str | None = None) -> Response:
+        """Send Order Ready WhatsApp notification to the guest."""
+        from apps.orders.whatsapp_service import send_whatsapp_order_ready
+        from apps.tenants.models import BusinessSettings
+
+        order = self.get_object()
+        phone = str(
+            request.data.get("phone")
+            or getattr(order, "guest_phone", "")
+            or getattr(order, "customer_phone", "")
+            or ""
+        ).strip()
+        if not phone:
+            raise ValidationError({"phone": "Guest mobile number is required."})
+
+        biz = BusinessSettings.objects.filter(tenant=order.tenant).first()
+        restaurant_name = (
+            (getattr(biz, "display_name", "") or "").strip()
+            or (getattr(biz, "legal_name", "") or "").strip()
+            or order.tenant.name
+        )
+        guest_name = (
+            (getattr(order, "guest_label", "") or "").strip()
+            or (getattr(order, "customer_name", "") or "").strip()
+            or "Guest"
+        )
+        result = send_whatsapp_order_ready(
+            phone=phone,
+            guest_name=guest_name,
+            order_number=order.order_number,
+            restaurant_name=restaurant_name,
+        )
+        return Response(result, status=status.HTTP_200_OK)
+
 
 class KDSViewSet(viewsets.ReadOnlyModelViewSet):
     """Kitchen Display System real-time ticket queue."""
@@ -621,41 +656,6 @@ class BillingViewSet(viewsets.ViewSet):
         out_serializer = BillInvoiceSerializer(invoice)
         return Response(out_serializer.data, status=status.HTTP_201_CREATED)
 
-    @action(detail=True, methods=["post"], url_path="send-ready-whatsapp")
-    def send_ready_whatsapp(self, request: Request, pk: str | None = None) -> Response:
-        """Send Order Ready WhatsApp notification to the guest."""
-        from apps.orders.whatsapp_service import send_whatsapp_order_ready
-        from apps.tenants.models import BusinessSettings
-
-        order = self.get_object()
-        phone = str(
-            request.data.get("phone")
-            or getattr(order, "guest_phone", "")
-            or getattr(order, "customer_phone", "")
-            or ""
-        ).strip()
-        if not phone:
-            raise ValidationError({"phone": "Guest mobile number is required."})
-
-        biz = BusinessSettings.objects.filter(tenant=order.tenant).first()
-        restaurant_name = (
-            (getattr(biz, "display_name", "") or "").strip()
-            or (getattr(biz, "legal_name", "") or "").strip()
-            or order.tenant.name
-        )
-        guest_name = (
-            (getattr(order, "guest_label", "") or "").strip()
-            or (getattr(order, "customer_name", "") or "").strip()
-            or "Guest"
-        )
-        result = send_whatsapp_order_ready(
-            phone=phone,
-            guest_name=guest_name,
-            order_number=order.order_number,
-            restaurant_name=restaurant_name,
-        )
-        return Response(result, status=status.HTTP_200_OK)
-
     @action(detail=False, methods=["get"], url_path="invoices")
     def list_invoices(self, request: Request) -> Response:
         tenant = getattr(request, "tenant", None)
@@ -896,13 +896,17 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         gstin = (getattr(biz, "gstin", "") or "").strip()
 
         amount_rupees = f"{invoice.total_paise / 100:.2f}"
-        pdf_bytes = generate_80mm_invoice_pdf(
-            invoice,
-            restaurant_name=restaurant_name,
-            branch_name=branch_name,
-            address=address,
-            gstin=gstin,
-        )
+        pdf_bytes: bytes | None = None
+        try:
+            pdf_bytes = generate_80mm_invoice_pdf(
+                invoice,
+                restaurant_name=restaurant_name,
+                branch_name=branch_name,
+                address=address,
+                gstin=gstin,
+            )
+        except Exception:
+            pdf_bytes = None
         lines = list(invoice.snapshot_lines or [])
         item_preview = ", ".join(
             f"{row.get('quantity', 1)}x {row.get('item_name', 'Item')}"
