@@ -1182,7 +1182,37 @@ export const CustomersPage: React.FC = () => {
             </div>
 
             <div>
-              <label className="text-xs font-bold block mb-1">Offer Banner Image (Optional)</label>
+              <label className="text-xs font-bold block mb-1.5">Offer Banner Image (Optional)</label>
+              <div className="grid grid-cols-3 gap-2 mb-2.5">
+                {[
+                  { label: "Restaurant", src: "/offers/offer-restaurant.png", file: "offer-restaurant.png" },
+                  { label: "Tea Shop", src: "/offers/offer-teashop.png", file: "offer-teashop.png" },
+                  { label: "Festival", src: "/offers/offer-festival.png", file: "offer-festival.png" },
+                ].map((preset) => (
+                  <button
+                    key={preset.src}
+                    type="button"
+                    onClick={async () => {
+                      const resp = await fetch(preset.src);
+                      const blob = await resp.blob();
+                      const file = new File([blob], preset.file, { type: "image/png" });
+                      setOfferImage(file);
+                      if (offerImagePreview) URL.revokeObjectURL(offerImagePreview);
+                      setOfferImagePreview(preset.src);
+                    }}
+                    className={`rounded-lg border overflow-hidden text-left transition-all ${
+                      offerImagePreview === preset.src
+                        ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/40"
+                        : "border-border hover:border-[#FF6A00]/60"
+                    }`}
+                  >
+                    <img src={preset.src} alt={preset.label} className="w-full h-12 object-cover" />
+                    <span className="block px-1.5 py-0.5 text-[10px] font-semibold truncate bg-muted/40">
+                      {preset.label}
+                    </span>
+                  </button>
+                ))}
+              </div>
               <div className="flex items-center gap-3">
                 <input
                   type="file"
