@@ -888,14 +888,30 @@ def calculate_bill(
                         "subtotal_paise": it.subtotal_paise,
                         "course": it.course,
                         "seat_number": it.seat_number,
+                        "guest_label": order.guest_label,
+                        "guest_phone": order.guest_phone,
                     }
                 )
                 subtotal_paise += it.subtotal_paise
                 bucket = seat_buckets.setdefault(
-                    it.seat_number, {"items_count": 0, "subtotal_paise": 0}
+                    it.seat_number,
+                    {
+                        "items_count": 0,
+                        "subtotal_paise": 0,
+                        "guest_name": "",
+                        "guest_phone": "",
+                        "order_ids": [],
+                    },
                 )
                 bucket["items_count"] += int(it.quantity)
                 bucket["subtotal_paise"] += int(it.subtotal_paise)
+                if not bucket["guest_name"] and getattr(order, "guest_label", ""):
+                    bucket["guest_name"] = order.guest_label
+                if not bucket["guest_phone"] and getattr(order, "guest_phone", ""):
+                    bucket["guest_phone"] = order.guest_phone
+                oid_str = str(order.id)
+                if oid_str not in bucket["order_ids"]:
+                    bucket["order_ids"].append(oid_str)
 
         if is_hotel_room is None:
             table_type = (
@@ -989,7 +1005,7 @@ def calculate_bill(
             "tax_paise": tax_info["tax_paise"],
             "total_paise": tax_info["total_paise"],
         }
-        if by_seat:
+        if by_seat or any(k is not None for k in seat_buckets):
             ordered_keys = sorted(
                 seat_buckets.keys(),
                 key=lambda k: (1, 0) if k is None else (0, k),
@@ -997,7 +1013,13 @@ def calculate_bill(
             result["seat_subtotals"] = [
                 {
                     "seat_number": seat_key,
-                    "label": f"Customer {seat_key}" if seat_key is not None else "Table",
+                    "label": (
+                        seat_buckets[seat_key]["guest_name"]
+                        or (f"Customer {seat_key}" if seat_key is not None else "Table")
+                    ),
+                    "guest_name": seat_buckets[seat_key]["guest_name"],
+                    "guest_phone": seat_buckets[seat_key]["guest_phone"],
+                    "order_ids": seat_buckets[seat_key]["order_ids"],
                     "items_count": seat_buckets[seat_key]["items_count"],
                     "subtotal_paise": seat_buckets[seat_key]["subtotal_paise"],
                 }

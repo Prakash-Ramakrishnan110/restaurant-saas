@@ -148,6 +148,7 @@ export const BillingPage: React.FC = () => {
   const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
   const [mergeTargetSessionId, setMergeTargetSessionId] = useState<string>("");
   const [opsNotice, setOpsNotice] = useState<string | null>(null);
+  const [selectedSeat, setSelectedSeat] = useState<number | null>(null);
 
   // Stage D3: Guest Phone Lookup & Loyalty Points state
   const [guestSearchPhone, setGuestSearchPhone] = useState<string>("");
@@ -297,6 +298,7 @@ export const BillingPage: React.FC = () => {
 
   const handleSelectSession = (sId: string) => {
     setSelectedSessionId(sId);
+    setSelectedSeat(null);
     setApplyAcCharge(false);
     loadSessionBill(sId, false);
   };
@@ -320,12 +322,19 @@ export const BillingPage: React.FC = () => {
     ? (billData?.ac_charge_paise ?? billData?.default_ac_charge_paise ?? 0)
     : 0;
   const defaultAcChargePaise = billData?.default_ac_charge_paise ?? 0;
+  const activeSeatSubtotal =
+    selectedSeat !== null
+      ? (billData?.seat_subtotals || []).find((s) => s.seat_number === selectedSeat)
+      : undefined;
+  const effectiveSubtotalPaise = activeSeatSubtotal
+    ? activeSeatSubtotal.subtotal_paise
+    : billData?.subtotal_paise || 0;
   const discountedBasePaise = Math.max(
     0,
-    (billData?.subtotal_paise || 0) - totalDiscountPaise + acChargePaise
+    effectiveSubtotalPaise - totalDiscountPaise + acChargePaise
   );
   const grandTotalPaise =
-    totalDiscountPaise === 0 && billData?.total_paise !== undefined
+    !activeSeatSubtotal && totalDiscountPaise === 0 && billData?.total_paise !== undefined
       ? billData.total_paise
       : discountedBasePaise;
   const tenderedPaise = parseRupees(amountTendered) || grandTotalPaise;
@@ -363,15 +372,33 @@ export const BillingPage: React.FC = () => {
     setSettling(true);
     setErrorMessage(null);
     try {
-      const res = await ordersApi.settleBill(selectedSessionId, {
-        payment_method: paymentMethod,
-        amount_tendered_paise: tenderedPaise || grandTotalPaise,
-        discount_paise: discountPaise + couponDiscountPaise,
-        customer_id: matchedGuest?.id || null,
-        redeem_loyalty_points: matchedGuest && matchedGuest.consent_given ? redeemLoyaltyPoints : 0,
-        apply_ac_charge: applyAcCharge,
-        notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
-      });
+      const seatGroup =
+        selectedSeat !== null
+          ? (billData.seat_subtotals || []).find((s) => s.seat_number === selectedSeat)
+          : undefined;
+      const singleOrderId =
+        seatGroup && seatGroup.order_ids && seatGroup.order_ids.length === 1
+          ? seatGroup.order_ids[0]
+          : null;
+
+      const res = singleOrderId
+        ? await apiClient.post<BillInvoice>(`/orders/order/${singleOrderId}/settle/`, {
+            payment_method: paymentMethod,
+            amount_tendered_paise: tenderedPaise || seatGroup?.subtotal_paise || grandTotalPaise,
+            discount_paise: discountPaise + couponDiscountPaise,
+            apply_ac_charge: applyAcCharge,
+            notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
+          })
+        : await ordersApi.settleBill(selectedSessionId, {
+            payment_method: paymentMethod,
+            amount_tendered_paise: tenderedPaise || grandTotalPaise,
+            discount_paise: discountPaise + couponDiscountPaise,
+            customer_id: matchedGuest?.id || null,
+            redeem_loyalty_points:
+              matchedGuest && matchedGuest.consent_given ? redeemLoyaltyPoints : 0,
+            apply_ac_charge: applyAcCharge,
+            notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
+          });
 
       if (appliedCoupon) {
         await apiClient
@@ -381,14 +408,19 @@ export const BillingPage: React.FC = () => {
         setCouponInput("");
       }
 
-      const autoGuestPhone = (billData.guest_phone || matchedGuest?.phone || "").trim();
+      const autoGuestPhone = (
+        seatGroup?.guest_phone ||
+        billData.guest_phone ||
+        matchedGuest?.phone ||
+        ""
+      ).trim();
       setSettledInvoice(res.data);
       setReceiptIssuedCoupon(null);
       setReceiptIssuePhone(autoGuestPhone);
       setWaPhone(autoGuestPhone);
       setWaResult(null);
       setReceiptModalOpen(true);
-      if (billData.guest_phone && autoGuestPhone) {
+      if (autoGuestPhone && (seatGroup?.guest_phone || billData.guest_phone)) {
         apiClient
           .post(`/orders/invoices/${res.data.id}/send-whatsapp/`, { phone: autoGuestPhone })
           .then(() => {
@@ -1150,24 +1182,66 @@ export const BillingPage: React.FC = () => {
                   </div>
                 )}
 
+                {billData.seat_subtotals && billData.seat_subtotals.length > 0 && (
+                  <div className="space-y-1.5">
+                    <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                      Separated Guest Bills
+                    </div>
+                    <div className="flex flex-wrap gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedSeat(null)}
+                        className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                          selectedSeat === null
+                            ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                            : "bg-background text-foreground border-border hover:bg-muted"
+                        }`}
+                      >
+                        All Table ({formatRupees(billData.subtotal_paise)})
+                      </button>
+                      {billData.seat_subtotals.map((s) => (
+                        <button
+                          key={String(s.seat_number)}
+                          type="button"
+                          onClick={() => setSelectedSeat(s.seat_number)}
+                          className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                            selectedSeat === s.seat_number
+                              ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                              : "bg-background text-foreground border-border hover:bg-muted"
+                          }`}
+                        >
+                          {s.label} ({formatRupees(s.subtotal_paise)})
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
                 {/* Itemized Order Lines */}
                 <div className="space-y-2 max-h-52 overflow-y-auto pr-2">
-                  {(billData?.items || []).map((it, idx) => (
-                    <div
-                      key={idx}
-                      className="flex items-center justify-between text-xs py-1 border-b border-border/40 last:border-none"
-                    >
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-[#0B1F3B] dark:text-[#FF6A00]">
-                          {it.quantity}×
+                  {(billData?.items || [])
+                    .filter((it) => selectedSeat === null || it.seat_number === selectedSeat)
+                    .map((it, idx) => (
+                      <div
+                        key={idx}
+                        className="flex items-center justify-between text-xs py-1 border-b border-border/40 last:border-none"
+                      >
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-[#0B1F3B] dark:text-[#FF6A00]">
+                            {it.quantity}×
+                          </span>
+                          <span className="semibold text-foreground">{it.item_name}</span>
+                          {(it.guest_label || it.seat_number) && (
+                            <Badge variant="outline" className="text-[10px] px-1.5 py-0 font-bold">
+                              {it.guest_label || `Customer ${it.seat_number}`}
+                            </Badge>
+                          )}
+                        </div>
+                        <span className="font-extrabold font-mono text-foreground">
+                          {formatRupees(it.subtotal_paise)}
                         </span>
-                        <span className="semibold text-foreground">{it.item_name}</span>
                       </div>
-                      <span className="font-extrabold font-mono text-foreground">
-                        {formatRupees(it.subtotal_paise)}
-                      </span>
-                    </div>
-                  ))}
+                    ))}
                 </div>
 
                 {/* Financial Summary */}

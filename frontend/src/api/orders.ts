@@ -111,11 +111,16 @@ export interface BillItemSummary {
   subtotal_paise: number;
   course: string;
   seat_number?: number | null;
+  guest_label?: string;
+  guest_phone?: string;
 }
 
 export interface SeatSubtotal {
   seat_number: number | null;
   label: string;
+  guest_name?: string;
+  guest_phone?: string;
+  order_ids?: string[];
   items_count: number;
   subtotal_paise: number;
 }
