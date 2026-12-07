@@ -15,6 +15,7 @@ import {
   Bell,
   History,
   RotateCcw,
+  BadgePercent,
 } from "lucide-react";
 import { publicQrApi, PublicQRMenuResponse, PublicMenuItem, FoodType } from "../../api/publicQr";
 import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
@@ -26,6 +27,18 @@ import {
   pickLocalized,
   getCustomerInitialLang,
 } from "./publicQrStrings";
+
+function formatOfferDateRange(from?: string | null, until?: string | null): string {
+  const fmt = (iso: string) => {
+    const d = new Date(`${iso}T00:00:00`);
+    if (Number.isNaN(d.getTime())) return iso;
+    return d.toLocaleDateString("en-IN", { day: "numeric", month: "short" });
+  };
+  if (from && until) return `${fmt(from)} – ${fmt(until)}`;
+  if (until) return `Till ${fmt(until)}`;
+  if (from) return `From ${fmt(from)}`;
+  return "";
+}
 
 interface StoredCartItem {
   menu_item_id: string;
@@ -1204,13 +1217,12 @@ export const PublicQRPage: React.FC = () => {
                   )}
                 </h2>
                 {cat.offer_active && (
-                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-[11px] font-extrabold animate-pulse">
-                    <Sparkles className="h-3 w-3" />
-                    {cat.offer_label || `${cat.offer_discount_percent}% OFF`}
+                  <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-[11px] font-extrabold">
+                    <BadgePercent className="h-3.5 w-3.5" />
+                    <span>{cat.offer_label || `${cat.offer_discount_percent}% OFF`}</span>
                     {(cat.offer_valid_from || cat.offer_valid_until) && (
-                      <span className="font-semibold opacity-90">
-                        · {cat.offer_valid_from ? `${cat.offer_valid_from} → ` : "Till "}
-                        {cat.offer_valid_until || "Limited"}
+                      <span className="font-semibold opacity-85">
+                        · {formatOfferDateRange(cat.offer_valid_from, cat.offer_valid_until)}
                       </span>
                     )}
                   </span>
@@ -1253,22 +1265,22 @@ export const PublicQRPage: React.FC = () => {
                               </span>
                             )}
                           {item.is_festival_offer && (
-                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-xs font-extrabold animate-pulse">
-                              <Sparkles className="h-3 w-3" />
-                              {item.festival_offer_label || "Festival Offer"}
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-100 text-rose-800 dark:bg-rose-950/60 dark:text-rose-200 text-xs font-extrabold">
+                              <BadgePercent className="h-3 w-3" />
+                              {item.festival_offer_label || "Offer"}
                               {(item.festival_offer_discount_percent || 0) > 0
                                 ? ` · ${item.festival_offer_discount_percent}% OFF`
                                 : ""}
                             </span>
                           )}
                           {item.is_festival_offer &&
+                            !cat.offer_active &&
                             (item.festival_offer_valid_from || item.festival_offer_valid_until) && (
                               <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 dark:bg-amber-950/50 dark:text-amber-200 text-[11px] font-bold">
-                                {item.festival_offer_valid_from && item.festival_offer_valid_until
-                                  ? `${item.festival_offer_valid_from} to ${item.festival_offer_valid_until}`
-                                  : item.festival_offer_valid_until
-                                    ? `Valid till ${item.festival_offer_valid_until}`
-                                    : `From ${item.festival_offer_valid_from}`}
+                                {formatOfferDateRange(
+                                  item.festival_offer_valid_from,
+                                  item.festival_offer_valid_until
+                                )}
                               </span>
                             )}
                           {item.is_bestseller && (
