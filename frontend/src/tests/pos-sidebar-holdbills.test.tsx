@@ -162,7 +162,12 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
         });
       }
       if (url === "/menu/categories/") {
-        return Promise.resolve({ data: [{ id: "cat-1", name: "Tiffin" }] });
+        return Promise.resolve({
+          data: [
+            { id: "cat-1", name: "Tiffin" },
+            { id: "cat-2", name: "Biryani" },
+          ],
+        });
       }
       if (url === "/menu/items/") {
         return Promise.resolve({
@@ -170,11 +175,22 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
             {
               id: "item-dosa",
               name: "Ghee Roast Dosa",
-              category: { id: "cat-1", name: "Tiffin" },
+              category: "cat-1",
+              category_name: "Tiffin",
               base_price_paise: 14000,
               food_type: "VEG",
               is_active: true,
               image_thumb: "/media/catalog/dosa_thumb.webp",
+            },
+            {
+              id: "item-biryani",
+              name: "Chicken Biryani",
+              category: "cat-2",
+              category_name: "Biryani",
+              base_price_paise: 26000,
+              food_type: "NON_VEG",
+              is_active: true,
+              image_thumb: "/media/catalog/biryani_thumb.webp",
             },
           ],
         });
@@ -200,6 +216,23 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
 
     const img = await screen.findByAltText("Ghee Roast Dosa");
     expect(img).toHaveAttribute("src", "/media/catalog/dosa_thumb.webp");
+    expect(screen.getByAltText("Chicken Biryani")).toBeInTheDocument();
+    expect(screen.getByText("T1")).toBeInTheDocument();
+
+    // Category filter (API returns category UUID string)
+    fireEvent.click(screen.getByRole("button", { name: "Biryani" }));
+    expect(screen.getByText("Chicken Biryani")).toBeInTheDocument();
+    expect(screen.queryByText("Ghee Roast Dosa")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "All Items" }));
+    expect(screen.getByText("Ghee Roast Dosa")).toBeInTheDocument();
+
+    // Diet filter
+    const dietSelect = screen.getByLabelText("Filter menu by diet type");
+    fireEvent.change(dietSelect, { target: { value: "VEG" } });
+    expect(screen.getByText("Ghee Roast Dosa")).toBeInTheDocument();
+    expect(screen.queryByText("Chicken Biryani")).toBeNull();
+    fireEvent.change(dietSelect, { target: { value: "ALL" } });
+    expect(screen.getByText("Chicken Biryani")).toBeInTheDocument();
 
     // Add to cart and put on hold
     fireEvent.click(screen.getByLabelText("Add Ghee Roast Dosa to order"));

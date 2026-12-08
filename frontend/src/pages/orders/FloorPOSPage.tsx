@@ -76,7 +76,8 @@ interface MenuItemData {
   id: string;
   name: string;
   name_ta?: string;
-  category: { id: string; name: string };
+  category: string | { id: string; name: string } | null;
+  category_name?: string;
   base_price_paise: number;
   food_type: "VEG" | "NON_VEG" | "EGG" | "VEGAN";
   is_active: boolean;
@@ -840,14 +841,26 @@ export const FloorPOSPage: React.FC = () => {
 
   // Filtered menu items
   const filteredMenuItems = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
     return menuItems.filter((item) => {
-      if (selectedCategory !== "ALL" && item.category?.id !== selectedCategory) return false;
-      if (selectedFoodType !== "ALL" && item.food_type !== selectedFoodType) return false;
-      if (searchQuery.trim()) {
-        const q = searchQuery.toLowerCase();
-        const matchesName = item.name.toLowerCase().includes(q);
-        const matchesTa = item.name_ta?.toLowerCase().includes(q);
-        if (!matchesName && !matchesTa) return false;
+      if (selectedCategory !== "ALL") {
+        const itemCategoryId =
+          typeof item.category === "string" ? item.category : item.category?.id;
+        if (String(itemCategoryId ?? "") !== String(selectedCategory)) return false;
+      }
+      if (selectedFoodType !== "ALL") {
+        const itemFoodType = String(item.food_type || "").toUpperCase();
+        if (selectedFoodType === "VEG") {
+          if (itemFoodType !== "VEG" && itemFoodType !== "VEGAN") return false;
+        } else if (itemFoodType !== selectedFoodType) {
+          return false;
+        }
+      }
+      if (query) {
+        const matchesName = item.name.toLowerCase().includes(query);
+        const matchesTa = item.name_ta?.toLowerCase().includes(query);
+        const matchesCat = item.category_name?.toLowerCase().includes(query);
+        if (!matchesName && !matchesTa && !matchesCat) return false;
       }
       return true;
     });
@@ -2107,6 +2120,7 @@ export const FloorPOSPage: React.FC = () => {
                 <option value="VEG">Veg Only</option>
                 <option value="NON_VEG">Non-Veg</option>
                 <option value="EGG">Egg</option>
+                <option value="VEGAN">Vegan</option>
               </select>
             </div>
 
@@ -2139,88 +2153,109 @@ export const FloorPOSPage: React.FC = () => {
 
             {/* Menu Items Grid */}
             <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
-              {filteredMenuItems.map((item) => {
-                const isAvail = availabilityMap[item.id] !== false && item.is_active;
-                const imgSrc = item.image_thumb || item.image_card || item.image_original;
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => isAvail && addToCart(item)}
-                    className={`p-2.5 rounded-xl border flex flex-col justify-between min-h-[168px] transition-all cursor-pointer ${
-                      !isAvail
-                        ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
-                        : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
-                    }`}
+              {filteredMenuItems.length === 0 ? (
+                <div className="col-span-2 py-12 text-center border border-dashed border-border rounded-xl bg-muted/20 space-y-2">
+                  <p className="text-xs font-semibold text-muted-foreground">
+                    No dishes match the active category or diet filter.
+                  </p>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      setSelectedCategory("ALL");
+                      setSelectedFoodType("ALL");
+                      setSearchQuery("");
+                    }}
+                    className="h-8 text-xs font-bold"
                   >
-                    <div>
-                      <div className="relative h-24 w-full rounded-lg overflow-hidden bg-muted/40 border border-border/50 mb-2 flex items-center justify-center">
-                        {item.is_combo ? (
-                          <ComboImageCollage
-                            customImage={item.image_card || item.image_thumb}
-                            comboItems={item.combo_items || []}
-                            alt={item.name}
-                            className="w-full h-full"
-                          />
-                        ) : imgSrc ? (
-                          <img
-                            src={imgSrc}
-                            alt={item.name}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
-                            style={{
-                              objectPosition: `${item.image_focus_x ?? 50}% ${item.image_focus_y ?? 50}%`,
-                            }}
-                          />
-                        ) : (
-                          <Utensils className="h-6 w-6 text-muted-foreground/35" />
-                        )}
-                        <span
-                          className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs ${
-                            item.food_type === "VEG"
-                              ? "bg-emerald-100 text-emerald-800"
-                              : "bg-red-100 text-red-800"
-                          }`}
-                        >
-                          {item.food_type}
-                        </span>
-                        {!isAvail && (
-                          <span className="absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-destructive text-white shadow-xs">
-                            SOLD OUT
+                    Reset filters
+                  </Button>
+                </div>
+              ) : (
+                filteredMenuItems.map((item) => {
+                  const isAvail = availabilityMap[item.id] !== false && item.is_active;
+                  const imgSrc = item.image_thumb || item.image_card || item.image_original;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => isAvail && addToCart(item)}
+                      className={`p-2.5 rounded-xl border flex flex-col justify-between min-h-[168px] transition-all cursor-pointer ${
+                        !isAvail
+                          ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
+                          : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
+                      }`}
+                    >
+                      <div>
+                        <div className="relative h-24 w-full rounded-lg overflow-hidden bg-muted/40 border border-border/50 mb-2 flex items-center justify-center">
+                          {item.is_combo ? (
+                            <ComboImageCollage
+                              customImage={item.image_card || item.image_thumb}
+                              comboItems={item.combo_items || []}
+                              alt={item.name}
+                              className="w-full h-full"
+                            />
+                          ) : imgSrc ? (
+                            <img
+                              src={imgSrc}
+                              alt={item.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                              style={{
+                                objectPosition: `${item.image_focus_x ?? 50}% ${item.image_focus_y ?? 50}%`,
+                              }}
+                            />
+                          ) : (
+                            <Utensils className="h-6 w-6 text-muted-foreground/35" />
+                          )}
+                          <span
+                            className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs ${
+                              item.food_type === "VEG"
+                                ? "bg-emerald-100 text-emerald-800"
+                                : "bg-red-100 text-red-800"
+                            }`}
+                          >
+                            {item.food_type}
                           </span>
+                          {!isAvail && (
+                            <span className="absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-destructive text-white shadow-xs">
+                              SOLD OUT
+                            </span>
+                          )}
+                        </div>
+                        <h3 className="font-bold text-xs text-foreground line-clamp-1">
+                          {item.name}
+                        </h3>
+                        {item.name_ta && (
+                          <p className="text-[11px] text-muted-foreground line-clamp-1">
+                            {item.name_ta}
+                          </p>
                         )}
                       </div>
-                      <h3 className="font-bold text-xs text-foreground line-clamp-1">
-                        {item.name}
-                      </h3>
-                      {item.name_ta && (
-                        <p className="text-[11px] text-muted-foreground line-clamp-1">
-                          {item.name_ta}
-                        </p>
-                      )}
+                      <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
+                        {!isWaiter ? (
+                          <span className="font-extrabold text-sm text-[#0B1F3B] dark:text-[#FF6A00]">
+                            {formatRupees(item.base_price_paise)}
+                          </span>
+                        ) : (
+                          <span className="text-xs font-semibold text-muted-foreground">
+                            Tap to add
+                          </span>
+                        )}
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={`Add ${item.name} to order`}
+                          className="h-9 w-9 p-0 rounded-full"
+                          disabled={!isAvail}
+                        >
+                          <Plus className="h-4 w-4" />
+                        </Button>
+                      </div>
                     </div>
-                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
-                      {!isWaiter ? (
-                        <span className="font-extrabold text-sm text-[#0B1F3B] dark:text-[#FF6A00]">
-                          {formatRupees(item.base_price_paise)}
-                        </span>
-                      ) : (
-                        <span className="text-xs font-semibold text-muted-foreground">
-                          Tap to add
-                        </span>
-                      )}
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        aria-label={`Add ${item.name} to order`}
-                        className="h-9 w-9 p-0 rounded-full"
-                        disabled={!isAvail}
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
-                    </div>
-                  </div>
-                );
-              })}
+                  );
+                })
+              )}
             </div>
           </div>
 
