@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router-dom";
 import { AppShell } from "../components/layout/AppShell";
 import { FloorPOSPage } from "../pages/orders/FloorPOSPage";
 import { BillingPage } from "../pages/billing/BillingPage";
+import { VenueLayoutHubPage } from "../pages/venue/VenueLayoutHubPage";
 import { ThemeProvider } from "../context/ThemeContext";
 import * as AuthContextModule from "../context/AuthContext";
 import { apiClient } from "../api/client";
@@ -325,5 +326,56 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
     await waitFor(() => {
       expect(screen.queryByText("ON HOLD")).toBeNull();
     });
+  });
+
+  it("exposes both Tables and Counters & Tokens tabs in VenueLayoutHubPage for Bakery/Tea Shop venues", async () => {
+    vi.spyOn(AuthContextModule, "useAuth").mockReturnValue({
+      user: {
+        id: "u-1",
+        email: "owner@bakery.com",
+        full_name: "Bakery Owner",
+        is_platform_admin: false,
+      },
+      memberships: [],
+      activeTenant: {
+        tenant_id: "t-bakery-1",
+        tenant_name: "PP",
+        tenant_slug: "pp",
+        role: "OWNER",
+        is_active: true,
+        business_type: "BAKERY",
+        venue_profile: "QUICK_SERVICE",
+        branch_ids: ["b-1"],
+      },
+      activeRole: "OWNER",
+      permissions: ["*"],
+      mustChangePassword: false,
+      isLoading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      selectTenant: vi.fn(),
+      changePassword: vi.fn(),
+      can: () => true,
+    });
+
+    vi.mocked(apiClient.get).mockImplementation(((url: string) => {
+      if (url === "/business/") {
+        return Promise.resolve({ data: { business_type: "BAKERY" } });
+      }
+      return Promise.resolve({ data: [] });
+    }) as typeof apiClient.get);
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/venue"]}>
+          <VenueLayoutHubPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByRole("button", { name: /Switch to Tables/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /Switch to Counters & Tokens/i })
+    ).toBeInTheDocument();
   });
 });

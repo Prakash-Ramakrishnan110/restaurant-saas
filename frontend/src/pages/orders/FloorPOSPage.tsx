@@ -109,7 +109,7 @@ export const FloorPOSPage: React.FC = () => {
   const { activeTenant, user, activeRole } = useAuth();
   const isWaiter = activeRole === "WAITER";
 
-  const usesTables = useMemo(() => {
+  const profileUsesTables = useMemo(() => {
     const tenant = activeTenant as
       | (typeof activeTenant & {
           uses_tables?: boolean;
@@ -128,6 +128,7 @@ export const FloorPOSPage: React.FC = () => {
 
   // Data states
   const [tables, setTables] = useState<DiningTableItem[]>([]);
+  const usesTables = profileUsesTables || tables.length > 0;
   const [mySectionIds, setMySectionIds] = useState<string[]>([]);
   const [myShiftLabel, setMyShiftLabel] = useState<string>("");
   const [tableScope, setTableScope] = useState<"MINE" | "ALL">("MINE");

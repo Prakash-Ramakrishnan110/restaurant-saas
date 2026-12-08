@@ -73,17 +73,23 @@ export const VenueLayoutHubPage: React.FC = () => {
     businessType === "QUICK_SERVICE" ||
     venueProfile === "QUICK_SERVICE";
 
-  // Build adaptive tabs
+  // Build adaptive tabs — every venue can manage both Tables and Counters & Tokens (Parcel)
   const tabs: LayoutTab[] = useMemo(() => {
+    const countersTab: LayoutTab = {
+      id: "counters",
+      label: "Counters & Tokens",
+      description: "Fast-casual service counters, parcel pickup windows, and digital tokens",
+      icon: Zap,
+    };
+    const tablesTab: LayoutTab = {
+      id: "tables",
+      label: "Tables",
+      description: "Dine-in tables, huts, seat capacities, and live table status",
+      icon: Utensils,
+    };
+
     if (isQuickService) {
-      return [
-        {
-          id: "counters",
-          label: "Counters & Tokens",
-          description: "Fast-casual service counters, pickup windows, and digital tokens",
-          icon: Zap,
-        },
-      ];
+      return [countersTab, tablesTab];
     }
 
     if (isHotel) {
@@ -100,18 +106,12 @@ export const VenueLayoutHubPage: React.FC = () => {
           description: "Ground-floor restaurant, rooftop lounge, and banquet tables",
           icon: Utensils,
         },
+        countersTab,
       ];
     }
 
     // Restaurant, Café & Dhaba
-    return [
-      {
-        id: "tables",
-        label: "Tables",
-        description: "Dine-in tables, huts, seat capacities, and live table status",
-        icon: Utensils,
-      },
-    ];
+    return [tablesTab, countersTab];
   }, [isHotel, isQuickService]);
 
   // Determine active tab
