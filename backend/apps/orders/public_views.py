@@ -66,7 +66,7 @@ DEFAULT_QR_LIMITS: dict[str, int] = {
     "MAX_QTY_PER_LINE": 10,
     "MAX_LINE_NOTE_CHARS": 200,
     "MAX_ORDER_NOTE_CHARS": 300,
-    "MAX_OPEN_QR_ORDERS_PER_SESSION": 10,
+    "MAX_OPEN_QR_ORDERS_PER_SESSION": 3,
     "MAX_QR_ORDERS_PER_10_MIN": 10,
     "MAX_ORDER_TOTAL_PAISE": 1_000_000,
     "TRACKING_EXPIRE_HOURS": 12,
@@ -1142,46 +1142,49 @@ class PublicOrderReceiptView(APIView):
             tax_paise = 0
 
         # Strip notes, customer names, phone numbers, and staff data per public endpoint rules.
-        return Response(
-            {
-                "is_tax_invoice": is_tax_invoice,
-                "demo_notice": "" if is_tax_invoice else "BILL OF SUPPLY",
-                "display_name": display_name,
-                "legal_name": legal_name,
-                "gstin": gstin if is_tax_invoice else "",
-                "registered_address": registered_address if is_tax_invoice else "",
-                "logo_url": logo_url,
-                "branch_name": order.branch.name,
-                "order_number": order.order_number,
-                "invoice_number": invoice_number,
-                "target_label": target_label,
-                "token_number": order.token_number,
-                "payment_status": order.payment_status,
-                "payment_method": payment_method,
-                "settled_at": settled_at,
-                "subtotal_paise": inv_subtotal,
-                "discount_paise": discount_paise,
-                "tax_mode": tax_mode,
-                "tax_rate_percent": tax_rate_percent,
-                "taxable_paise": taxable_paise,
-                "cgst_paise": cgst_paise,
-                "sgst_paise": sgst_paise,
-                "tax_paise": tax_paise,
-                "total_paise": total_paise,
-                "items": [
-                    {
-                        "item_name": it.item_name,
-                        "variant_name": it.variant_name,
-                        "options": it.options_snapshot,
-                        "quantity": it.quantity,
-                        "unit_price_paise": it.unit_price_paise,
-                        "subtotal_paise": it.subtotal_paise,
-                    }
-                    for it in items
-                ],
-            },
-            status=status.HTTP_200_OK,
-        )
+        payload: dict[str, Any] = {
+            "is_tax_invoice": is_tax_invoice,
+            "demo_notice": "" if is_tax_invoice else "DEMO RECEIPT - NOT A TAX INVOICE",
+            "display_name": display_name,
+            "legal_name": legal_name,
+            "gstin": gstin if is_tax_invoice else "",
+            "registered_address": registered_address if is_tax_invoice else "",
+            "logo_url": logo_url,
+            "branch_name": order.branch.name,
+            "order_number": order.order_number,
+            "invoice_number": invoice_number,
+            "target_label": target_label,
+            "token_number": order.token_number,
+            "payment_status": order.payment_status,
+            "payment_method": payment_method,
+            "settled_at": settled_at,
+            "subtotal_paise": inv_subtotal,
+            "discount_paise": discount_paise,
+            "total_paise": total_paise,
+            "items": [
+                {
+                    "item_name": it.item_name,
+                    "variant_name": it.variant_name,
+                    "options": it.options_snapshot,
+                    "quantity": it.quantity,
+                    "unit_price_paise": it.unit_price_paise,
+                    "subtotal_paise": it.subtotal_paise,
+                }
+                for it in items
+            ],
+        }
+        if is_tax_invoice:
+            payload.update(
+                {
+                    "tax_mode": tax_mode,
+                    "tax_rate_percent": tax_rate_percent,
+                    "taxable_paise": taxable_paise,
+                    "cgst_paise": cgst_paise,
+                    "sgst_paise": sgst_paise,
+                    "tax_paise": tax_paise,
+                }
+            )
+        return Response(payload, status=status.HTTP_200_OK)
 
 
 class PublicQRReorderPreviewView(APIView):

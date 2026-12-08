@@ -293,6 +293,9 @@ def get_public_qr_code(token: str) -> Any | None:
         QRCode.unscoped.select_related(
             "tenant",
             "tenant__business_settings",
+            "branch",
+            "branch__tenant",
+            "branch__tenant__business_settings",
             "branch__capabilities",
             "table__section__service_area",
             "service_area",

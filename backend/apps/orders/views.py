@@ -185,7 +185,10 @@ class OrderViewSet(viewsets.ModelViewSet):
 
         date_param = self.request.query_params.get("date")
         if date_param:
-            qs = qs.filter(placed_at__date=date_param)
+            qs = qs.filter(
+                Q(placed_at__date=date_param)
+                | Q(placed_at__isnull=True, created_at__date=date_param)
+            )
 
         q = self.request.query_params.get("q")
         if q:
@@ -2527,17 +2530,17 @@ class WaiterActivityView(APIView):
         today_orders = list(
             Order.objects.filter(tenant=tenant, created_at__date=today)
             .exclude(status=OrderStatus.CANCELLED)
-            .values("placed_by_id", "total_paise")
+            .prefetch_related("items")
         )
 
         today_counts: dict[str, int] = {}
         today_sales: dict[str, int] = {}
-        for row in today_orders:
-            pid = row.get("placed_by_id")
+        for ord_obj in today_orders:
+            pid = ord_obj.placed_by_id
             if pid:
                 key = str(pid)
                 today_counts[key] = today_counts.get(key, 0) + 1
-                today_sales[key] = today_sales.get(key, 0) + int(row.get("total_paise") or 0)
+                today_sales[key] = today_sales.get(key, 0) + int(ord_obj.total_paise or 0)
 
         active_by_waiter: dict[str, list[dict[str, Any]]] = {}
         for sess in open_sessions:

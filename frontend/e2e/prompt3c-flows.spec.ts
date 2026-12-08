@@ -294,7 +294,7 @@ test.describe("Prompt 3C: Comprehensive Management Screens & Flows", () => {
     await page.waitForLoadState("networkidle");
 
     await expect(page.getByRole("heading", { name: "Dining Tables" })).toBeVisible();
-    await expect(page.getByRole("button", { name: /Bulk Create/i })).toBeVisible();
+    await expect(page.getByRole("button", { name: /Add Multiple Tables/i })).toBeVisible();
     await expect(page.getByText("T1", { exact: true })).toBeVisible();
     await expect(page.getByText("T2", { exact: true })).toBeVisible();
     await expect(page.getByText("T10", { exact: true })).toBeVisible();
@@ -307,7 +307,7 @@ test.describe("Prompt 3C: Comprehensive Management Screens & Flows", () => {
 
     await expect(page.getByRole("heading", { name: "Dining Tables" })).toBeVisible();
     await expect(page.getByRole("button", { name: /Add Table/i })).not.toBeVisible();
-    await expect(page.getByRole("button", { name: /Bulk Create/i })).not.toBeVisible();
+    await expect(page.getByRole("button", { name: /Add Multiple Tables/i })).not.toBeVisible();
     await expect(page.getByText("T1", { exact: true })).toBeVisible();
   });
 

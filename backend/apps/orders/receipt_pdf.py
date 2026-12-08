@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import io
+from decimal import Decimal
 from typing import Any
 
 from django.utils import timezone
@@ -151,8 +152,9 @@ def generate_80mm_invoice_pdf(
     tax_mode = str(getattr(invoice, "tax_mode", "INCLUSIVE") or "INCLUSIVE").upper()
     tax_paise = int(getattr(invoice, "tax_paise", 0) or 0)
     taxable_paise = int(getattr(invoice, "taxable_paise", 0) or 0)
-    tax_rate = float(getattr(invoice, "tax_rate_percent", 0) or 0)
-    half_rate = f"{tax_rate / 2:g}%" if tax_rate > 0 else ""
+    tax_rate = Decimal(str(getattr(invoice, "tax_rate_percent", 0) or 0))
+    half_rate_val = (tax_rate / Decimal("2")).normalize()
+    half_rate = f"{half_rate_val:f}".rstrip("0").rstrip(".") + "%" if tax_rate > 0 else ""
     incl_tag = " Incl." if tax_mode == "INCLUSIVE" else ""
 
     if tax_mode == "INCLUSIVE" and tax_paise > 0 and taxable_paise > 0:
@@ -172,8 +174,9 @@ def generate_80mm_invoice_pdf(
         )
         draw_kv(lbl, _fmt_rs(int(invoice.sgst_paise)))
     if tax_paise > 0 and int(invoice.cgst_paise or 0) == 0 and int(invoice.sgst_paise or 0) == 0:
+        rate_str = f"{tax_rate.normalize():f}".rstrip("0").rstrip(".")
         lbl = (
-            f"Tax ({tax_rate:g}%{incl_tag})"
+            f"Tax ({rate_str}%{incl_tag})"
             if tax_rate > 0
             else f"Tax{' (Incl.)' if incl_tag else ''}"
         )

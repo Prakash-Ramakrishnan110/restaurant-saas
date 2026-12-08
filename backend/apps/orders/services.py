@@ -867,7 +867,7 @@ def resolve_effective_item_offer(item: Any, today: datetime.date | None = None) 
         if 0 < fixed_p < base:
             eff = fixed_p
             if pct <= 0 and base > 0:
-                pct = int(round(((base - eff) * 100) / base))
+                pct = ((base - eff) * 100 + base // 2) // base
         elif 0 < pct < 100 and base > 0:
             eff = int(
                 (Decimal(base) * Decimal(100 - pct) / Decimal("100")).quantize(

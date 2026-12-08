@@ -369,7 +369,9 @@ def test_whatsapp_bill_receipt_send_and_validation(venue_test_setup, settings):
         order_workflow=OrderWorkflow.TABLE_SERVICE,
         items_data=[{"menu_item_id": str(vada.id), "quantity": 2}],
     )
-    invoice = settle_bill(table_session=session, payment_method=PaymentMethod.UPI)
+    invoice = settle_bill(
+        table_session=session, payment_method=PaymentMethod.UPI, payment_reference="UTR123456"
+    )
 
     # 1. Missing credentials -> 503
     settings.WHATSAPP_ACCESS_TOKEN = ""

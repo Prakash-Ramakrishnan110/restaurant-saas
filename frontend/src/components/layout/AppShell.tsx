@@ -452,7 +452,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     const branchId = activeTenant?.branch_ids?.[0];
     if (branchId) {
       cleanup = connectBranchLiveSync(branchId);
-    } else {
+    } else if (can("branch.view")) {
       void apiClient
         .get<any>("/branches/")
         .then((res) => {
@@ -466,7 +466,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => {
       if (cleanup) cleanup();
     };
-  }, [user, activeTenant?.tenant_id]);
+  }, [user, activeTenant?.tenant_id, can]);
 
   useLiveSync(() => {
     if (!user || user.is_platform_admin) return;

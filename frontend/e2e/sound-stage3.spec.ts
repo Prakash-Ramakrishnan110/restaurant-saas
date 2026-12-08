@@ -155,6 +155,15 @@ test.describe.serial("Stage 3 Sound & Notifications (Live Stack, Real Backend)",
             removeEventListener: () => {},
           },
         });
+        (window as unknown as { Audio: unknown }).Audio = class FakeAudio {
+          volume = 1;
+          onended: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          pause() {}
+          play() {
+            return Promise.reject(new Error("test-synth-fallback"));
+          }
+        };
       });
 
       attachApiErrorGuard(page, testInfo);
@@ -308,6 +317,15 @@ test.describe.serial("Stage 3 Sound & Notifications (Live Stack, Real Backend)",
             removeEventListener: () => {},
           },
         });
+        (window as unknown as { Audio: unknown }).Audio = class FakeAudio {
+          volume = 1;
+          onended: (() => void) | null = null;
+          onerror: (() => void) | null = null;
+          pause() {}
+          play() {
+            return Promise.reject(new Error("test-synth-fallback"));
+          }
+        };
       });
       attachApiErrorGuard(page, testInfo);
 

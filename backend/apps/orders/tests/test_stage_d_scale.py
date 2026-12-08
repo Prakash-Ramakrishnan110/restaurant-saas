@@ -319,6 +319,7 @@ def test_d3_guest_loyalty_points_earn_redeem_and_consent_enforcement(
         f"/api/v1/orders/billing/session/{sess.id}/settle/",
         {
             "payment_method": "UPI",
+            "payment_reference": "UTR123456",
             "customer_id": str(consented_guest.id),
             "redeem_loyalty_points": 40,
         },

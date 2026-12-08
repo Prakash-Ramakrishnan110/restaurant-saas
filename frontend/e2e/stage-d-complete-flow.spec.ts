@@ -151,6 +151,10 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     if (await guestInput.isVisible()) {
       await guestInput.fill("Arun");
     }
+    const phoneInput = page.locator("#guest-phone");
+    if (await phoneInput.isVisible()) {
+      await phoneInput.fill("9876543210");
+    }
     await page.getByRole("button", { name: /Place Order/i }).click();
     await page.waitForURL(/\/q\/.*\/o\/.*/);
     firstTrackingPath = new URL(page.url()).pathname;
@@ -164,6 +168,14 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     await page.goto(`/q/${encodeURIComponent(qrToken)}`);
     await page.getByRole("button", { name: /My orders/i }).click();
     await page.getByRole("button", { name: "Reorder" }).first().click();
+    const reorderGuestInput = page.locator("#guest-label");
+    if (await reorderGuestInput.isVisible() && !(await reorderGuestInput.inputValue())) {
+      await reorderGuestInput.fill("Arun");
+    }
+    const reorderPhoneInput = page.locator("#guest-phone");
+    if (await reorderPhoneInput.isVisible() && !(await reorderPhoneInput.inputValue())) {
+      await reorderPhoneInput.fill("9876543210");
+    }
     await page.getByRole("button", { name: /Place Order/i }).click();
     await page.waitForURL(/\/q\/.*\/o\/.*/);
 
@@ -297,7 +309,9 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
         timeout: 15000,
       });
       await expect(receiptPage.getByText("DEMO RECEIPT - NOT A TAX INVOICE")).toBeVisible();
-      await expect(receiptPage.getByRole("button", { name: /Save PDF \/ Print/i })).toBeVisible();
+      await expect(
+        receiptPage.getByRole("button", { name: /Download Bill|Save PDF \/ Print/i })
+      ).toBeVisible();
       await receiptPage.emulateMedia({ media: "print" });
       await expect(receiptPage.locator("header")).toBeHidden();
       await expect(receiptPage.locator("footer")).toBeHidden();

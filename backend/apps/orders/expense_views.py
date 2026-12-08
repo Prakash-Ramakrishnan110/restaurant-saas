@@ -12,10 +12,9 @@ from rest_framework.views import APIView
 from apps.accounts.models import User
 from apps.core.context import get_current_tenant
 from apps.orders.models import (
+    BillInvoice,
     DailyExpense,
     DailyExpenseCategory,
-    Order,
-    OrderPaymentStatus,
     PaymentMethod,
 )
 from apps.rbac.constants import Permission
@@ -90,15 +89,15 @@ class DailyExpenseListCreateView(APIView):
         day_start = timezone.make_aware(datetime.combine(target_date, time.min), tz)
         day_end = day_start + timedelta(days=1)
 
-        order_qs = Order.objects.filter(
+        inv_qs = BillInvoice.objects.filter(
             tenant=tenant,
-            payment_status=OrderPaymentStatus.PAID,
-            placed_at__gte=day_start,
-            placed_at__lt=day_end,
+            is_settled=True,
+            settled_at__gte=day_start,
+            settled_at__lt=day_end,
         )
         if branch:
-            order_qs = order_qs.filter(branch=branch)
-        sales_paise = int(order_qs.aggregate(total=Sum("total_paise"))["total"] or 0)
+            inv_qs = inv_qs.filter(branch=branch)
+        sales_paise = int(inv_qs.aggregate(total=Sum("total_paise"))["total"] or 0)
 
         return Response(
             {

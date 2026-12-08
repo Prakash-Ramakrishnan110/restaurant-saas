@@ -134,7 +134,11 @@ test.describe.serial("Stage 2 Token Slip, Token TV & Call (Live Stack, Real Back
       const fireBtn = staffPage.getByRole("button", { name: /Fire Order to Kitchen/i });
       await expect(fireBtn).toBeEnabled({ timeout: 10000 });
       const [postOrdResp] = await Promise.all([
-        staffPage.waitForResponse((r) => r.url().includes("/api/v1/orders/") && r.request().method() === "POST"),
+        staffPage.waitForResponse(
+          (r) =>
+            /\/api\/v1\/orders\/?$/.test(new URL(r.url()).pathname) &&
+            r.request().method() === "POST"
+        ),
         fireBtn.click(),
       ]);
       expect(postOrdResp.status()).toBe(201);
@@ -169,8 +173,8 @@ test.describe.serial("Stage 2 Token Slip, Token TV & Call (Live Stack, Real Back
       await tvPage.goto(`/tv/${encodeURIComponent(counterQrToken)}`);
       await expect(tvPage.getByTestId("tv-now-calling")).toBeVisible({ timeout: 15000 });
       await expect(tvPage.getByTestId("tv-now-calling")).toContainText(`#${readyOrd.token_number}`);
-      await expect(tvPage.getByTestId(`tv-ready-token-${readyOrd.token_number}`)).toBeVisible();
-      await expect(tvPage.getByTestId(`tv-preparing-token-${prepOrd.token_number}`)).toBeVisible();
+      await expect(tvPage.getByTestId(`tv-ready-token-${readyOrd.token_number}`).first()).toBeVisible();
+      await expect(tvPage.getByTestId(`tv-preparing-token-${prepOrd.token_number}`).first()).toBeVisible();
 
       if (testInfo.project.name === "chromium") {
         await tvPage.screenshot({

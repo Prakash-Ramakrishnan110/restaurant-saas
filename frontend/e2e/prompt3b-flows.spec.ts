@@ -225,7 +225,7 @@ test.describe("Prompt 3B: 8 Core E2E Flows", () => {
     const layoutHeader = page.getByText("Layout & Capacity");
     if (await layoutHeader.isVisible()) {
       // Step 4 Layout Card content specifically
-      const stepContent = await page.locator("div.max-w-4xl").innerText();
+      const stepContent = await page.locator("div.space-y-6.w-full").first().innerText();
       // Strict Invariant Assertion:
       // The word "table" or "மேஜை" MUST NOT appear in the counter layout UI
       expect(stepContent.toLowerCase()).not.toContain("table");

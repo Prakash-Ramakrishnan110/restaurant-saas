@@ -202,6 +202,8 @@ def test_branch_stream_websocket_auth_and_isolation(stage_c_env: dict[str, Any])
     async def fake_send_json(content: Any, close: bool = False) -> None:
         sent_frames.append(content)
 
+    consumer.authenticated = True
+    consumer.role = "OWNER"
     consumer.send_json = fake_send_json
     asyncio.run(consumer.receive_json({"type": "ping"}))
     assert sent_frames[0]["type"] == "pong"

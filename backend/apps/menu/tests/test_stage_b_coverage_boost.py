@@ -262,7 +262,10 @@ def test_menu_service_filename_matching_and_image_validation_branches(
 @pytest.mark.django_db
 def test_menu_views_gallery_bulk_photos_and_translations_endpoints(
     menu_boost_env: dict[str, Any],
+    monkeypatch: Any,
 ) -> None:
+    monkeypatch.setenv("GEMINI_API_KEY", "")
+    monkeypatch.setenv("TRANSLATION_API_KEY", "")
     tenant: Tenant = menu_boost_env["tenant"]
     owner_client: APIClient = menu_boost_env["owner_client"]
     waiter_client: APIClient = menu_boost_env["waiter_client"]

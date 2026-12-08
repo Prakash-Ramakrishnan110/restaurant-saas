@@ -366,6 +366,7 @@ def bulk_create_menu_items(
     tenant: Any,
     items_data: list[dict[str, Any]],
     user: Any = None,
+    create_missing_categories: bool = False,
 ) -> list[MenuItem]:
     """Bulk create menu items atomically (up to 100 items per request).
 
@@ -416,7 +417,7 @@ def bulk_create_menu_items(
                         cat = MenuCategory.objects.filter(tenant=tenant, id=cat_uuid).first()
                     except (ValueError, TypeError, AttributeError):
                         pass
-                    if not cat and not is_uuid_str:
+                    if not cat and not is_uuid_str and create_missing_categories:
                         next_order = MenuCategory.objects.filter(tenant=tenant).count()
                         cat = MenuCategory.objects.create(
                             tenant=tenant,

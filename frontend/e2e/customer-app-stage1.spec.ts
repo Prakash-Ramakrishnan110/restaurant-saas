@@ -158,6 +158,14 @@ test.describe.serial("Stage 1 Customer App (Live Stack, Real Backend)", () => {
       await guestPage.locator("article").filter({ hasText: "Add" }).first().click();
       await guestPage.getByRole("button", { name: /Add to order/i }).click();
       await guestPage.getByRole("button", { name: /View order/i }).click();
+      const guestLabelInput = guestPage.locator("#guest-label");
+      if (await guestLabelInput.isVisible()) {
+        await guestLabelInput.fill("Karthik");
+      }
+      const guestPhoneInput = guestPage.locator("#guest-phone");
+      if (await guestPhoneInput.isVisible()) {
+        await guestPhoneInput.fill("9876543210");
+      }
       await guestPage.getByRole("button", { name: /^Place order$/i }).click();
       await guestPage.waitForURL(new RegExp(`/q/${counterQrToken}/o/`), { timeout: 20000 });
 
@@ -221,7 +229,7 @@ test.describe.serial("Stage 1 Customer App (Live Stack, Real Backend)", () => {
 
       // Cashier settles the counter order via backend billing endpoint
       const settleRes = await foodieCtx.post(`orders/billing/order/${targetOrder.id}/settle/`, {
-        data: { payment_method: "UPI", discount_paise: 0 },
+        data: { payment_method: "UPI", payment_reference: "UTR123456", discount_paise: 0 },
       });
       expect(settleRes.ok()).toBeTruthy();
 
@@ -231,7 +239,9 @@ test.describe.serial("Stage 1 Customer App (Live Stack, Real Backend)", () => {
         timeout: 15000,
       });
       await expect(guestPage.getByText("DEMO RECEIPT - NOT A TAX INVOICE")).toBeVisible();
-      await expect(guestPage.getByRole("button", { name: /Save PDF \/ Print/i })).toBeVisible();
+      await expect(
+        guestPage.getByRole("button", { name: /Download Bill|Save PDF \/ Print/i })
+      ).toBeVisible();
       await guestPage.screenshot({ path: path.join(SCREENSHOT_DIR, "paid-receipt.png") });
 
       // Dark mode verification on paid receipt

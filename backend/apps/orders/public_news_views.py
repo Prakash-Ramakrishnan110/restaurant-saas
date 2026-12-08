@@ -116,7 +116,8 @@ def _parse_rss_xml(xml_bytes: bytes) -> list[dict[str, str]]:
     root = ET.fromstring(xml_bytes)
     items: list[dict[str, str]] = []
     for item_el in root.findall(".//item")[:MAX_NEWS_ITEMS]:
-        raw_title = _clean_text(item_el.findtext("title"))
+        title_el = item_el.find("title")
+        raw_title = _clean_text("".join(title_el.itertext()) if title_el is not None else "")
         link = _clean_text(item_el.findtext("link"))
         pub_date = _clean_text(item_el.findtext("pubDate"))
         source_el = item_el.find("source")

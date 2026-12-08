@@ -506,7 +506,9 @@ def test_qr_kill_switch_pauses_public_ordering_and_service_requests(stabilisatio
     from apps.venues.models import BranchCapabilities, QRCode
 
     env = stabilisation_env
-    caps, _ = BranchCapabilities.objects.get_or_create(branch=env["branch"])
+    caps, _ = BranchCapabilities.objects.get_or_create(
+        branch=env["branch"], defaults={"tenant": env["tenant"]}
+    )
     caps.allows_qr_ordering = False
     caps.save(update_fields=["allows_qr_ordering"])
 
@@ -515,6 +517,7 @@ def test_qr_kill_switch_pauses_public_ordering_and_service_requests(stabilisatio
         branch=env["branch"],
         target_type="TABLE",
         table=env["table"],
+        public_token=f"tok-kill-{uuid.uuid4().hex[:8]}",
         is_active=True,
     )
     anon = APIClient()

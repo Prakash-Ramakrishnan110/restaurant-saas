@@ -79,7 +79,9 @@ def test_tax_inclusive_and_exclusive_food_and_hotel_room_gst():
     assert calc_exc["tax_paise"] == 525
     assert calc_exc["total_paise"] == 11025
 
-    inv_food = settle_bill(sess_food, payment_method=PaymentMethod.UPI)
+    inv_food = settle_bill(
+        sess_food, payment_method=PaymentMethod.UPI, payment_reference="UTR123456"
+    )
     assert inv_food.tax_paise == 525
     assert inv_food.total_paise == 11025
 

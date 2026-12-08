@@ -63,15 +63,22 @@ def test_ws_security_url_token_rejected_ticket_auth_roles_limits_and_privacy():
         connected_evt = await k_comm.receive_json_from(timeout=2)
         assert connected_evt["type"] == "connected"
 
-        # Send disallowed event (stock.alert) directly to consumer -> kitchen must NOT receive
-        await k_comm.application_instance.branch_event(
-            {"event_type": "stock.alert", "payload": {"item_id": "1"}}
+        # Send disallowed event (stock.alert) via channel layer -> kitchen must NOT receive
+        from channels.layers import get_channel_layer
+
+        channel_layer = get_channel_layer()
+        group_name = f"branch_{tenant_a.id}_{branch_a.id}"
+        await channel_layer.group_send(
+            group_name,
+            {"type": "branch.event", "event_type": "stock.alert", "payload": {"item_id": "1"}},
         )
         assert await k_comm.receive_nothing(timeout=0.2)
 
         # Send allowed event with sentinel PII -> only safe keys delivered
-        await k_comm.application_instance.branch_event(
+        await channel_layer.group_send(
+            group_name,
             {
+                "type": "branch.event",
                 "event_type": "order.created",
                 "payload": {
                     "order_id": "ord-42",
@@ -80,7 +87,7 @@ def test_ws_security_url_token_rejected_ticket_auth_roles_limits_and_privacy():
                     "notes": "SENTINEL_PREP_NOTE",
                     "total_paise": 99900,
                 },
-            }
+            },
         )
         evt = await k_comm.receive_json_from(timeout=2)
         assert evt["type"] == "order.created"

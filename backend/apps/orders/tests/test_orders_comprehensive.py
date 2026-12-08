@@ -357,7 +357,9 @@ def test_concurrency_20_threads_order_and_invoice_numbers(comp_env):
     # Settle all 20 counter orders concurrently
     def settle_one_order(order_obj: Order):
         try:
-            return settle_order_bill(order_obj, payment_method=PaymentMethod.UPI)
+            return settle_order_bill(
+                order_obj, payment_method=PaymentMethod.UPI, payment_reference="UTR123456"
+            )
         finally:
             connection.close()
 
@@ -457,7 +459,7 @@ def test_today_report_calculations(comp_env):
         order_workflow=OrderWorkflow.COUNTER_TOKEN,
         items_data=[{"menu_item_id": env["item_tea"].id, "quantity": 2}],
     )
-    settle_order_bill(o2, payment_method=PaymentMethod.UPI)
+    settle_order_bill(o2, payment_method=PaymentMethod.UPI, payment_reference="UTR123456")
 
     report = get_today_report(env["tenant_a"], env["branch_a"])
     assert report["sales_paise"] == 19500
@@ -650,7 +652,11 @@ def test_order_viewset_filters_and_billing_session_api(comp_env):
     # 4. Settle session bill via BillingViewSet
     res_settle = client.post(
         f"/api/v1/orders/billing/session/{env['session_1'].id}/settle/",
-        {"payment_method": PaymentMethod.UPI, "amount_tendered_paise": 4500},
+        {
+            "payment_method": PaymentMethod.UPI,
+            "payment_reference": "UTR123456",
+            "amount_tendered_paise": 4500,
+        },
         format="json",
     )
     assert res_settle.status_code in [status.HTTP_200_OK, status.HTTP_201_CREATED]

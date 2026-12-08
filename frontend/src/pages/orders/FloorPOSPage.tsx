@@ -682,7 +682,7 @@ export const FloorPOSPage: React.FC = () => {
 
       setSuccessToast(
         usesTables
-          ? `Sent to kitchen. Order #${createdRes.data?.order_number || ""}`
+          ? `Order fired to kitchen! Order #${createdRes.data?.order_number || ""}`
           : `Counter Order fired for Token #${assignedToken ?? counterToken}!`
       );
       if (createdRes.data?.id) {

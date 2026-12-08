@@ -210,7 +210,9 @@ def test_receipt_gated_until_payment_and_role_matrix(stage1_fixture):
     assert anon.get(receipt_url).status_code == status.HTTP_403_FORBIDDEN
 
     # Cashier settles bill -> show_bill=True & receipt 200 with DEMO notice, no PII/notes/tax
-    invoice = settle_bill(session, payment_method="UPI", user_membership=cashier_m)
+    invoice = settle_bill(
+        session, payment_method="UPI", payment_reference="UTR123456", user_membership=cashier_m
+    )
     tr_paid = anon.get(f"/api/v1/public/orders/{order.tracking_token}/")
     assert tr_paid.status_code == status.HTTP_200_OK
     assert tr_paid.data["show_bill"] is True

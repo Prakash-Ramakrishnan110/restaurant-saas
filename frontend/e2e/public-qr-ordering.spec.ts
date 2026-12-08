@@ -5,6 +5,17 @@ import fs from "fs";
 
 const SCREENSHOT_DIR = path.resolve(process.cwd(), "../docs/evidence/qr-ordering");
 
+async function fillGuestCheckoutFields(page: any, label: string = "Priya", phone: string = "9876543210") {
+  const nameInput = page.locator("#guest-label");
+  if (await nameInput.isVisible()) {
+    await nameInput.fill(label);
+  }
+  const phoneInput = page.locator("#guest-phone");
+  if (await phoneInput.isVisible()) {
+    await phoneInput.fill(phone);
+  }
+}
+
 async function getOwnerApiContext(): Promise<APIRequestContext> {
   const apiCtx = await request.newContext({
     baseURL: "http://127.0.0.1:8000/api/v1/",
@@ -175,6 +186,7 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await fillGuestCheckoutFields(page);
       await page.getByRole("button", { name: /^Place order$/i }).dblclick();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Items in your order")).toBeVisible({ timeout: 15000 });
@@ -272,6 +284,7 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
 
       await page.getByRole("button", { name: /View order/i }).click();
       await expect(page.getByRole("dialog", { name: /Your order/i })).toBeVisible();
+      await fillGuestCheckoutFields(page);
       await page.screenshot({ path: path.join(SCREENSHOT_DIR, "cart.png") });
 
       const cdp = await customerContext.newCDPSession(page);
@@ -316,6 +329,7 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await fillGuestCheckoutFields(page);
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Waiting for staff to confirm")).toBeVisible({
@@ -377,6 +391,7 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await fillGuestCheckoutFields(page);
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Waiting for staff to confirm")).toBeVisible({
@@ -427,6 +442,7 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await fillGuestCheckoutFields(page);
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Please pay at the counter to start your order")).toBeVisible({

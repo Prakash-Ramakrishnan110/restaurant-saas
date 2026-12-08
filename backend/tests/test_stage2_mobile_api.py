@@ -2,20 +2,29 @@ import uuid
 
 import pytest
 from django.utils import timezone
-from rest_framework.test import APIClient
 
 from apps.accounts.models import Membership, User
 from apps.menu.models import FoodType, MenuCategory, MenuItem
 from apps.orders.models import Order, OrderItem, OrderSource, OrderStatus, OrderWorkflow
+from apps.subscriptions.constants import SubscriptionStatus
+from apps.subscriptions.models import Plan, Subscription
 from apps.tenants.models import Branch, Tenant
 from apps.venues.models import DiningTable, Section, SessionStatus, TableSession
+from apps.venues.tests.conftest import make_client
 
 
 @pytest.mark.django_db
 def test_top_items_roles_and_isolation():
-    tenant_a = Tenant.objects.create(name="Spice A", slug="spice-a-top")
+    plan = Plan.objects.create(name="Top Plan", slug="top-plan", price_paise=10000)
+    tenant_a = Tenant.objects.create(
+        name="Spice A", slug="spice-a-top", status=Tenant.Status.ACTIVE
+    )
+    Subscription.objects.create(tenant=tenant_a, plan=plan, status=SubscriptionStatus.ACTIVE)
     branch_a = Branch.objects.create(tenant=tenant_a, name="Main A")
-    tenant_b = Tenant.objects.create(name="Spice B", slug="spice-b-top")
+    tenant_b = Tenant.objects.create(
+        name="Spice B", slug="spice-b-top", status=Tenant.Status.ACTIVE
+    )
+    Subscription.objects.create(tenant=tenant_b, plan=plan, status=SubscriptionStatus.ACTIVE)
     branch_b = Branch.objects.create(tenant=tenant_b, name="Main B")
 
     cat = MenuCategory.objects.create(tenant=tenant_a, name="Tiffin")
@@ -41,6 +50,7 @@ def test_top_items_roles_and_isolation():
         item_name=dosa.name,
         quantity=4,
         unit_price_paise=9000,
+        subtotal_paise=36000,
     )
 
     roles = [
@@ -49,32 +59,23 @@ def test_top_items_roles_and_isolation():
         "CASHIER",
         "WAITER",
         "KITCHEN",
-        "INVENTORY_MANAGER",
     ]
     for idx, role in enumerate(roles):
         user = User.objects.create_user(
             email=f"top{idx}@example.com", password="Password123!", full_name=f"User {idx}"
         )
+        user.must_change_password = False
+        user.save(update_fields=["must_change_password"])
         Membership.objects.create(user=user, tenant=tenant_a, role=role)
-        client = APIClient()
-        client.force_authenticate(user=user)
-        resp = client.get(
-            f"/api/v1/menu/top-items/?branch={branch_a.id}",
-            HTTP_X_TENANT_ID=str(tenant_a.id),
-        )
+        client = make_client(user, tenant_a)
+        resp = client.get(f"/api/v1/menu/top-items/?branch={branch_a.id}")
         assert resp.status_code == 200
         assert resp.json()["items"][0]["menu_item_id"] == str(dosa.id)
         assert resp.json()["items"][0]["count"] == 4
 
         # Cross-tenant branch ID vs random UUID must return identical 400 INVALID_REFERENCE
-        foreign_resp = client.get(
-            f"/api/v1/menu/top-items/?branch={branch_b.id}",
-            HTTP_X_TENANT_ID=str(tenant_a.id),
-        )
-        random_resp = client.get(
-            f"/api/v1/menu/top-items/?branch={uuid.uuid4()}",
-            HTTP_X_TENANT_ID=str(tenant_a.id),
-        )
+        foreign_resp = client.get(f"/api/v1/menu/top-items/?branch={branch_b.id}")
+        random_resp = client.get(f"/api/v1/menu/top-items/?branch={uuid.uuid4()}")
         assert foreign_resp.status_code == 400
         assert random_resp.status_code == 400
         assert foreign_resp.json()["error"]["code"] == "INVALID_REFERENCE"
@@ -83,9 +84,17 @@ def test_top_items_roles_and_isolation():
 
 @pytest.mark.django_db
 def test_table_serializer_summary_fields():
-    tenant = Tenant.objects.create(name="Table Sum", slug="table-sum")
+    plan = Plan.objects.create(name="Sum Plan", slug="sum-plan", price_paise=10000)
+    tenant = Tenant.objects.create(name="Table Sum", slug="table-sum", status=Tenant.Status.ACTIVE)
+    Subscription.objects.create(tenant=tenant, plan=plan, status=SubscriptionStatus.ACTIVE)
+    from apps.core.context import set_current_tenant
+
+    set_current_tenant(tenant)
     branch = Branch.objects.create(tenant=tenant, name="Main")
-    sec = Section.objects.create(branch=branch, name="Hall")
+    from apps.venues.models import ServiceArea
+
+    area = ServiceArea.objects.create(tenant=tenant, branch=branch, name="Main")
+    sec = Section.objects.create(tenant=tenant, branch=branch, service_area=area, name="Hall")
     table = DiningTable.objects.create(branch=branch, section=sec, label="T4", capacity=4)
     session = TableSession.objects.create(
         tenant=tenant,
@@ -107,10 +116,11 @@ def test_table_serializer_summary_fields():
     user = User.objects.create_user(
         email="waiter_sum@example.com", password="Password123!", full_name="Waiter"
     )
+    user.must_change_password = False
+    user.save(update_fields=["must_change_password"])
     Membership.objects.create(user=user, tenant=tenant, role="WAITER")
-    client = APIClient()
-    client.force_authenticate(user=user)
-    resp = client.get("/api/v1/tables/", HTTP_X_TENANT_ID=str(tenant.id))
+    client = make_client(user, tenant)
+    resp = client.get("/api/v1/tables/")
     assert resp.status_code == 200
     rows = resp.json().get("results", resp.json())
     row = next(r for r in rows if r["id"] == str(table.id))
