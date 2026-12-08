@@ -180,6 +180,7 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
               base_price_paise: 14000,
               food_type: "VEG",
               is_active: true,
+              image_card: "/media/catalog/dosa_card.webp",
               image_thumb: "/media/catalog/dosa_thumb.webp",
             },
             {
@@ -215,7 +216,7 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
     );
 
     const img = await screen.findByAltText("Ghee Roast Dosa");
-    expect(img).toHaveAttribute("src", "/media/catalog/dosa_thumb.webp");
+    expect(img).toHaveAttribute("src", "/media/catalog/dosa_card.webp");
     expect(screen.getByAltText("Chicken Biryani")).toBeInTheDocument();
     expect(screen.getByText("T1")).toBeInTheDocument();
 
