@@ -68,7 +68,12 @@ async function secureGet(key: string): Promise<string | null> {
   }
   try {
     const val = await SecureStorage.get(key);
-    return typeof val === "string" ? val : null;
+    if (typeof val === "string") return val;
+  } catch {
+    // Fall back to localStorage if Keystore/store is corrupted or unavailable
+  }
+  try {
+    return typeof localStorage !== "undefined" ? localStorage.getItem(key) : null;
   } catch {
     return null;
   }
@@ -79,7 +84,25 @@ async function secureSet(key: string, value: string): Promise<void> {
     await window.__SMF_NATIVE_SHIM__.secureStorage.set(key, value);
     return;
   }
-  await SecureStorage.set(key, value);
+  try {
+    await SecureStorage.set(key, value);
+    return;
+  } catch {
+    // Self-heal corrupted Android Keystore / EncryptedSharedPreferences ("invalid format")
+    try {
+      await SecureStorage.clear();
+      await SecureStorage.set(key, value);
+      return;
+    } catch {
+      try {
+        if (typeof localStorage !== "undefined") {
+          localStorage.setItem(key, value);
+        }
+      } catch {
+        // Ignore storage fallback errors
+      }
+    }
+  }
 }
 
 async function secureRemove(key: string): Promise<void> {
@@ -90,7 +113,14 @@ async function secureRemove(key: string): Promise<void> {
   try {
     await SecureStorage.remove(key);
   } catch {
-    // Ignore missing key
+    // Ignore missing/corrupted key
+  }
+  try {
+    if (typeof localStorage !== "undefined") {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    // Ignore storage errors
   }
 }
 
