@@ -4,6 +4,74 @@
  */
 
 export interface paths {
+    "/api/v1/admin/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Super Admin inbox for tenant plan upgrade and renewal requests. */
+        get: operations["admin_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/requests/{id}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve and immediately activate a tenant's requested plan and billing cycle. */
+        post: operations["admin_requests_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/requests/{id}/reject/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reject a tenant's plan upgrade or renewal request. */
+        post: operations["admin_requests_reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/admin/tenants/{id}/subscription/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Super Admin quick-action endpoint to change a tenant's plan, cycle, or validity dates. */
+        post: operations["admin_tenants_subscription_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/announcements/": {
         parameters: {
             query?: never;
@@ -393,6 +461,91 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customers/coupons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        get: operations["customers_coupons_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/issue-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        post: operations["customers_issue_coupon_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/lookup-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        get: operations["customers_lookup_coupon_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/redeem-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        post: operations["customers_redeem_coupon_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/send-whatsapp-offer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send Festival / Special Offer WhatsApp message to one phone or selected guests. */
+        post: operations["customers_send_whatsapp_offer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/devices/": {
         parameters: {
             query?: never;
@@ -544,6 +697,40 @@ export interface paths {
         get: operations["inventory_alerts_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/catalog/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Search and browse the bundled universal Stock Library catalog. */
+        get: operations["inventory_catalog_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/inventory/catalog/{catalog_code}/add/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add a Stock Library catalog item into the tenant's active inventory. */
+        post: operations["inventory_catalog_add_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1128,6 +1315,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/{id}/receipt-pdf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Download the 80mm thermal receipt PDF for an invoice. */
+        get: operations["invoices_receipt_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices/{id}/refunds/": {
         parameters: {
             query?: never;
@@ -1140,6 +1344,23 @@ export interface paths {
         put?: never;
         /** @description Authoritative Invoices directory, detail, and append-only refund endpoints. */
         post: operations["invoices_refunds_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{id}/send-whatsapp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp Cloud API. */
+        post: operations["invoices_send_whatsapp_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1651,6 +1872,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/menu/top-items/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Returns up to 8 most-ordered menu item IDs and counts in the last 14 days. */
+        get: operations["menu_top_items_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/menu/translations/": {
         parameters: {
             query?: never;
@@ -1681,6 +1919,24 @@ export interface paths {
         put?: never;
         /** @description Stage B2: Language registry & OWNER/BRANCH_MANAGER translation workflow. */
         post: operations["menu_translations_publish_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/menu/translations/publish-all/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Stage B2: Language registry & OWNER/BRANCH_MANAGER translation workflow. */
+        get: operations["menu_translations_publish_all_retrieve"];
+        put?: never;
+        /** @description Stage B2: Language registry & OWNER/BRANCH_MANAGER translation workflow. */
+        post: operations["menu_translations_publish_all_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1816,6 +2072,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/assign-rider/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Assign a delivery boy to an order and generate a 4-digit delivery OTP (non-WA). */
+        post: operations["orders_assign_rider_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{id}/call/": {
         parameters: {
             query?: never;
@@ -1844,6 +2117,23 @@ export interface paths {
         put?: never;
         /** @description Production ViewSet for placing, tracking, serving, and cancelling orders. */
         post: operations["orders_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/complete-delivery/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Complete delivery checking 4-digit HMAC delivery code (5-try lock & manager override). */
+        post: operations["orders_complete_delivery_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1884,6 +2174,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/{id}/send-ready-whatsapp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send Order Ready WhatsApp notification to the guest. */
+        post: operations["orders_send_ready_whatsapp_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/{id}/serve/": {
         parameters: {
             query?: never;
@@ -1895,6 +2202,23 @@ export interface paths {
         put?: never;
         /** @description Production ViewSet for placing, tracking, serving, and cancelling orders. */
         post: operations["orders_serve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/{id}/start-delivery/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Mark order Out for Delivery, generating 4-digit HMAC code for WhatsApp orders. */
+        post: operations["orders_start_delivery_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2037,6 +2361,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/billing/upi-manual-report/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Daily 'UPI confirmed by hand' report + manager alert (>10/hr without reference) + safe CSV. */
+        get: operations["orders_billing_upi_manual_report_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/customers/": {
         parameters: {
             query?: never;
@@ -2087,6 +2428,160 @@ export interface paths {
         /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
         post: operations["orders_customers_loyalty_create"];
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/customers/coupons/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        get: operations["orders_customers_coupons_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/customers/issue-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        post: operations["orders_customers_issue_coupon_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/customers/lookup-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        get: operations["orders_customers_lookup_coupon_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/customers/redeem-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Customer CRM directory for guest preferences, visit counts, and consent (H-24). */
+        post: operations["orders_customers_redeem_coupon_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/customers/send-whatsapp-offer/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send Festival / Special Offer WhatsApp message to one phone or selected guests. */
+        post: operations["orders_customers_send_whatsapp_offer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/delivery-queue/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Return active delivery orders and today's completed summary for rider or manager. */
+        get: operations["orders_delivery_queue_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/delivery-riders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List active staff members eligible for delivery assignment (DELIVERY role first). */
+        get: operations["orders_delivery_riders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/expenses/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List or record daily petty-cash & vendor expenses with daily net profit summary. */
+        get: operations["orders_expenses_retrieve"];
+        put?: never;
+        /** @description List or record daily petty-cash & vendor expenses with daily net profit summary. */
+        post: operations["orders_expenses_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/expenses/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** @description Delete a daily expense entry. */
+        delete: operations["orders_expenses_destroy"];
         options?: never;
         head?: never;
         patch?: never;
@@ -2194,6 +2689,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/invoices/{id}/receipt-pdf/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Download the 80mm thermal receipt PDF for an invoice. */
+        get: operations["orders_invoices_receipt_pdf_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/orders/invoices/{id}/refunds/": {
         parameters: {
             query?: never;
@@ -2206,6 +2718,23 @@ export interface paths {
         put?: never;
         /** @description Authoritative Invoices directory, detail, and append-only refund endpoints. */
         post: operations["orders_invoices_refunds_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/invoices/{id}/send-whatsapp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp Cloud API. */
+        post: operations["orders_invoices_send_whatsapp_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2274,6 +2803,126 @@ export interface paths {
         put?: never;
         /** @description Kitchen Display System real-time ticket queue. */
         post: operations["orders_kds_bump_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/loyalty/cards/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description List or search customer Digital Stamp Cards for staff counter/CRM use. */
+        get: operations["orders_loyalty_cards_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/loyalty/cards/{card_code}/stamp/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Add +1 stamp or redeem a milestone reward on a customer's Digital Stamp Card. */
+        post: operations["orders_loyalty_cards_stamp_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/loyalty/program/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description View or configure the tenant's Digital Loyalty Stamp Card program. */
+        get: operations["orders_loyalty_program_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description View or configure the tenant's Digital Loyalty Stamp Card program. */
+        patch: operations["orders_loyalty_program_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/orders/public/loyalty/{tenant_slug}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public landing info for a restaurant's Digital Loyalty Stamp Card QR. */
+        get: operations["orders_public_loyalty_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/public/loyalty/{tenant_slug}/join/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Public guest signup / lookup for Digital Stamp Card using Name + Phone. */
+        post: operations["orders_public_loyalty_join_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/public/loyalty/card/{card_code}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public live Digital Stamp Card lookup by card_code. */
+        get: operations["orders_public_loyalty_card_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/public/loyalty/order/{tracking_token}/claim/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Award +1 Digital Loyalty Stamp for a completed/paid QR order (idempotent per order). */
+        post: operations["orders_public_loyalty_order_claim_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2438,6 +3087,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/orders/waiter-activity/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Live view of each waiter/staff member's active tables and today's order counts. */
+        get: operations["orders_waiter_activity_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/orders/ws-ticket/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Issues a short-lived, single-use opaque ticket for WebSocket stream authentication. */
+        post: operations["orders_ws_ticket_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/plans/": {
         parameters: {
             query?: never;
@@ -2572,6 +3255,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/public/news/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public cached free RSS news feed for customers waiting on their order. */
+        get: operations["public_news_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/public/orders/{tracking_token}/": {
         parameters: {
             query?: never;
@@ -2583,6 +3283,23 @@ export interface paths {
         get: operations["public_orders_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/public/orders/{tracking_token}/claim-coupon/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Captures guest phone + optional name/birthday after ordering and issues a 14-day coupon. */
+        post: operations["public_orders_claim_coupon_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -2968,6 +3685,94 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/request-change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Submit a plan upgrade or renewal request for Super Admin activation. */
+        post: operations["request_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD and seating action for advance table reservations. */
+        get: operations["reservations_list"];
+        put?: never;
+        /** @description CRUD and seating action for advance table reservations. */
+        post: operations["reservations_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description CRUD and seating action for advance table reservations. */
+        get: operations["reservations_retrieve"];
+        put?: never;
+        post?: never;
+        /** @description CRUD and seating action for advance table reservations. */
+        delete: operations["reservations_destroy"];
+        options?: never;
+        head?: never;
+        /** @description CRUD and seating action for advance table reservations. */
+        patch: operations["reservations_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/cancel/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CRUD and seating action for advance table reservations. */
+        post: operations["reservations_cancel_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{id}/seat/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description CRUD and seating action for advance table reservations. */
+        post: operations["reservations_seat_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sections/": {
         parameters: {
             query?: never;
@@ -3066,6 +3871,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sessions/{id}/bill/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Server-computed session bill (whole paise), optionally grouped by seat (?by=seat). */
+        get: operations["sessions_bill_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sessions/{id}/close/": {
         parameters: {
             query?: never;
@@ -3094,6 +3916,23 @@ export interface paths {
         put?: never;
         /** @description Manage table dining sessions. */
         post: operations["sessions_transfer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sessions/{id}/upi-qr/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Build server-authoritative UPI payment URI for a table session (or seat). */
+        get: operations["sessions_upi_qr_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3224,6 +4063,163 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/staff/advances/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create or delete date-wise salary advances (auto-synced to DailyExpense). */
+        post: operations["staff_advances_create"];
+        /** @description Create or delete date-wise salary advances (auto-synced to DailyExpense). */
+        delete: operations["staff_advances_destroy"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/advances/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Create or delete date-wise salary advances (auto-synced to DailyExpense). */
+        post: operations["staff_advances_create_2"];
+        /** @description Create or delete date-wise salary advances (auto-synced to DailyExpense). */
+        delete: operations["staff_advances_destroy_2"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/attendance/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Daily staff attendance list and marking endpoint. */
+        get: operations["staff_attendance_retrieve"];
+        put?: never;
+        /** @description Daily staff attendance list and marking endpoint. */
+        post: operations["staff_attendance_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/attendance/history/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Monthly day-by-day attendance register for all active staff. */
+        get: operations["staff_attendance_history_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/staff/payroll/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Monthly staff payroll calculation and settlement endpoint. */
+        get: operations["staff_payroll_retrieve"];
+        put?: never;
+        /** @description Monthly staff payroll calculation and settlement endpoint. */
+        post: operations["staff_payroll_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/admin/requests/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Super Admin inbox for tenant plan upgrade and renewal requests. */
+        get: operations["subscriptions_admin_requests_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/admin/requests/{id}/approve/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Approve and immediately activate a tenant's requested plan and billing cycle. */
+        post: operations["subscriptions_admin_requests_approve_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/admin/requests/{id}/reject/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Reject a tenant's plan upgrade or renewal request. */
+        post: operations["subscriptions_admin_requests_reject_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/subscriptions/admin/tenants/{id}/subscription/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Super Admin quick-action endpoint to change a tenant's plan, cycle, or validity dates. */
+        post: operations["subscriptions_admin_tenants_subscription_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/subscriptions/entitlements/": {
         parameters: {
             query?: never;
@@ -3284,6 +4280,23 @@ export interface paths {
         head?: never;
         /** @description View, update or toggle individual subscription plans. */
         patch: operations["subscriptions_plans_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/subscriptions/request-change/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Submit a plan upgrade or renewal request for Super Admin activation. */
+        post: operations["subscriptions_request_change_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/support-tickets/": {
@@ -3391,6 +4404,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/table-sessions/{id}/bill/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Server-computed session bill (whole paise), optionally grouped by seat (?by=seat). */
+        get: operations["table_sessions_bill_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/table-sessions/{id}/close/": {
         parameters: {
             query?: never;
@@ -3419,6 +4449,23 @@ export interface paths {
         put?: never;
         /** @description Manage table dining sessions. */
         post: operations["table_sessions_transfer_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/table-sessions/{id}/upi-qr/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Build server-authoritative UPI payment URI for a table session (or seat). */
+        get: operations["table_sessions_upi_qr_retrieve"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3692,6 +4739,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/tts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Synthesize cached MP3 voice announcements in Indian English, Tamil, Hindi, etc. */
+        get: operations["tts_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/venues/presets/": {
         parameters: {
             query?: never;
@@ -3703,6 +4767,160 @@ export interface paths {
         get: operations["venues_presets_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/admin/health/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Platform-Admin-only health panel reporting env checks, webhook timestamp, and 24h metrics. */
+        get: operations["whatsapp_admin_health_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/config/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description OWNER / BRANCH_MANAGER configuration & monthly usage view for a branch. */
+        get: operations["whatsapp_config_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** @description OWNER / BRANCH_MANAGER configuration & monthly usage view for a branch. */
+        patch: operations["whatsapp_config_partial_update"];
+        trace?: never;
+    };
+    "/api/v1/whatsapp/customers/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description PII-safe customer list for OWNER / BRANCH_MANAGER moderation & retention. */
+        get: operations["whatsapp_customers_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/customers/{customer_id}/block/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Block/unblock a WhatsApp customer by CustomerProfile UUID (OWNER/BRANCH_MANAGER). */
+        post: operations["whatsapp_customers_block_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/customers/{customer_id}/remove-data/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description OWNER-only action: Remove this customer's data (anonymizes phone & address, keeps invoices). */
+        post: operations["whatsapp_customers_remove_data_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/orders/{tracking_token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public live tracking view for a WhatsApp order (zero customer PII exposed). */
+        get: operations["whatsapp_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/orders/{tracking_token}/receipt/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Server-locked DEMO RECEIPT endpoint: 403 before payment, full receipt after payment. */
+        get: operations["whatsapp_orders_receipt_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/sessions/{token}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Public branch-locked menu retrieval for a valid 2-hour WhatsApp MenuSession. */
+        get: operations["whatsapp_sessions_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/whatsapp/sessions/{token}/order/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** @description Submit a Delivery/Takeaway order tied to an active 2-hour MenuSession. */
+        post: operations["whatsapp_sessions_order_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3730,6 +4948,12 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /**
+         * @description * `FIXED` - Fixed Amount
+         *     * `PERCENT` - Percentage
+         * @enum {string}
+         */
+        AcChargeTypeEnum: "FIXED" | "PERCENT";
         AndroidConfigResponse: {
             minimum_version_code: number;
             latest_version_code: number;
@@ -3798,6 +5022,8 @@ export interface components {
             subtotal_paise?: number;
             /** Format: int64 */
             discount_paise?: number;
+            /** Format: int64 */
+            ac_charge_paise?: number;
             tax_mode?: string;
             /** Format: decimal */
             tax_rate_percent?: string;
@@ -3814,7 +5040,7 @@ export interface components {
             readonly refunded_paise: number;
             readonly net_total_paise: number;
             snapshot_lines?: unknown;
-            payment_method?: components["schemas"]["PaymentMethodEnum"];
+            payment_method?: components["schemas"]["PaymentMethodEfeEnum"];
             /** Format: int64 */
             amount_tendered_paise?: number;
             /** Format: int64 */
@@ -3837,6 +5063,8 @@ export interface components {
             subtotal_paise?: number;
             /** Format: int64 */
             discount_paise?: number;
+            /** Format: int64 */
+            ac_charge_paise?: number;
             tax_mode?: string;
             /** Format: decimal */
             tax_rate_percent?: string;
@@ -3851,7 +5079,7 @@ export interface components {
             /** Format: int64 */
             total_paise?: number;
             snapshot_lines?: unknown;
-            payment_method?: components["schemas"]["PaymentMethodEnum"];
+            payment_method?: components["schemas"]["PaymentMethodEfeEnum"];
             /** Format: int64 */
             amount_tendered_paise?: number;
             /** Format: int64 */
@@ -3872,6 +5100,8 @@ export interface components {
             venue_profile?: components["schemas"]["VenueProfile"];
             is_active?: boolean;
             operating_hours?: unknown;
+            upi_id?: string;
+            require_upi_reference?: boolean;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -3937,6 +5167,8 @@ export interface components {
             venue_profile?: components["schemas"]["VenueProfile"];
             is_active?: boolean;
             operating_hours?: unknown;
+            upi_id?: string;
+            require_upi_reference?: boolean;
         };
         BranchSummary: {
             /** Format: uuid */
@@ -3949,6 +5181,44 @@ export interface components {
             name: string;
             venue_profile?: components["schemas"]["VenueProfile"];
             is_active?: boolean;
+        };
+        /** @description Serializer for branch WhatsApp Ordering settings & caps. */
+        BranchWhatsAppConfig: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            readonly branch_id: string;
+            readonly branch_name: string;
+            code: string;
+            is_enabled?: boolean;
+            readonly wa_me_link: string;
+            auto_accept?: boolean;
+            auto_accept_cap_paise?: number;
+            accept_reminder_minutes?: number;
+            min_order_paise?: number;
+            first_order_cash_cap_paise?: number;
+            max_open_orders_per_customer?: number;
+            max_orders_per_day?: number;
+            allow_cod?: boolean;
+            delivery_enabled?: boolean;
+            takeaway_enabled?: boolean;
+            delivery_fee_paise?: number;
+            /** Format: decimal */
+            delivery_radius_km?: string;
+            /** Format: decimal */
+            branch_lat?: string | null;
+            /** Format: decimal */
+            branch_lng?: string | null;
+            allowed_delivery_areas?: unknown;
+            monthly_message_cap?: number;
+            /** @default 0 */
+            readonly monthly_messages_sent: number;
+            send_confirmed_msg?: boolean;
+            send_out_for_delivery_msg?: boolean;
+            send_ready_for_pickup_msg?: boolean;
+            send_delivered_receipt_msg?: boolean;
+            send_rejected_msg?: boolean;
+            retention_days?: number;
         };
         BusinessLogoResponse: {
             logo_url: string;
@@ -3987,9 +5257,26 @@ export interface components {
             food_gst_percent?: string;
             /** Format: decimal */
             hotel_gst_percent?: string;
+            ac_charge_type?: components["schemas"]["AcChargeTypeEnum"];
+            /** Format: decimal */
+            ac_charge_value?: string;
             /** Format: uri */
             review_qr_url?: string;
             review_qr_label?: string;
+            next_visit_offer_enabled?: boolean;
+            next_visit_offer_text?: string;
+            next_visit_discount_percent?: number;
+            happy_hour_enabled?: boolean;
+            happy_hour_label?: string;
+            happy_hour_discount_percent?: number;
+            /** Format: time */
+            happy_hour_start_time?: string | null;
+            /** Format: time */
+            happy_hour_end_time?: string | null;
+            happy_hour_days?: string[];
+            delivery_enabled?: boolean;
+            whatsapp_ordering_enabled?: boolean;
+            delivery_fee_paise?: number;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -4001,6 +5288,9 @@ export interface components {
             food_gst_percent?: string;
             /** Format: decimal */
             hotel_gst_percent?: string;
+            ac_charge_type?: components["schemas"]["AcChargeTypeEnum"];
+            /** Format: decimal */
+            ac_charge_value?: string;
             /** Format: uri */
             review_qr_url?: string;
             review_qr_label?: string;
@@ -4014,6 +5304,20 @@ export interface components {
             registered_address?: string;
             document_language?: components["schemas"]["DocumentLanguageEnum"];
             receipt_footer_text?: string;
+            next_visit_offer_enabled?: boolean;
+            next_visit_offer_text?: string;
+            next_visit_discount_percent?: number;
+            happy_hour_enabled?: boolean;
+            happy_hour_label?: string;
+            happy_hour_discount_percent?: number;
+            /** Format: time */
+            happy_hour_start_time?: string | null;
+            /** Format: time */
+            happy_hour_end_time?: string | null;
+            happy_hour_days?: unknown;
+            delivery_enabled?: boolean;
+            whatsapp_ordering_enabled?: boolean;
+            delivery_fee_paise?: number;
         };
         BusinessSettingsRequest: {
             tax_mode?: components["schemas"]["TaxMode"];
@@ -4021,6 +5325,9 @@ export interface components {
             food_gst_percent?: string;
             /** Format: decimal */
             hotel_gst_percent?: string;
+            ac_charge_type?: components["schemas"]["AcChargeTypeEnum"];
+            /** Format: decimal */
+            ac_charge_value?: string;
             /** Format: uri */
             review_qr_url?: string;
             review_qr_label?: string;
@@ -4034,6 +5341,20 @@ export interface components {
             registered_address?: string;
             document_language?: components["schemas"]["DocumentLanguageEnum"];
             receipt_footer_text?: string;
+            next_visit_offer_enabled?: boolean;
+            next_visit_offer_text?: string;
+            next_visit_discount_percent?: number;
+            happy_hour_enabled?: boolean;
+            happy_hour_label?: string;
+            happy_hour_discount_percent?: number;
+            /** Format: time */
+            happy_hour_start_time?: string | null;
+            /** Format: time */
+            happy_hour_end_time?: string | null;
+            happy_hour_days?: unknown;
+            delivery_enabled?: boolean;
+            whatsapp_ordering_enabled?: boolean;
+            delivery_fee_paise?: number;
         };
         /**
          * @description * `TEA_SHOP` - Tea Shop
@@ -4184,6 +5505,18 @@ export interface components {
             current_password: string;
             new_password: string;
         };
+        ComboItemInput: {
+            /** Format: uuid */
+            item_id: string;
+            /** @default 1 */
+            quantity: number;
+        };
+        ComboItemInputRequest: {
+            /** Format: uuid */
+            item_id: string;
+            /** @default 1 */
+            quantity: number;
+        };
         /**
          * @description * `FULL` - Full Count
          *     * `CATEGORY` - By Category
@@ -4211,6 +5544,8 @@ export interface components {
             /** @description Customer reported allergies (e.g. peanuts, dairy, gluten) */
             allergies?: string;
             notes?: string;
+            /** Format: date */
+            birthday?: string | null;
             visit_count?: number;
             /** Format: int64 */
             total_spend_paise?: number;
@@ -4223,6 +5558,14 @@ export interface components {
             /** Format: date-time */
             readonly created_at: string;
         };
+        CustomerBlockToggleRequest: {
+            is_blocked: boolean;
+            blocked_reason?: string;
+        };
+        CustomerRemoveDataResponse: {
+            status: string;
+            is_anonymized: boolean;
+        };
         CustomerRequest: {
             name: string;
             phone: string;
@@ -4234,6 +5577,8 @@ export interface components {
             /** @description Customer reported allergies (e.g. peanuts, dairy, gluten) */
             allergies?: string;
             notes?: string;
+            /** Format: date */
+            birthday?: string | null;
             visit_count?: number;
             /** Format: int64 */
             total_spend_paise?: number;
@@ -4242,6 +5587,15 @@ export interface components {
             /** Format: date-time */
             last_visit_at?: string;
         };
+        /**
+         * @description * `NONE` - Not Delivery
+         *     * `PENDING_ASSIGN` - Waiting for Rider
+         *     * `ASSIGNED` - Rider Assigned
+         *     * `OUT_FOR_DELIVERY` - Out for Delivery
+         *     * `DELIVERED` - Delivered
+         * @enum {string}
+         */
+        DeliveryStatusEnum: "NONE" | "PENDING_ASSIGN" | "ASSIGNED" | "OUT_FOR_DELIVERY" | "DELIVERED";
         DemoLeadAdmin: {
             /** Format: uuid */
             readonly id: string;
@@ -4305,6 +5659,9 @@ export interface components {
             /** Format: uuid */
             readonly group: string | null;
             readonly active_session_code: string | null;
+            readonly ready_orders_count: number;
+            readonly guest_count: number | null;
+            readonly occupied_since: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -4600,7 +5957,7 @@ export interface components {
             /** Format: uuid */
             readonly table_session_id: string | null;
             readonly table_label: string;
-            order_workflow?: components["schemas"]["OrderWorkflowDafEnum"];
+            order_workflow?: components["schemas"]["OrderWorkflow95eEnum"];
             source?: components["schemas"]["SourceEnum"];
             /** @description Sequential daily token number for counter service */
             token_number?: number | null;
@@ -4619,7 +5976,7 @@ export interface components {
         KDSTicketRequest: {
             /** @description Unique human-readable order identifier */
             order_number?: string;
-            order_workflow?: components["schemas"]["OrderWorkflowDafEnum"];
+            order_workflow?: components["schemas"]["OrderWorkflow95eEnum"];
             source?: components["schemas"]["SourceEnum"];
             /** @description Sequential daily token number for counter service */
             token_number?: number | null;
@@ -4699,6 +6056,15 @@ export interface components {
             active_tenant_id: string | null;
             memberships: components["schemas"]["MembershipSummary"][];
         };
+        /**
+         * @description * `ALL_DAY` - All Day
+         *     * `BREAKFAST` - Breakfast
+         *     * `LUNCH` - Lunch
+         *     * `SNACKS` - Snacks / Tea
+         *     * `DINNER` - Dinner
+         * @enum {string}
+         */
+        MealTimeEnum: "ALL_DAY" | "BREAKFAST" | "LUNCH" | "SNACKS" | "DINNER";
         MembershipSummary: {
             /** Format: uuid */
             readonly id: string;
@@ -4721,6 +6087,14 @@ export interface components {
             readonly id: string;
             name: string;
             name_ta?: string;
+            meal_time?: components["schemas"]["MealTimeEnum"];
+            offer_enabled?: boolean;
+            offer_label?: string;
+            offer_discount_percent?: number;
+            /** Format: date */
+            offer_valid_from?: string | null;
+            /** Format: date */
+            offer_valid_until?: string | null;
             sort_order?: number;
             is_active?: boolean;
             readonly items_count: number;
@@ -4732,6 +6106,14 @@ export interface components {
         MenuCategoryRequest: {
             name: string;
             name_ta?: string;
+            meal_time?: components["schemas"]["MealTimeEnum"];
+            offer_enabled?: boolean;
+            offer_label?: string;
+            offer_discount_percent?: number;
+            /** Format: date */
+            offer_valid_from?: string | null;
+            /** Format: date */
+            offer_valid_until?: string | null;
             sort_order?: number;
             is_active?: boolean;
         };
@@ -4751,6 +6133,22 @@ export interface components {
             food_type?: components["schemas"]["FoodTypeEnum"];
             prep_minutes?: number | null;
             is_bestseller?: boolean;
+            is_festival_offer?: boolean;
+            festival_offer_label?: string;
+            festival_offer_price_paise?: number;
+            festival_offer_discount_percent?: number;
+            /** Format: date */
+            festival_offer_valid_from?: string | null;
+            /** Format: date */
+            festival_offer_valid_until?: string | null;
+            is_combo?: boolean;
+            combo_compare_price_paise?: number;
+            combo_valid_days?: unknown;
+            /** Format: date */
+            combo_valid_until?: string | null;
+            readonly combo_items: {
+                [key: string]: unknown;
+            }[];
             is_active?: boolean;
             sort_order?: number;
             readonly image_original: string;
@@ -4785,6 +6183,20 @@ export interface components {
             food_type?: components["schemas"]["FoodTypeEnum"];
             prep_minutes?: number | null;
             is_bestseller?: boolean;
+            is_festival_offer?: boolean;
+            festival_offer_label?: string;
+            festival_offer_price_paise?: number;
+            festival_offer_discount_percent?: number;
+            /** Format: date */
+            festival_offer_valid_from?: string | null;
+            /** Format: date */
+            festival_offer_valid_until?: string | null;
+            is_combo?: boolean;
+            combo_compare_price_paise?: number;
+            combo_valid_days?: unknown;
+            /** Format: date */
+            combo_valid_until?: string | null;
+            combo_components?: components["schemas"]["ComboItemInputRequest"][];
             is_active?: boolean;
             sort_order?: number;
             /** Format: double */
@@ -4893,7 +6305,7 @@ export interface components {
             /** Format: uuid */
             readonly table_session_id: string | null;
             readonly table_label: string | null;
-            order_workflow?: components["schemas"]["OrderWorkflowDafEnum"];
+            order_workflow?: components["schemas"]["OrderWorkflow95eEnum"];
             source?: components["schemas"]["SourceEnum"];
             /** @description Sequential daily token number for counter service */
             token_number?: number | null;
@@ -4914,6 +6326,24 @@ export interface components {
             /** Format: date-time */
             cancelled_at?: string | null;
             guest_label?: string;
+            guest_phone?: string;
+            delivery_status?: components["schemas"]["DeliveryStatusEnum"];
+            delivery_address?: string;
+            delivery_landmark?: string;
+            delivery_otp?: string;
+            /** Format: uuid */
+            readonly assigned_rider_id: string;
+            readonly assigned_rider_name: string | null;
+            /** Format: date-time */
+            out_for_delivery_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            cod_collected_paise?: number;
+            delivery_fee_paise?: number;
+            delivery_area?: string;
+            delivery_code_attempts?: number;
+            delivery_code_locked?: boolean;
+            delivery_override_reason?: string;
             notes?: string;
             readonly items: components["schemas"]["OrderItem"][];
             readonly events: components["schemas"]["OrderEvent"][];
@@ -4970,10 +6400,11 @@ export interface components {
             /** Format: uuid */
             readonly id: string;
             /** Format: uuid */
-            readonly menu_item_id: string;
+            readonly menu_item_id: string | null;
             item_name: string;
             variant_name?: string;
             options_snapshot?: unknown;
+            readonly combo_components: string[];
             quantity?: number;
             /**
              * Format: int64
@@ -5031,7 +6462,7 @@ export interface components {
         OrderRequest: {
             /** @description Unique human-readable order identifier */
             order_number?: string;
-            order_workflow?: components["schemas"]["OrderWorkflowDafEnum"];
+            order_workflow?: components["schemas"]["OrderWorkflow95eEnum"];
             source?: components["schemas"]["SourceEnum"];
             /** @description Sequential daily token number for counter service */
             token_number?: number | null;
@@ -5052,6 +6483,21 @@ export interface components {
             /** Format: date-time */
             cancelled_at?: string | null;
             guest_label?: string;
+            guest_phone?: string;
+            delivery_status?: components["schemas"]["DeliveryStatusEnum"];
+            delivery_address?: string;
+            delivery_landmark?: string;
+            delivery_otp?: string;
+            /** Format: date-time */
+            out_for_delivery_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            cod_collected_paise?: number;
+            delivery_fee_paise?: number;
+            delivery_area?: string;
+            delivery_code_attempts?: number;
+            delivery_code_locked?: boolean;
+            delivery_override_reason?: string;
             notes?: string;
         };
         /**
@@ -5067,9 +6513,11 @@ export interface components {
          *     * `COUNTER_TOKEN` - Counter Token
          *     * `ROOM_SERVICE` - Room Service
          *     * `BAR_TAB` - Bar Tab
+         *     * `DELIVERY` - Home Delivery
+         *     * `TAKEAWAY` - Takeaway
          * @enum {string}
          */
-        OrderWorkflowDafEnum: "TABLE_SERVICE" | "COUNTER_TOKEN" | "ROOM_SERVICE" | "BAR_TAB";
+        OrderWorkflow95eEnum: "TABLE_SERVICE" | "COUNTER_TOKEN" | "ROOM_SERVICE" | "BAR_TAB" | "DELIVERY" | "TAKEAWAY";
         /**
          * @description * `NONE` - Not Auto-Deducted
          *     * `PER_ORDER` - Per Takeaway Order
@@ -5557,6 +7005,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["TableGroup"][];
         };
+        PaginatedTableReservationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["TableReservation"][];
+        };
         PaginatedTableSessionList: {
             /** @example 123 */
             count: number;
@@ -5625,6 +7088,38 @@ export interface components {
             venue_profile?: components["schemas"]["VenueProfile"];
             is_active?: boolean;
             operating_hours?: unknown;
+            upi_id?: string;
+            require_upi_reference?: boolean;
+        };
+        /** @description Serializer for branch WhatsApp Ordering settings & caps. */
+        PatchedBranchWhatsAppConfigRequest: {
+            code?: string;
+            is_enabled?: boolean;
+            auto_accept?: boolean;
+            auto_accept_cap_paise?: number;
+            accept_reminder_minutes?: number;
+            min_order_paise?: number;
+            first_order_cash_cap_paise?: number;
+            max_open_orders_per_customer?: number;
+            max_orders_per_day?: number;
+            allow_cod?: boolean;
+            delivery_enabled?: boolean;
+            takeaway_enabled?: boolean;
+            delivery_fee_paise?: number;
+            /** Format: decimal */
+            delivery_radius_km?: string;
+            /** Format: decimal */
+            branch_lat?: string | null;
+            /** Format: decimal */
+            branch_lng?: string | null;
+            allowed_delivery_areas?: unknown;
+            monthly_message_cap?: number;
+            send_confirmed_msg?: boolean;
+            send_out_for_delivery_msg?: boolean;
+            send_ready_for_pickup_msg?: boolean;
+            send_delivered_receipt_msg?: boolean;
+            send_rejected_msg?: boolean;
+            retention_days?: number;
         };
         PatchedBusinessProfileRequest: {
             name?: string;
@@ -5648,9 +7143,26 @@ export interface components {
             food_gst_percent?: string;
             /** Format: decimal */
             hotel_gst_percent?: string;
+            ac_charge_type?: components["schemas"]["AcChargeTypeEnum"];
+            /** Format: decimal */
+            ac_charge_value?: string;
             /** Format: uri */
             review_qr_url?: string;
             review_qr_label?: string;
+            next_visit_offer_enabled?: boolean;
+            next_visit_offer_text?: string;
+            next_visit_discount_percent?: number;
+            happy_hour_enabled?: boolean;
+            happy_hour_label?: string;
+            happy_hour_discount_percent?: number;
+            /** Format: time */
+            happy_hour_start_time?: string | null;
+            /** Format: time */
+            happy_hour_end_time?: string | null;
+            happy_hour_days?: string[];
+            delivery_enabled?: boolean;
+            whatsapp_ordering_enabled?: boolean;
+            delivery_fee_paise?: number;
         };
         PatchedCustomerRequest: {
             name?: string;
@@ -5663,6 +7175,8 @@ export interface components {
             /** @description Customer reported allergies (e.g. peanuts, dairy, gluten) */
             allergies?: string;
             notes?: string;
+            /** Format: date */
+            birthday?: string | null;
             visit_count?: number;
             /** Format: int64 */
             total_spend_paise?: number;
@@ -5723,6 +7237,14 @@ export interface components {
         PatchedMenuCategoryRequest: {
             name?: string;
             name_ta?: string;
+            meal_time?: components["schemas"]["MealTimeEnum"];
+            offer_enabled?: boolean;
+            offer_label?: string;
+            offer_discount_percent?: number;
+            /** Format: date */
+            offer_valid_from?: string | null;
+            /** Format: date */
+            offer_valid_until?: string | null;
             sort_order?: number;
             is_active?: boolean;
         };
@@ -5739,6 +7261,20 @@ export interface components {
             food_type?: components["schemas"]["FoodTypeEnum"];
             prep_minutes?: number | null;
             is_bestseller?: boolean;
+            is_festival_offer?: boolean;
+            festival_offer_label?: string;
+            festival_offer_price_paise?: number;
+            festival_offer_discount_percent?: number;
+            /** Format: date */
+            festival_offer_valid_from?: string | null;
+            /** Format: date */
+            festival_offer_valid_until?: string | null;
+            is_combo?: boolean;
+            combo_compare_price_paise?: number;
+            combo_valid_days?: unknown;
+            /** Format: date */
+            combo_valid_until?: string | null;
+            combo_components?: components["schemas"]["ComboItemInputRequest"][];
             is_active?: boolean;
             sort_order?: number;
             /** Format: double */
@@ -5758,7 +7294,7 @@ export interface components {
         PatchedOrderRequest: {
             /** @description Unique human-readable order identifier */
             order_number?: string;
-            order_workflow?: components["schemas"]["OrderWorkflowDafEnum"];
+            order_workflow?: components["schemas"]["OrderWorkflow95eEnum"];
             source?: components["schemas"]["SourceEnum"];
             /** @description Sequential daily token number for counter service */
             token_number?: number | null;
@@ -5779,6 +7315,21 @@ export interface components {
             /** Format: date-time */
             cancelled_at?: string | null;
             guest_label?: string;
+            guest_phone?: string;
+            delivery_status?: components["schemas"]["DeliveryStatusEnum"];
+            delivery_address?: string;
+            delivery_landmark?: string;
+            delivery_otp?: string;
+            /** Format: date-time */
+            out_for_delivery_at?: string | null;
+            /** Format: date-time */
+            delivered_at?: string | null;
+            cod_collected_paise?: number;
+            delivery_fee_paise?: number;
+            delivery_area?: string;
+            delivery_code_attempts?: number;
+            delivery_code_locked?: boolean;
+            delivery_override_reason?: string;
             notes?: string;
         };
         PatchedPlatformAnnouncementRequest: {
@@ -5856,6 +7407,11 @@ export interface components {
         };
         PatchedStaffDetailRequest: {
             role?: string;
+            shift_label?: string;
+            job_title?: string;
+            wage_type?: string;
+            /** Format: int64 */
+            monthly_salary_paise?: number;
             is_active?: boolean;
         };
         PatchedStockLocationRequest: {
@@ -5901,6 +7457,19 @@ export interface components {
             /** Format: date-time */
             resolved_at?: string | null;
         };
+        PatchedTableReservationRequest: {
+            /** Format: uuid */
+            branch?: string;
+            /** Format: uuid */
+            table?: string | null;
+            guest_name?: string;
+            guest_phone?: string;
+            party_size?: number;
+            /** Format: date-time */
+            reserved_for?: string;
+            status?: components["schemas"]["TableReservationStatusEnum"];
+            notes?: string;
+        };
         /**
          * @description * `CASH` - Cash
          *     * `UPI` - UPI QR
@@ -5908,7 +7477,7 @@ export interface components {
          *     * `ROOM_FOLIO` - Room Folio Charge
          * @enum {string}
          */
-        PaymentMethodEnum: "CASH" | "UPI" | "CARD" | "ROOM_FOLIO";
+        PaymentMethodEfeEnum: "CASH" | "UPI" | "CARD" | "ROOM_FOLIO";
         /**
          * @description * `UNPAID` - Unpaid
          *     * `PAID` - Paid
@@ -5980,6 +7549,17 @@ export interface components {
          * @enum {string}
          */
         PlatformEnum: "ANDROID";
+        PlatformWhatsAppHealth: {
+            backend: string;
+            env_checks: {
+                [key: string]: boolean;
+            };
+            webhook_last_received_at: string | null;
+            outbound_24h: {
+                [key: string]: number;
+            };
+            active_branches_count: number;
+        };
         /**
          * @description * `LOW` - Low
          *     * `MEDIUM` - Medium
@@ -5998,6 +7578,12 @@ export interface components {
             language?: string;
             consent: boolean;
             website?: string;
+        };
+        PublicOrderClaimCouponRequestRequest: {
+            phone: string;
+            name?: string;
+            birthday?: string;
+            consent: boolean;
         };
         PublicOrderReceiptResponse: {
             demo_notice: string;
@@ -6082,6 +7668,83 @@ export interface components {
                 [key: string]: unknown;
             }[];
             preparing_tokens: {
+                [key: string]: unknown;
+            }[];
+        };
+        PublicWhatsAppOrderCreateResponse: {
+            /** Format: uuid */
+            order_id: string;
+            order_number: string;
+            tracking_token: string;
+            tracking_url: string;
+            status: string;
+            order_workflow: string;
+            payment_status: string;
+            delivery_fee_paise: number;
+            total_paise: number;
+            upi_qr_uri: string;
+        };
+        PublicWhatsAppReceiptResponse: {
+            demo_notice: string;
+            display_name: string;
+            logo_url: string;
+            branch_name: string;
+            order_number: string;
+            invoice_number: string;
+            payment_status: string;
+            payment_method: string;
+            settled_at: string | null;
+            subtotal_paise: number;
+            delivery_fee_paise: number;
+            discount_paise: number;
+            total_paise: number;
+            items: {
+                [key: string]: unknown;
+            }[];
+        };
+        PublicWhatsAppSessionMenu: {
+            display_name: string;
+            logo_url: string;
+            /** Format: uuid */
+            branch_id: string;
+            branch_name: string;
+            branch_code: string;
+            expires_at: string;
+            delivery_enabled: boolean;
+            takeaway_enabled: boolean;
+            allow_cod: boolean;
+            delivery_fee_paise: number;
+            min_order_paise: number;
+            first_order_cash_cap_paise: number;
+            delivery_radius_km: string;
+            allowed_delivery_areas: string[];
+            branch_upi_id: string;
+            require_upi_reference: boolean;
+            categories: {
+                [key: string]: unknown;
+            }[];
+        };
+        PublicWhatsAppTrackResponse: {
+            display_name: string;
+            logo_url: string;
+            branch_name: string;
+            order_number: string;
+            order_workflow: string;
+            status: string;
+            delivery_status: string;
+            payment_status: string;
+            rejected_reason: string;
+            rider_first_name: string;
+            delivery_fee_paise: number;
+            total_paise: number;
+            show_bill: boolean;
+            upi_qr_uri: string;
+            placed_at: string | null;
+            out_for_delivery_at: string | null;
+            delivered_at: string | null;
+            completed_at: string | null;
+            cancelled_at: string | null;
+            items: {
                 [key: string]: unknown;
             }[];
         };
@@ -6426,14 +8089,20 @@ export interface components {
         /**
          * @description * `STAFF` - Staff
          *     * `QR` - QR Code
+         *     * `WHATSAPP` - WhatsApp
          * @enum {string}
          */
-        SourceEnum: "STAFF" | "QR";
+        SourceEnum: "STAFF" | "QR" | "WHATSAPP";
         StaffDetail: {
             /** Format: uuid */
             readonly id: string;
             user: components["schemas"]["User"];
             role: string;
+            shift_label?: string;
+            job_title?: string;
+            wage_type?: string;
+            /** Format: int64 */
+            monthly_salary_paise?: number;
             readonly branches: components["schemas"]["BranchSummary"][];
             is_active?: boolean;
             /** Format: date-time */
@@ -6441,6 +8110,11 @@ export interface components {
         };
         StaffDetailRequest: {
             role: string;
+            shift_label?: string;
+            job_title?: string;
+            wage_type?: string;
+            /** Format: int64 */
+            monthly_salary_paise?: number;
             is_active?: boolean;
         };
         StaffDevicePublic: {
@@ -6840,6 +8514,46 @@ export interface components {
             /** Format: date-time */
             readonly updated_at: string;
         };
+        TableReservation: {
+            /** Format: uuid */
+            readonly id: string;
+            /** Format: uuid */
+            branch: string;
+            /** Format: uuid */
+            table?: string | null;
+            /** @default  */
+            readonly table_label: string;
+            guest_name: string;
+            guest_phone?: string;
+            party_size?: number;
+            /** Format: date-time */
+            reserved_for: string;
+            status?: components["schemas"]["TableReservationStatusEnum"];
+            notes?: string;
+            /** Format: date-time */
+            readonly created_at: string;
+        };
+        TableReservationRequest: {
+            /** Format: uuid */
+            branch: string;
+            /** Format: uuid */
+            table?: string | null;
+            guest_name: string;
+            guest_phone?: string;
+            party_size?: number;
+            /** Format: date-time */
+            reserved_for: string;
+            status?: components["schemas"]["TableReservationStatusEnum"];
+            notes?: string;
+        };
+        /**
+         * @description * `CONFIRMED` - Confirmed
+         *     * `SEATED` - Seated
+         *     * `CANCELLED` - Cancelled
+         *     * `NO_SHOW` - No Show
+         * @enum {string}
+         */
+        TableReservationStatusEnum: "CONFIRMED" | "SEATED" | "CANCELLED" | "NO_SHOW";
         TableSession: {
             /** Format: uuid */
             readonly id: string;
@@ -6927,6 +8641,9 @@ export interface components {
             readonly subscription_status: string;
             readonly branches_count: number;
             readonly plan_name: string;
+            readonly billing_cycle: string;
+            readonly subscription_starts_at: string | null;
+            readonly subscription_ends_at: string | null;
             /** Format: date-time */
             readonly created_at: string;
             /** Format: date-time */
@@ -6950,6 +8667,14 @@ export interface components {
          * @enum {string}
          */
         TenantStatus: "ACTIVE" | "SUSPENDED";
+        TopMenuItemsResponse: {
+            items: components["schemas"]["TopMenuItemsResponseItem"][];
+        };
+        TopMenuItemsResponseItem: {
+            /** Format: uuid */
+            menu_item_id: string;
+            count: number;
+        };
         UnitConversion: {
             /** Format: uuid */
             readonly id: string;
@@ -6998,6 +8723,57 @@ export interface components {
          * @enum {string}
          */
         VenueProfile: "QUICK_SERVICE" | "CAFE" | "CASUAL_DINING" | "FINE_DINING" | "HOTEL_RESTAURANT" | "FOOD_COURT" | "BAR_BREWERY";
+        /** @description PII-safe customer summary for manager blocklist & retention actions. */
+        WhatsAppCustomerSummary: {
+            /** Format: uuid */
+            id: string;
+            display_name: string;
+            phone_hash_short: string;
+            is_blocked: boolean;
+            blocked_reason: string;
+            opted_out: boolean;
+            is_anonymized: boolean;
+            orders_count: number;
+        };
+        /**
+         * @description * `DELIVERY` - DELIVERY
+         *     * `TAKEAWAY` - TAKEAWAY
+         * @enum {string}
+         */
+        WhatsAppOrderCreateOrderWorkflowEnum: "DELIVERY" | "TAKEAWAY";
+        /**
+         * @description * `CASH` - CASH
+         *     * `UPI` - UPI
+         * @enum {string}
+         */
+        WhatsAppOrderCreatePaymentMethodEnum: "CASH" | "UPI";
+        WhatsAppOrderCreateRequest: {
+            /** Format: uuid */
+            branch_id?: string | null;
+            order_workflow: components["schemas"]["WhatsAppOrderCreateOrderWorkflowEnum"];
+            payment_method: components["schemas"]["WhatsAppOrderCreatePaymentMethodEnum"];
+            items: components["schemas"]["WhatsAppOrderItemInputRequest"][];
+            guest_label?: string;
+            notes?: string;
+            delivery_address?: string;
+            delivery_landmark?: string;
+            delivery_area?: string;
+            /** Format: decimal */
+            delivery_lat?: string | null;
+            /** Format: decimal */
+            delivery_lng?: string | null;
+            idempotency_key?: string;
+        };
+        WhatsAppOrderItemInputRequest: {
+            /** Format: uuid */
+            menu_item_id: string;
+            /** Format: uuid */
+            variant_id?: string | null;
+            option_ids?: string[];
+            /** @default 1 */
+            quantity: number;
+            special_instructions?: string;
+        };
     };
     responses: never;
     parameters: never;
@@ -7007,6 +8783,84 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    admin_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_requests_approve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_requests_reject_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    admin_tenants_subscription_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     announcements_list: {
         parameters: {
             query?: {
@@ -7885,6 +9739,119 @@ export interface operations {
             };
         };
     };
+    customers_coupons_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    customers_issue_coupon_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    customers_lookup_coupon_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    customers_redeem_coupon_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    customers_send_whatsapp_offer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
     devices_list: {
         parameters: {
             query?: never;
@@ -8115,6 +10082,44 @@ export interface operations {
             query?: never;
             header?: never;
             path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_catalog_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    inventory_catalog_add_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                catalog_code: string;
+            };
             cookie?: never;
         };
         requestBody?: never;
@@ -9712,6 +11717,28 @@ export interface operations {
             };
         };
     };
+    invoices_receipt_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this bill invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillInvoice"];
+                };
+            };
+        };
+    };
     invoices_refunds_retrieve: {
         parameters: {
             query?: never;
@@ -9735,6 +11762,34 @@ export interface operations {
         };
     };
     invoices_refunds_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this bill invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillInvoiceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BillInvoiceRequest"];
+                "multipart/form-data": components["schemas"]["BillInvoiceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillInvoice"];
+                };
+            };
+        };
+    };
+    invoices_send_whatsapp_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -10992,6 +13047,25 @@ export interface operations {
             };
         };
     };
+    menu_top_items_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TopMenuItemsResponse"];
+                };
+            };
+        };
+    };
     menu_translations_retrieve: {
         parameters: {
             query?: never;
@@ -11047,6 +13121,42 @@ export interface operations {
         };
     };
     menu_translations_publish_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    menu_translations_publish_all_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    menu_translations_publish_all_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -11367,6 +13477,34 @@ export interface operations {
             };
         };
     };
+    orders_assign_rider_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
     orders_call_create: {
         parameters: {
             query?: never;
@@ -11396,6 +13534,34 @@ export interface operations {
         };
     };
     orders_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    orders_complete_delivery_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -11479,7 +13645,63 @@ export interface operations {
             };
         };
     };
+    orders_send_ready_whatsapp_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
     orders_serve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this order. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OrderRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderRequest"];
+                "multipart/form-data": components["schemas"]["OrderRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    orders_start_delivery_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -11710,6 +13932,25 @@ export interface operations {
             };
         };
     };
+    orders_billing_upi_manual_report_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillInvoice"];
+                };
+            };
+        };
+    };
     orders_customers_list: {
         parameters: {
             query?: {
@@ -11888,6 +14129,213 @@ export interface operations {
             };
         };
     };
+    orders_customers_coupons_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    orders_customers_issue_coupon_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    orders_customers_lookup_coupon_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    orders_customers_redeem_coupon_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    orders_customers_send_whatsapp_offer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerRequest"];
+                "multipart/form-data": components["schemas"]["CustomerRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Customer"];
+                };
+            };
+        };
+    };
+    orders_delivery_queue_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    orders_delivery_riders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Order"];
+                };
+            };
+        };
+    };
+    orders_expenses_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_expenses_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_expenses_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     orders_feedback_list: {
         parameters: {
             query?: {
@@ -12025,6 +14473,28 @@ export interface operations {
             };
         };
     };
+    orders_invoices_receipt_pdf_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this bill invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillInvoice"];
+                };
+            };
+        };
+    };
     orders_invoices_refunds_retrieve: {
         parameters: {
             query?: never;
@@ -12048,6 +14518,34 @@ export interface operations {
         };
     };
     orders_invoices_refunds_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this bill invoice. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["BillInvoiceRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["BillInvoiceRequest"];
+                "multipart/form-data": components["schemas"]["BillInvoiceRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BillInvoice"];
+                };
+            };
+        };
+    };
+    orders_invoices_send_whatsapp_create: {
         parameters: {
             query?: never;
             header?: never;
@@ -12165,6 +14663,160 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["KDSTicket"];
                 };
+            };
+        };
+    };
+    orders_loyalty_cards_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_loyalty_cards_stamp_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_loyalty_program_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_loyalty_program_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_public_loyalty_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_public_loyalty_join_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tenant_slug: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_public_loyalty_card_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                card_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_public_loyalty_order_claim_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
         };
     };
@@ -12518,6 +15170,42 @@ export interface operations {
             };
         };
     };
+    orders_waiter_activity_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    orders_ws_ticket_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     plans_retrieve: {
         parameters: {
             query?: never;
@@ -12744,6 +15432,24 @@ export interface operations {
             };
         };
     };
+    public_news_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     public_orders_retrieve: {
         parameters: {
             query?: never;
@@ -12769,6 +15475,45 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+        };
+    };
+    public_orders_claim_coupon_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PublicOrderClaimCouponRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PublicOrderClaimCouponRequestRequest"];
+                "multipart/form-data": components["schemas"]["PublicOrderClaimCouponRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
             };
         };
     };
@@ -13307,6 +16052,200 @@ export interface operations {
             };
         };
     };
+    request_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reservations_list: {
+        parameters: {
+            query?: {
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedTableReservationList"];
+                };
+            };
+        };
+    };
+    reservations_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableReservationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TableReservationRequest"];
+                "multipart/form-data": components["schemas"]["TableReservationRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReservation"];
+                };
+            };
+        };
+    };
+    reservations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table reservation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReservation"];
+                };
+            };
+        };
+    };
+    reservations_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table reservation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    reservations_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table reservation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedTableReservationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedTableReservationRequest"];
+                "multipart/form-data": components["schemas"]["PatchedTableReservationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReservation"];
+                };
+            };
+        };
+    };
+    reservations_cancel_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table reservation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableReservationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TableReservationRequest"];
+                "multipart/form-data": components["schemas"]["TableReservationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReservation"];
+                };
+            };
+        };
+    };
+    reservations_seat_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table reservation. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TableReservationRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["TableReservationRequest"];
+                "multipart/form-data": components["schemas"]["TableReservationRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableReservation"];
+                };
+            };
+        };
+    };
     sections_list: {
         parameters: {
             query?: {
@@ -13593,6 +16532,28 @@ export interface operations {
             };
         };
     };
+    sessions_bill_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table session. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSession"];
+                };
+            };
+        };
+    };
     sessions_close_create: {
         parameters: {
             query?: never;
@@ -13616,6 +16577,28 @@ export interface operations {
         };
     };
     sessions_transfer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table session. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSession"];
+                };
+            };
+        };
+    };
+    sessions_upi_qr_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -13909,6 +16892,250 @@ export interface operations {
             };
         };
     };
+    staff_advances_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_advances_destroy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_advances_create_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_advances_destroy_2: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_attendance_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_attendance_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_attendance_history_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_payroll_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    staff_payroll_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subscriptions_admin_requests_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subscriptions_admin_requests_approve_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subscriptions_admin_requests_reject_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subscriptions_admin_tenants_subscription_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
     subscriptions_entitlements_retrieve: {
         parameters: {
             query?: never;
@@ -13996,6 +17223,24 @@ export interface operations {
             path: {
                 id: string;
             };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description No response body */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    subscriptions_request_change_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
@@ -14218,6 +17463,28 @@ export interface operations {
             };
         };
     };
+    table_sessions_bill_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table session. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSession"];
+                };
+            };
+        };
+    };
     table_sessions_close_create: {
         parameters: {
             query?: never;
@@ -14241,6 +17508,28 @@ export interface operations {
         };
     };
     table_sessions_transfer_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A UUID string identifying this table session. */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TableSession"];
+                };
+            };
+        };
+    };
+    table_sessions_upi_qr_retrieve: {
         parameters: {
             query?: never;
             header?: never;
@@ -14777,6 +18066,25 @@ export interface operations {
             };
         };
     };
+    tts_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": string;
+                };
+            };
+        };
+    };
     venues_presets_retrieve: {
         parameters: {
             query?: never;
@@ -14794,6 +18102,254 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+        };
+    };
+    whatsapp_admin_health_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformWhatsAppHealth"];
+                };
+            };
+        };
+    };
+    whatsapp_config_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchWhatsAppConfig"];
+                };
+            };
+        };
+    };
+    whatsapp_config_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedBranchWhatsAppConfigRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedBranchWhatsAppConfigRequest"];
+                "multipart/form-data": components["schemas"]["PatchedBranchWhatsAppConfigRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BranchWhatsAppConfig"];
+                };
+            };
+        };
+    };
+    whatsapp_customers_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppCustomerSummary"][];
+                };
+            };
+        };
+    };
+    whatsapp_customers_block_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerBlockToggleRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["CustomerBlockToggleRequest"];
+                "multipart/form-data": components["schemas"]["CustomerBlockToggleRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WhatsAppCustomerSummary"];
+                };
+            };
+        };
+    };
+    whatsapp_customers_remove_data_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerRemoveDataResponse"];
+                };
+            };
+        };
+    };
+    whatsapp_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWhatsAppTrackResponse"];
+                };
+            };
+        };
+    };
+    whatsapp_orders_receipt_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                tracking_token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWhatsAppReceiptResponse"];
+                };
+            };
+            /** @description Receipt locked until payment is confirmed */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    whatsapp_sessions_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWhatsAppSessionMenu"];
+                };
+            };
+            /** @description WhatsApp ordering disabled */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Invalid menu session */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description Menu link expired */
+            410: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    whatsapp_sessions_order_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                token: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WhatsAppOrderCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WhatsAppOrderCreateRequest"];
+                "multipart/form-data": components["schemas"]["WhatsAppOrderCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PublicWhatsAppOrderCreateResponse"];
                 };
             };
         };

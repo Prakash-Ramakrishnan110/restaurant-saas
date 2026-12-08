@@ -4716,7 +4716,7 @@ paths:
     post:
       operationId: orders_assign_rider_create
       description: Assign a delivery boy to an order and generate a 4-digit delivery
-        OTP.
+        OTP (non-WA).
       parameters:
       - in: path
         name: id
@@ -4820,7 +4820,8 @@ paths:
   /api/v1/orders/{id}/complete-delivery/:
     post:
       operationId: orders_complete_delivery_create
-      description: Complete delivery with optional OTP check and COD cash amount.
+      description: Complete delivery checking 4-digit HMAC delivery code (5-try lock
+        & manager override).
       parameters:
       - in: path
         name: id
@@ -4993,7 +4994,8 @@ paths:
   /api/v1/orders/{id}/start-delivery/:
     post:
       operationId: orders_start_delivery_create
-      description: Mark order Out for Delivery and send WhatsApp notification if configured.
+      description: Mark order Out for Delivery, generating 4-digit HMAC code for WhatsApp
+        orders.
       parameters:
       - in: path
         name: id
@@ -9474,6 +9476,250 @@ paths:
                 type: object
                 additionalProperties: {}
           description: ''
+  /api/v1/whatsapp/admin/health/:
+    get:
+      operationId: whatsapp_admin_health_retrieve
+      description: Platform-Admin-only health panel reporting env checks, webhook
+        timestamp, and 24h metrics.
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PlatformWhatsAppHealth'
+          description: ''
+  /api/v1/whatsapp/config/:
+    get:
+      operationId: whatsapp_config_retrieve
+      description: OWNER / BRANCH_MANAGER configuration & monthly usage view for a
+        branch.
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchWhatsAppConfig'
+          description: ''
+    patch:
+      operationId: whatsapp_config_partial_update
+      description: OWNER / BRANCH_MANAGER configuration & monthly usage view for a
+        branch.
+      tags:
+      - whatsapp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchWhatsAppConfigRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchWhatsAppConfigRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/PatchedBranchWhatsAppConfigRequest'
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BranchWhatsAppConfig'
+          description: ''
+  /api/v1/whatsapp/customers/:
+    get:
+      operationId: whatsapp_customers_list
+      description: PII-safe customer list for OWNER / BRANCH_MANAGER moderation &
+        retention.
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/WhatsAppCustomerSummary'
+          description: ''
+  /api/v1/whatsapp/customers/{customer_id}/block/:
+    post:
+      operationId: whatsapp_customers_block_create
+      description: Block/unblock a WhatsApp customer by CustomerProfile UUID (OWNER/BRANCH_MANAGER).
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - whatsapp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CustomerBlockToggleRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/CustomerBlockToggleRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CustomerBlockToggleRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WhatsAppCustomerSummary'
+          description: ''
+  /api/v1/whatsapp/customers/{customer_id}/remove-data/:
+    post:
+      operationId: whatsapp_customers_remove_data_create
+      description: 'OWNER-only action: Remove this customer''s data (anonymizes phone
+        & address, keeps invoices).'
+      parameters:
+      - in: path
+        name: customer_id
+        schema:
+          type: string
+          format: uuid
+        required: true
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CustomerRemoveDataResponse'
+          description: ''
+  /api/v1/whatsapp/orders/{tracking_token}/:
+    get:
+      operationId: whatsapp_orders_retrieve
+      description: Public live tracking view for a WhatsApp order (zero customer PII
+        exposed).
+      parameters:
+      - in: path
+        name: tracking_token
+        schema:
+          type: string
+        required: true
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicWhatsAppTrackResponse'
+          description: ''
+  /api/v1/whatsapp/orders/{tracking_token}/receipt/:
+    get:
+      operationId: whatsapp_orders_receipt_retrieve
+      description: 'Server-locked DEMO RECEIPT endpoint: 403 before payment, full
+        receipt after payment.'
+      parameters:
+      - in: path
+        name: tracking_token
+        schema:
+          type: string
+        required: true
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicWhatsAppReceiptResponse'
+          description: ''
+        '403':
+          description: Receipt locked until payment is confirmed
+  /api/v1/whatsapp/sessions/{token}/:
+    get:
+      operationId: whatsapp_sessions_retrieve
+      description: Public branch-locked menu retrieval for a valid 2-hour WhatsApp
+        MenuSession.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - whatsapp
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicWhatsAppSessionMenu'
+          description: ''
+        '403':
+          description: WhatsApp ordering disabled
+        '404':
+          description: Invalid menu session
+        '410':
+          description: Menu link expired
+  /api/v1/whatsapp/sessions/{token}/order/:
+    post:
+      operationId: whatsapp_sessions_order_create
+      description: Submit a Delivery/Takeaway order tied to an active 2-hour MenuSession.
+      parameters:
+      - in: path
+        name: token
+        schema:
+          type: string
+        required: true
+      tags:
+      - whatsapp
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/WhatsAppOrderCreateRequest'
+          application/x-www-form-urlencoded:
+            schema:
+              $ref: '#/components/schemas/WhatsAppOrderCreateRequest'
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/WhatsAppOrderCreateRequest'
+        required: true
+      security:
+      - jwtAuth: []
+      - {}
+      responses:
+        '201':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PublicWhatsAppOrderCreateResponse'
+          description: ''
   /health/:
     get:
       operationId: health_retrieve_2
@@ -9703,7 +9949,7 @@ components:
           readOnly: true
         snapshot_lines: {}
         payment_method:
-          $ref: '#/components/schemas/PaymentMethodEnum'
+          $ref: '#/components/schemas/PaymentMethodEfeEnum'
         amount_tendered_paise:
           type: integer
           maximum: 9223372036854775807
@@ -9816,7 +10062,7 @@ components:
           format: int64
         snapshot_lines: {}
         payment_method:
-          $ref: '#/components/schemas/PaymentMethodEnum'
+          $ref: '#/components/schemas/PaymentMethodEfeEnum'
         amount_tendered_paise:
           type: integer
           maximum: 9223372036854775807
@@ -10051,6 +10297,110 @@ components:
           type: boolean
       required:
       - name
+    BranchWhatsAppConfig:
+      type: object
+      description: Serializer for branch WhatsApp Ordering settings & caps.
+      properties:
+        id:
+          type: string
+          format: uuid
+          readOnly: true
+        branch_id:
+          type: string
+          format: uuid
+          readOnly: true
+        branch_name:
+          type: string
+          readOnly: true
+        code:
+          type: string
+          pattern: ^[A-Za-z0-9]{3,12}$
+          maxLength: 12
+        is_enabled:
+          type: boolean
+        wa_me_link:
+          type: string
+          readOnly: true
+        auto_accept:
+          type: boolean
+        auto_accept_cap_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        accept_reminder_minutes:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        min_order_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        first_order_cash_cap_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        max_open_orders_per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_orders_per_day:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        allow_cod:
+          type: boolean
+        delivery_enabled:
+          type: boolean
+        takeaway_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        delivery_radius_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        branch_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        branch_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        allowed_delivery_areas: {}
+        monthly_message_cap:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        monthly_messages_sent:
+          type: integer
+          readOnly: true
+          default: 0
+        send_confirmed_msg:
+          type: boolean
+        send_out_for_delivery_msg:
+          type: boolean
+        send_ready_for_pickup_msg:
+          type: boolean
+        send_delivered_receipt_msg:
+          type: boolean
+        send_rejected_msg:
+          type: boolean
+        retention_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
+      required:
+      - branch_id
+      - branch_name
+      - code
+      - id
+      - monthly_messages_sent
+      - wa_me_link
     BusinessLogoResponse:
       type: object
       properties:
@@ -10831,6 +11181,26 @@ components:
       - lifetime_points_redeemed
       - name
       - phone
+    CustomerBlockToggleRequest:
+      type: object
+      properties:
+        is_blocked:
+          type: boolean
+        blocked_reason:
+          type: string
+          maxLength: 120
+      required:
+      - is_blocked
+    CustomerRemoveDataResponse:
+      type: object
+      properties:
+        status:
+          type: string
+        is_anonymized:
+          type: boolean
+      required:
+      - is_anonymized
+      - status
     CustomerRequest:
       type: object
       properties:
@@ -11772,7 +12142,7 @@ components:
           type: string
           readOnly: true
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowEabEnum'
+          $ref: '#/components/schemas/OrderWorkflow95eEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -11823,7 +12193,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowEabEnum'
+          $ref: '#/components/schemas/OrderWorkflow95eEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -12632,7 +13002,7 @@ components:
           nullable: true
           readOnly: true
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowEabEnum'
+          $ref: '#/components/schemas/OrderWorkflow95eEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -12710,6 +13080,22 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        delivery_area:
+          type: string
+          maxLength: 120
+        delivery_code_attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        delivery_code_locked:
+          type: boolean
+        delivery_override_reason:
+          type: string
+          maxLength: 200
         notes:
           type: string
         items:
@@ -12993,7 +13379,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowEabEnum'
+          $ref: '#/components/schemas/OrderWorkflow95eEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -13063,6 +13449,22 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        delivery_area:
+          type: string
+          maxLength: 120
+        delivery_code_attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        delivery_code_locked:
+          type: boolean
+        delivery_override_reason:
+          type: string
+          maxLength: 200
         notes:
           type: string
     OrderWorkflow:
@@ -13077,13 +13479,14 @@ components:
         * `TABLE_SERVICE` - Table Service
         * `BAR_TAB` - Bar Tab
         * `ROOM_SERVICE` - Room Service
-    OrderWorkflowEabEnum:
+    OrderWorkflow95eEnum:
       enum:
       - TABLE_SERVICE
       - COUNTER_TOKEN
       - ROOM_SERVICE
       - BAR_TAB
       - DELIVERY
+      - TAKEAWAY
       type: string
       description: |-
         * `TABLE_SERVICE` - Table Service
@@ -13091,6 +13494,7 @@ components:
         * `ROOM_SERVICE` - Room Service
         * `BAR_TAB` - Bar Tab
         * `DELIVERY` - Home Delivery
+        * `TAKEAWAY` - Takeaway
     PackagingModeEnum:
       enum:
       - NONE
@@ -13992,6 +14396,86 @@ components:
           maxLength: 60
         require_upi_reference:
           type: boolean
+    PatchedBranchWhatsAppConfigRequest:
+      type: object
+      description: Serializer for branch WhatsApp Ordering settings & caps.
+      properties:
+        code:
+          type: string
+          minLength: 1
+          pattern: ^[A-Za-z0-9]{3,12}$
+          maxLength: 12
+        is_enabled:
+          type: boolean
+        auto_accept:
+          type: boolean
+        auto_accept_cap_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        accept_reminder_minutes:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        min_order_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        first_order_cash_cap_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        max_open_orders_per_customer:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        max_orders_per_day:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        allow_cod:
+          type: boolean
+        delivery_enabled:
+          type: boolean
+        takeaway_enabled:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        delivery_radius_km:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,2})?$
+        branch_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        branch_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        allowed_delivery_areas: {}
+        monthly_message_cap:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        send_confirmed_msg:
+          type: boolean
+        send_out_for_delivery_msg:
+          type: boolean
+        send_ready_for_pickup_msg:
+          type: boolean
+        send_delivered_receipt_msg:
+          type: boolean
+        send_rejected_msg:
+          type: boolean
+        retention_days:
+          type: integer
+          maximum: 32767
+          minimum: 0
     PatchedBusinessProfileRequest:
       type: object
       properties:
@@ -14397,7 +14881,7 @@ components:
           description: Unique human-readable order identifier
           maxLength: 64
         order_workflow:
-          $ref: '#/components/schemas/OrderWorkflowEabEnum'
+          $ref: '#/components/schemas/OrderWorkflow95eEnum'
         source:
           $ref: '#/components/schemas/SourceEnum'
         token_number:
@@ -14467,6 +14951,22 @@ components:
           type: integer
           maximum: 2147483647
           minimum: 0
+        delivery_fee_paise:
+          type: integer
+          maximum: 2147483647
+          minimum: 0
+        delivery_area:
+          type: string
+          maxLength: 120
+        delivery_code_attempts:
+          type: integer
+          maximum: 32767
+          minimum: 0
+        delivery_code_locked:
+          type: boolean
+        delivery_override_reason:
+          type: string
+          maxLength: 200
         notes:
           type: string
     PatchedPlatformAnnouncementRequest:
@@ -14769,7 +15269,7 @@ components:
         notes:
           type: string
           maxLength: 200
-    PaymentMethodEnum:
+    PaymentMethodEfeEnum:
       enum:
       - CASH
       - UPI
@@ -14938,6 +15438,30 @@ components:
       - ANDROID
       type: string
       description: '* `ANDROID` - Android'
+    PlatformWhatsAppHealth:
+      type: object
+      properties:
+        backend:
+          type: string
+        env_checks:
+          type: object
+          additionalProperties:
+            type: boolean
+        webhook_last_received_at:
+          type: string
+          nullable: true
+        outbound_24h:
+          type: object
+          additionalProperties:
+            type: integer
+        active_branches_count:
+          type: integer
+      required:
+      - active_branches_count
+      - backend
+      - env_checks
+      - outbound_24h
+      - webhook_last_received_at
     PriorityEnum:
       enum:
       - LOW
@@ -15235,6 +15759,224 @@ components:
       - qr_token
       - ready_tokens
       - server_time
+    PublicWhatsAppOrderCreateResponse:
+      type: object
+      properties:
+        order_id:
+          type: string
+          format: uuid
+        order_number:
+          type: string
+        tracking_token:
+          type: string
+        tracking_url:
+          type: string
+        status:
+          type: string
+        order_workflow:
+          type: string
+        payment_status:
+          type: string
+        delivery_fee_paise:
+          type: integer
+        total_paise:
+          type: integer
+        upi_qr_uri:
+          type: string
+      required:
+      - delivery_fee_paise
+      - order_id
+      - order_number
+      - order_workflow
+      - payment_status
+      - status
+      - total_paise
+      - tracking_token
+      - tracking_url
+      - upi_qr_uri
+    PublicWhatsAppReceiptResponse:
+      type: object
+      properties:
+        demo_notice:
+          type: string
+        display_name:
+          type: string
+        logo_url:
+          type: string
+        branch_name:
+          type: string
+        order_number:
+          type: string
+        invoice_number:
+          type: string
+        payment_status:
+          type: string
+        payment_method:
+          type: string
+        settled_at:
+          type: string
+          nullable: true
+        subtotal_paise:
+          type: integer
+        delivery_fee_paise:
+          type: integer
+        discount_paise:
+          type: integer
+        total_paise:
+          type: integer
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - branch_name
+      - delivery_fee_paise
+      - demo_notice
+      - discount_paise
+      - display_name
+      - invoice_number
+      - items
+      - logo_url
+      - order_number
+      - payment_method
+      - payment_status
+      - settled_at
+      - subtotal_paise
+      - total_paise
+    PublicWhatsAppSessionMenu:
+      type: object
+      properties:
+        display_name:
+          type: string
+        logo_url:
+          type: string
+        branch_id:
+          type: string
+          format: uuid
+        branch_name:
+          type: string
+        branch_code:
+          type: string
+        expires_at:
+          type: string
+        delivery_enabled:
+          type: boolean
+        takeaway_enabled:
+          type: boolean
+        allow_cod:
+          type: boolean
+        delivery_fee_paise:
+          type: integer
+        min_order_paise:
+          type: integer
+        first_order_cash_cap_paise:
+          type: integer
+        delivery_radius_km:
+          type: string
+        allowed_delivery_areas:
+          type: array
+          items:
+            type: string
+        branch_upi_id:
+          type: string
+        require_upi_reference:
+          type: boolean
+        categories:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - allow_cod
+      - allowed_delivery_areas
+      - branch_code
+      - branch_id
+      - branch_name
+      - branch_upi_id
+      - categories
+      - delivery_enabled
+      - delivery_fee_paise
+      - delivery_radius_km
+      - display_name
+      - expires_at
+      - first_order_cash_cap_paise
+      - logo_url
+      - min_order_paise
+      - require_upi_reference
+      - takeaway_enabled
+    PublicWhatsAppTrackResponse:
+      type: object
+      properties:
+        display_name:
+          type: string
+        logo_url:
+          type: string
+        branch_name:
+          type: string
+        order_number:
+          type: string
+        order_workflow:
+          type: string
+        status:
+          type: string
+        delivery_status:
+          type: string
+        payment_status:
+          type: string
+        rejected_reason:
+          type: string
+        rider_first_name:
+          type: string
+        delivery_fee_paise:
+          type: integer
+        total_paise:
+          type: integer
+        show_bill:
+          type: boolean
+        upi_qr_uri:
+          type: string
+        placed_at:
+          type: string
+          nullable: true
+        out_for_delivery_at:
+          type: string
+          nullable: true
+        delivered_at:
+          type: string
+          nullable: true
+        completed_at:
+          type: string
+          nullable: true
+        cancelled_at:
+          type: string
+          nullable: true
+        items:
+          type: array
+          items:
+            type: object
+            additionalProperties: {}
+      required:
+      - branch_name
+      - cancelled_at
+      - completed_at
+      - delivered_at
+      - delivery_fee_paise
+      - delivery_status
+      - display_name
+      - items
+      - logo_url
+      - order_number
+      - order_workflow
+      - out_for_delivery_at
+      - payment_status
+      - placed_at
+      - rejected_reason
+      - rider_first_name
+      - show_bill
+      - status
+      - total_paise
+      - upi_qr_uri
     PurchaseOrder:
       type: object
       description: Omits all cost/value/margin fields completely when caller lacks
@@ -17467,6 +18209,126 @@ components:
         * `HOTEL_RESTAURANT` - Hotel Restaurant
         * `FOOD_COURT` - Food Court
         * `BAR_BREWERY` - Bar / Brewery
+    WhatsAppCustomerSummary:
+      type: object
+      description: PII-safe customer summary for manager blocklist & retention actions.
+      properties:
+        id:
+          type: string
+          format: uuid
+        display_name:
+          type: string
+        phone_hash_short:
+          type: string
+        is_blocked:
+          type: boolean
+        blocked_reason:
+          type: string
+        opted_out:
+          type: boolean
+        is_anonymized:
+          type: boolean
+        orders_count:
+          type: integer
+      required:
+      - blocked_reason
+      - display_name
+      - id
+      - is_anonymized
+      - is_blocked
+      - opted_out
+      - orders_count
+      - phone_hash_short
+    WhatsAppOrderCreateOrderWorkflowEnum:
+      enum:
+      - DELIVERY
+      - TAKEAWAY
+      type: string
+      description: |-
+        * `DELIVERY` - DELIVERY
+        * `TAKEAWAY` - TAKEAWAY
+    WhatsAppOrderCreatePaymentMethodEnum:
+      enum:
+      - CASH
+      - UPI
+      type: string
+      description: |-
+        * `CASH` - CASH
+        * `UPI` - UPI
+    WhatsAppOrderCreateRequest:
+      type: object
+      properties:
+        branch_id:
+          type: string
+          format: uuid
+          nullable: true
+        order_workflow:
+          $ref: '#/components/schemas/WhatsAppOrderCreateOrderWorkflowEnum'
+        payment_method:
+          $ref: '#/components/schemas/WhatsAppOrderCreatePaymentMethodEnum'
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/WhatsAppOrderItemInputRequest'
+          maxItems: 30
+          minItems: 1
+        guest_label:
+          type: string
+          maxLength: 20
+        notes:
+          type: string
+          maxLength: 300
+        delivery_address:
+          type: string
+          maxLength: 400
+        delivery_landmark:
+          type: string
+          maxLength: 200
+        delivery_area:
+          type: string
+          maxLength: 120
+        delivery_lat:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        delivery_lng:
+          type: string
+          format: decimal
+          pattern: ^-?\d{0,3}(?:\.\d{0,6})?$
+          nullable: true
+        idempotency_key:
+          type: string
+          maxLength: 128
+      required:
+      - items
+      - order_workflow
+      - payment_method
+    WhatsAppOrderItemInputRequest:
+      type: object
+      properties:
+        menu_item_id:
+          type: string
+          format: uuid
+        variant_id:
+          type: string
+          format: uuid
+          nullable: true
+        option_ids:
+          type: array
+          items:
+            type: string
+            format: uuid
+        quantity:
+          type: integer
+          maximum: 20
+          minimum: 1
+          default: 1
+        special_instructions:
+          type: string
+          maxLength: 200
+      required:
+      - menu_item_id
   securitySchemes:
     jwtAuth:
       type: http

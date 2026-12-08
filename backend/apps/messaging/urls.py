@@ -1,0 +1,67 @@
+from django.urls import path
+
+from apps.messaging.views import (
+    BranchWhatsAppConfigView,
+    PlatformWhatsAppHealthView,
+    PublicWhatsAppOrderCreateView,
+    PublicWhatsAppOrderReceiptView,
+    PublicWhatsAppOrderTrackView,
+    PublicWhatsAppSessionMenuView,
+    WhatsAppCustomerBlockView,
+    WhatsAppCustomerListView,
+    WhatsAppCustomerRemoveDataView,
+    WhatsAppFakeOutboxView,
+)
+
+urlpatterns = [
+    path(
+        "sessions/<str:token>/",
+        PublicWhatsAppSessionMenuView.as_view(),
+        name="wa-public-session-menu",
+    ),
+    path(
+        "sessions/<str:token>/order/",
+        PublicWhatsAppOrderCreateView.as_view(),
+        name="wa-public-session-order",
+    ),
+    path(
+        "orders/<str:tracking_token>/",
+        PublicWhatsAppOrderTrackView.as_view(),
+        name="wa-public-order-track",
+    ),
+    path(
+        "orders/<str:tracking_token>/receipt/",
+        PublicWhatsAppOrderReceiptView.as_view(),
+        name="wa-public-order-receipt",
+    ),
+    path(
+        "config/",
+        BranchWhatsAppConfigView.as_view(),
+        name="wa-branch-config",
+    ),
+    path(
+        "customers/",
+        WhatsAppCustomerListView.as_view(),
+        name="wa-customer-list",
+    ),
+    path(
+        "customers/<uuid:customer_id>/block/",
+        WhatsAppCustomerBlockView.as_view(),
+        name="wa-customer-block",
+    ),
+    path(
+        "customers/<uuid:customer_id>/remove-data/",
+        WhatsAppCustomerRemoveDataView.as_view(),
+        name="wa-customer-remove-data",
+    ),
+    path(
+        "admin/health/",
+        PlatformWhatsAppHealthView.as_view(),
+        name="wa-platform-health",
+    ),
+    path(
+        "fake-outbox/",
+        WhatsAppFakeOutboxView.as_view(),
+        name="wa-fake-outbox",
+    ),
+]

@@ -476,10 +476,10 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="assign-rider")
     def assign_rider(self, request: Request, pk: str | None = None) -> Response:
-        """Assign a delivery boy to an order and generate a 4-digit delivery OTP."""
+        """Assign a delivery boy to an order and generate a 4-digit delivery OTP (non-WA)."""
         import random
 
-        from apps.orders.models import DeliveryStatus, OrderWorkflow
+        from apps.orders.models import DeliveryStatus, OrderSource, OrderWorkflow
 
         order = self.get_object()
         rider_id = request.data.get("rider_id")
@@ -493,7 +493,8 @@ class OrderViewSet(viewsets.ModelViewSet):
         if order.order_workflow != OrderWorkflow.DELIVERY:
             order.order_workflow = OrderWorkflow.DELIVERY
         order.delivery_status = DeliveryStatus.ASSIGNED
-        if not order.delivery_otp:
+        # Phase 3 WhatsApp delivery code is generated ONLY on start-delivery and sent to customer only.
+        if order.source != OrderSource.WHATSAPP and not order.delivery_otp:
             order.delivery_otp = f"{random.randint(1000, 9999)}"
         if request.data.get("delivery_address"):
             order.delivery_address = str(request.data["delivery_address"]).strip()
@@ -511,8 +512,15 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="start-delivery")
     def start_delivery(self, request: Request, pk: str | None = None) -> Response:
-        """Mark order Out for Delivery and send WhatsApp notification if configured."""
-        from apps.orders.models import DeliveryStatus
+        """Mark order Out for Delivery, generating 4-digit HMAC code for WhatsApp orders."""
+        import secrets
+
+        from django.db import transaction
+
+        from apps.messaging.crypto import compute_delivery_code_hmac
+        from apps.messaging.models import MessageLog
+        from apps.messaging.services import send_order_lifecycle_message
+        from apps.orders.models import DeliveryStatus, OrderSource, OrderWorkflow
         from apps.orders.whatsapp_service import (
             is_whatsapp_configured,
             send_whatsapp_out_for_delivery,
@@ -525,6 +533,40 @@ class OrderViewSet(viewsets.ModelViewSet):
             order.assigned_rider = membership
         order.delivery_status = DeliveryStatus.OUT_FOR_DELIVERY
         order.out_for_delivery_at = timezone.now()
+
+        if order.source == OrderSource.WHATSAPP and order.order_workflow == OrderWorkflow.DELIVERY:
+            code = f"{secrets.randbelow(10000):04d}"
+            order.delivery_code_hmac = compute_delivery_code_hmac(str(order.id), code)
+            order.delivery_code_attempts = 0
+            order.delivery_code_locked = False
+            order.delivery_otp = ""
+            order.save(
+                update_fields=[
+                    "assigned_rider",
+                    "delivery_status",
+                    "out_for_delivery_at",
+                    "delivery_code_hmac",
+                    "delivery_code_attempts",
+                    "delivery_code_locked",
+                    "delivery_otp",
+                    "updated_at",
+                ]
+            )
+            rider_full = (
+                (order.assigned_rider.user.full_name or "Rider")
+                if order.assigned_rider and order.assigned_rider.user
+                else "Rider"
+            )
+            rider_first = rider_full.strip().split()[0] or "Rider"
+            transaction.on_commit(
+                lambda: send_order_lifecycle_message(
+                    order,
+                    MessageLog.EventType.OUT_FOR_DELIVERY,
+                    extra={"rider_first_name": rider_first, "delivery_code": code},
+                )
+            )
+            return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
+
         order.save(
             update_fields=[
                 "assigned_rider",
@@ -561,12 +603,78 @@ class OrderViewSet(viewsets.ModelViewSet):
 
     @action(detail=True, methods=["post"], url_path="complete-delivery")
     def complete_delivery(self, request: Request, pk: str | None = None) -> Response:
-        """Complete delivery with optional OTP check and COD cash amount."""
-        from apps.orders.models import DeliveryStatus
+        """Complete delivery checking 4-digit HMAC delivery code (5-try lock & manager override)."""
+        from django.db import transaction
+
+        from apps.audit.services import log_audit_event
+        from apps.messaging.crypto import redact_pii, verify_delivery_code_hmac
+        from apps.messaging.models import MessageLog
+        from apps.messaging.services import send_order_lifecycle_message
+        from apps.orders.models import DeliveryStatus, OrderPaymentStatus, OrderSource
+        from apps.rbac.constants import Role
 
         order = self.get_object()
-        supplied_otp = str(request.data.get("otp") or "").strip()
-        if order.delivery_otp and supplied_otp and supplied_otp != order.delivery_otp:
+        membership = getattr(request, "membership", None)
+        supplied_code = str(request.data.get("code") or request.data.get("otp") or "").strip()
+        override_reason = str(request.data.get("override_reason") or "").strip()
+
+        if order.delivery_code_hmac:
+            if override_reason:
+                if not membership or membership.role not in (Role.OWNER, Role.BRANCH_MANAGER):
+                    from rest_framework.exceptions import PermissionDenied
+
+                    raise PermissionDenied(
+                        "Only Owner or Branch Manager may override delivery code verification."
+                    )
+                if len(override_reason) < 3:
+                    raise ValidationError(
+                        {"override_reason": "Override reason must be at least 3 characters."}
+                    )
+                safe_reason = redact_pii(override_reason)[:200]
+                order.delivery_override_reason = safe_reason
+                log_audit_event(
+                    action="order.delivery_code_overridden",
+                    entity_type="Order",
+                    entity_id=str(order.id),
+                    actor=request.user,
+                    tenant=order.tenant,
+                    before_state={"delivery_code_locked": order.delivery_code_locked},
+                    after_state={"override_reason": safe_reason},
+                    request=request,
+                )
+            else:
+                if order.delivery_code_locked:
+                    raise ValidationError(
+                        {
+                            "code": (
+                                "Delivery code verification is locked after 5 failed attempts. "
+                                "A manager override is required."
+                            )
+                        }
+                    )
+                if not verify_delivery_code_hmac(
+                    str(order.id), supplied_code, order.delivery_code_hmac
+                ):
+                    order.delivery_code_attempts = (order.delivery_code_attempts or 0) + 1
+                    if order.delivery_code_attempts >= 5:
+                        order.delivery_code_locked = True
+                    order.save(
+                        update_fields=[
+                            "delivery_code_attempts",
+                            "delivery_code_locked",
+                            "updated_at",
+                        ]
+                    )
+                    if order.delivery_code_locked:
+                        raise ValidationError(
+                            {
+                                "code": (
+                                    "Incorrect code. Verification is now locked after 5 failed attempts."
+                                )
+                            }
+                        )
+                    raise ValidationError({"code": "Invalid 4-digit delivery code."})
+        elif order.delivery_otp and supplied_code and supplied_code != order.delivery_otp:
             raise ValidationError({"otp": "Invalid 4-digit delivery OTP."})
 
         raw_cod = request.data.get("cod_collected_paise")
@@ -576,22 +684,45 @@ class OrderViewSet(viewsets.ModelViewSet):
             except (TypeError, ValueError):
                 raise ValidationError({"cod_collected_paise": "Must be a valid integer."}) from None
 
-        order.delivery_status = DeliveryStatus.DELIVERED
-        order.delivered_at = timezone.now()
-        order.save(
-            update_fields=["delivery_status", "delivered_at", "cod_collected_paise", "updated_at"]
-        )
-
-        membership = getattr(request, "membership", None)
-        if order.status == OrderStatus.READY:
-            transition_order_status(order, OrderStatus.SERVED, user_membership=membership)
-        if order.status in (OrderStatus.PLACED, OrderStatus.PREPARING, OrderStatus.SERVED):
-            if order.status in (OrderStatus.PLACED, OrderStatus.PREPARING):
-                transition_order_status(order, OrderStatus.READY, user_membership=membership)
-                transition_order_status(order, OrderStatus.SERVED, user_membership=membership)
-            order = transition_order_status(
-                order, OrderStatus.COMPLETED, user_membership=membership
+        with transaction.atomic():
+            order.delivery_status = DeliveryStatus.DELIVERED
+            order.delivered_at = timezone.now()
+            order.save(
+                update_fields=[
+                    "delivery_status",
+                    "delivered_at",
+                    "cod_collected_paise",
+                    "delivery_override_reason",
+                    "updated_at",
+                ]
             )
+
+            if order.status == OrderStatus.PLACED:
+                order = transition_order_status(
+                    order, OrderStatus.PREPARING, user_membership=membership
+                )
+            if order.status == OrderStatus.PREPARING:
+                order = transition_order_status(
+                    order, OrderStatus.READY, user_membership=membership
+                )
+            if order.status == OrderStatus.READY:
+                order = transition_order_status(
+                    order, OrderStatus.SERVED, user_membership=membership
+                )
+            if order.status == OrderStatus.SERVED:
+                order = transition_order_status(
+                    order, OrderStatus.COMPLETED, user_membership=membership
+                )
+
+            if (
+                order.source == OrderSource.WHATSAPP
+                and order.payment_status == OrderPaymentStatus.PAID
+            ):
+                transaction.on_commit(
+                    lambda: send_order_lifecycle_message(
+                        order, MessageLog.EventType.DELIVERED_RECEIPT
+                    )
+                )
 
         return Response(OrderSerializer(order).data, status=status.HTTP_200_OK)
 

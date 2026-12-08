@@ -17,6 +17,9 @@ def test_unscoped_manager_guard():
         "tenants/migrations",
         "orders/public_views.py",  # Public unauthenticated tracking_token lookup before tenant context is set
         "orders/loyalty_views.py",  # Public unauthenticated stamp-card lookup before tenant context is set
+        "messaging/services.py",  # Resolves public branch code, menu session tokens, and webhooks before tenant context
+        "messaging/views.py",  # Public WhatsApp webhook, public menu session, public tracking & platform health
+        "messaging/tasks.py",  # Async Celery webhook/retention/reminder tasks operating across branches
         "rbac/permissions.py",
         "audit/models.py",
         "audit/services.py",

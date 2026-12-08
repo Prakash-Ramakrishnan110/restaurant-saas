@@ -22,6 +22,7 @@ from apps.orders.models import (
     CashMovementType,
     CourseType,
     Customer,
+    DeliveryStatus,
     InvoiceRefund,
     Order,
     OrderEvent,
@@ -65,7 +66,7 @@ def _schedule_order_stock_deduction(order: Order) -> None:
     line_ids = [str(lid) for lid in order.items.values_list("id", flat=True)]
     order_id = str(order.id)
     tenant_id = str(order.tenant_id)
-    is_takeaway = order.order_workflow == OrderWorkflow.COUNTER_TOKEN
+    is_takeaway = order.order_workflow in (OrderWorkflow.COUNTER_TOKEN, OrderWorkflow.TAKEAWAY)
 
     def _enqueue() -> None:
         try:
@@ -208,11 +209,32 @@ def transition_order_status(
             token_number=order.token_number,
         )
         _maybe_send_ready_whatsapp(order)
+    if new_status == OrderStatus.CANCELLED and order.source == OrderSource.WHATSAPP:
+        from apps.messaging.models import MessageLog
+        from apps.messaging.services import send_order_lifecycle_message
+
+        transaction.on_commit(
+            lambda: send_order_lifecycle_message(
+                order,
+                MessageLog.EventType.ORDER_REJECTED,
+                extra={"reason": reason},
+            )
+        )
     return order
 
 
 def _maybe_send_ready_whatsapp(order: Order) -> None:
     """Best-effort automatic Order Ready WhatsApp notification when guest_phone is present."""
+    if order.source == OrderSource.WHATSAPP and getattr(order, "wa_customer_profile_id", None):
+        if order.order_workflow == OrderWorkflow.TAKEAWAY:
+            from apps.messaging.models import MessageLog
+            from apps.messaging.services import send_order_lifecycle_message
+
+            transaction.on_commit(
+                lambda: send_order_lifecycle_message(order, MessageLog.EventType.READY_FOR_PICKUP)
+            )
+        return
+
     from apps.orders.whatsapp_service import is_whatsapp_configured, send_whatsapp_order_ready
     from apps.tenants.models import BusinessSettings
 
@@ -255,6 +277,8 @@ EVENT_ROLE_CATALOG: dict[str, list[str]] = {
     "guest_request_bill": ["CASHIER", "WAITER", "BRANCH_MANAGER", "OWNER"],
     "ticket_late": ["KITCHEN", "BRANCH_MANAGER", "OWNER"],
     "payment_received": ["CASHIER", "BRANCH_MANAGER", "OWNER"],
+    "whatsapp_pending_reminder": ["BRANCH_MANAGER", "OWNER"],
+    "whatsapp_monthly_cap_reached": ["OWNER"],
 }
 
 DEFAULT_BRANCH_SOUND_SETTINGS: dict[str, Any] = {
@@ -276,6 +300,18 @@ DEFAULT_BRANCH_SOUND_SETTINGS: dict[str, Any] = {
         "guest_request_bill": {"chime": True, "voice": True, "repeat_seconds": 90, "nag": True},
         "ticket_late": {"chime": True, "voice": True, "repeat_seconds": 120, "nag": True},
         "payment_received": {"chime": True, "voice": False, "repeat_seconds": 0, "nag": False},
+        "whatsapp_pending_reminder": {
+            "chime": True,
+            "voice": True,
+            "repeat_seconds": 120,
+            "nag": True,
+        },
+        "whatsapp_monthly_cap_reached": {
+            "chime": True,
+            "voice": False,
+            "repeat_seconds": 0,
+            "nag": True,
+        },
     },
 }
 
@@ -468,6 +504,14 @@ def create_order(
     idempotency_key: str = "",
     guest_label: str = "",
     guest_phone: str = "",
+    wa_customer_profile: Any = None,
+    delivery_fee_paise: int = 0,
+    delivery_status: str = DeliveryStatus.NONE,
+    delivery_address: str = "",
+    delivery_landmark: str = "",
+    delivery_area: str = "",
+    delivery_lat: Any = None,
+    delivery_lng: Any = None,
 ) -> Order:
     """Creates a production kitchen order ticket with authoritative server-side pricing."""
     if not items_data:
@@ -605,6 +649,14 @@ def create_order(
             placed_by=user_membership,
             guest_label=clean_guest_label,
             guest_phone=clean_guest_phone,
+            wa_customer_profile=wa_customer_profile,
+            delivery_fee_paise=delivery_fee_paise,
+            delivery_status=delivery_status,
+            delivery_address=delivery_address,
+            delivery_landmark=delivery_landmark,
+            delivery_area=delivery_area,
+            delivery_lat=delivery_lat,
+            delivery_lng=delivery_lng,
             notes=notes or "",
         )
 
@@ -640,7 +692,7 @@ def create_order(
             options_snapshot: list[dict[str, Any]] = []
             options_extra_paise = 0
 
-            if raw_option_ids is not None or source == OrderSource.QR:
+            if raw_option_ids is not None or source in (OrderSource.QR, OrderSource.WHATSAPP):
                 selected_ids = [str(oid) for oid in (raw_option_ids or [])]
                 item_groups = groups_by_item.get(str(m_item.id), [])
                 valid_options_by_id: dict[str, Option] = {}
@@ -1392,7 +1444,7 @@ def settle_order_bill(
     token = set_current_tenant(order.tenant) if prev_tenant != order.tenant else None
 
     try:
-        if order.status == OrderStatus.COMPLETED:
+        if order.payment_status == OrderPaymentStatus.PAID:
             raise ValidationError({"order": "Order is already settled and completed."})
 
         clean_ac_charge = 0
@@ -1482,7 +1534,7 @@ def settle_order_bill(
             is_settled=True,
             settled_at=timezone.now(),
             settled_by=user_membership,
-            notes=notes or "",
+            notes=notes or f"Order {order.order_number}",
         )
 
         old_st = order.status
@@ -1503,6 +1555,8 @@ def settle_order_bill(
                 user=user_membership,
                 notes=f"Pay-first order paid on invoice {invoice.invoice_number}; released to kitchen",
             )
+        elif old_st == OrderStatus.COMPLETED:
+            order.save(update_fields=["payment_status"])
         else:
             order.status = OrderStatus.COMPLETED
             order.served_at = order.served_at or now
@@ -1559,6 +1613,18 @@ def settle_order_bill(
             target_label=t_label,
             token_number=order.token_number,
         )
+        if (
+            order.source == OrderSource.WHATSAPP
+            and order.order_workflow == OrderWorkflow.DELIVERY
+            and order.delivery_status == DeliveryStatus.DELIVERED
+            and order.payment_status == OrderPaymentStatus.PAID
+        ):
+            from apps.messaging.models import MessageLog
+            from apps.messaging.services import send_order_lifecycle_message
+
+            transaction.on_commit(
+                lambda: send_order_lifecycle_message(order, MessageLog.EventType.DELIVERED_RECEIPT)
+            )
         return invoice
     finally:
         if token is not None:
@@ -2216,6 +2282,13 @@ def approve_qr_order(
             target_label=t_label,
             token_number=order.token_number,
         )
+    if order.source == OrderSource.WHATSAPP:
+        from apps.messaging.models import MessageLog
+        from apps.messaging.services import send_order_lifecycle_message
+
+        transaction.on_commit(
+            lambda: send_order_lifecycle_message(order, MessageLog.EventType.ORDER_CONFIRMED)
+        )
     return order
 
 
@@ -2264,6 +2337,17 @@ def reject_qr_order(
         after_state={"status": OrderStatus.CANCELLED, "rejected_reason": clean_reason},
         request=request,
     )
+    if order.source == OrderSource.WHATSAPP:
+        from apps.messaging.models import MessageLog
+        from apps.messaging.services import send_order_lifecycle_message
+
+        transaction.on_commit(
+            lambda: send_order_lifecycle_message(
+                order,
+                MessageLog.EventType.ORDER_REJECTED,
+                extra={"reason": clean_reason},
+            )
+        )
     return order
 
 

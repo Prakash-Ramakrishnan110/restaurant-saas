@@ -72,7 +72,7 @@ export interface Order {
     | "COMPLETED"
     | "BILLED"
     | "CANCELLED";
-  source?: "STAFF" | "QR";
+  source?: "STAFF" | "QR" | "WHATSAPP";
   payment_status?: "UNPAID" | "PAID";
   rejected_reason?: string;
   placed_at?: string;
@@ -83,6 +83,10 @@ export interface Order {
   guest_phone?: string;
   assigned_rider_id?: string | null;
   assigned_rider_name?: string | null;
+  delivery_fee_paise?: number;
+  delivery_code_attempts?: number;
+  delivery_code_locked?: boolean;
+  delivery_override_reason?: string;
   call_count?: number;
   served_at?: string;
   notes?: string;

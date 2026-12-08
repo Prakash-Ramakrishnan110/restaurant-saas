@@ -55,4 +55,15 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405
     "public_qr_ip": "10000/minute",
     "public_qr_token": "10000/minute",
     "public_order_track": "10000/minute",
+    "wa_webhook_ip": "10000/minute",
+    "wa_order_ip": "10000/minute",
+    "wa_order_customer": "10000/minute",
 }
+
+WA_CLIENT_BACKEND = "fake"
+WA_PHONE_NUMBER_ID = "test-wa-phone-id"
+WA_DISPLAY_NUMBER = ""
+WA_ACCESS_TOKEN = "test-wa-access-token"
+WA_APP_SECRET = "test-wa-app-secret"
+WA_VERIFY_TOKEN = "test-wa-verify-token-with-sufficient-entropy-32chars"
+WA_APP_URL = "http://localhost:5173"

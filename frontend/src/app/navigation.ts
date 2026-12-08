@@ -285,6 +285,12 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
       permission: "business.view",
     },
     {
+      label: "WhatsApp Ordering",
+      path: "/settings/whatsapp",
+      icon: MessageSquare,
+      permission: "business.view",
+    },
+    {
       label: "Sound & Alerts",
       path: "/settings/sound",
       icon: Volume2,

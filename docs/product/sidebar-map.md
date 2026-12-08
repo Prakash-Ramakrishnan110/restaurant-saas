@@ -176,6 +176,7 @@ Suspend, reactivate, extend trial, change plan, reset owner password, add an int
 | ------------------------------------------------------------------- | ----------------------- | -------------- | -------------- |
 | Branding & Business                                                 | /settings/branding      | O edit, M view | NOW            |
 | Venue Switches                                                      | /settings/venue         | O edit, M view | NOW            |
+| WhatsApp Ordering                                                   | /settings/whatsapp      | O M            | NOW (WA Ph3)   |
 | Approvals & Limits (who can void, discount, cancel, and the limits) | /settings/approvals     | O              | P1             |
 | Sound & Alerts                                                      | /settings/sound         | all staff      | NOW (Stage 3)  |
 | Printers & Devices                                                  | /settings/devices       | O M            | P1             |

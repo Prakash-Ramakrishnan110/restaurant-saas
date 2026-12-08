@@ -442,6 +442,14 @@ export const LiveOrdersPage: React.FC = () => {
                             QR
                           </span>
                         )}
+                        {ord.source === "WHATSAPP" && (
+                          <span
+                            data-testid={`wa-badge-${ord.order_number}`}
+                            className="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-emerald-100 text-emerald-900 border border-emerald-300 shrink-0"
+                          >
+                            WhatsApp
+                          </span>
+                        )}
                       </div>
                       <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                         {getOrderTableLabel(ord) ? (
@@ -783,7 +791,7 @@ export const LiveOrdersPage: React.FC = () => {
       <Dialog open={rejectModalOpen} onOpenChange={setRejectModalOpen}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Reject QR Order</DialogTitle>
+            <DialogTitle>Reject Order</DialogTitle>
           </DialogHeader>
           <div className="space-y-3 py-2">
             <p className="text-xs text-muted-foreground">

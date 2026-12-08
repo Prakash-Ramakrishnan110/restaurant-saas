@@ -1,4 +1,7 @@
 from .base import *  # noqa: F403
+from .base import WA_APP_SECRET as _BASE_WA_APP_SECRET
+from .base import WA_CLIENT_BACKEND as _BASE_WA_CLIENT_BACKEND
+from .base import WA_VERIFY_TOKEN as _BASE_WA_VERIFY_TOKEN
 
 DEBUG = True
 ALLOWED_HOSTS = ["*"]
@@ -33,6 +36,9 @@ REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] = {  # noqa: F405
     "public_qr_ip": "10000/minute",
     "public_qr_token": "10000/minute",
     "public_order_track": "10000/minute",
+    "wa_webhook_ip": "10000/minute",
+    "wa_order_ip": "10000/minute",
+    "wa_order_customer": "10000/minute",
 }
 
 PUBLIC_QR_ORDER_LIMITS = {  # noqa: F405
@@ -47,3 +53,10 @@ PASSWORD_HASHERS = [
     "django.contrib.auth.hashers.MD5PasswordHasher",
     *PASSWORD_HASHERS,  # noqa: F405
 ]
+
+# Safe dev/simulator defaults when WA_CLIENT_BACKEND=fake (zero real network sends or phone numbers)
+if _BASE_WA_CLIENT_BACKEND == "fake":
+    if not _BASE_WA_APP_SECRET:
+        WA_APP_SECRET = "dev-wa-app-secret"
+    if not _BASE_WA_VERIFY_TOKEN:
+        WA_VERIFY_TOKEN = "dev-wa-verify-token-at-least-32-chars-long"

@@ -10,6 +10,7 @@ import {
   PackageCheck,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 import { formatRupees } from "../../utils/currency";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
@@ -24,6 +25,7 @@ interface DeliveryOrderItem {
 interface DeliveryOrder {
   id: string;
   order_number: string;
+  source?: string;
   status: string;
   payment_status: string;
   guest_label: string;
@@ -32,6 +34,8 @@ interface DeliveryOrder {
   delivery_address: string;
   delivery_landmark: string;
   delivery_otp: string;
+  delivery_code_attempts?: number;
+  delivery_code_locked?: boolean;
   assigned_rider_name: string | null;
   cod_collected_paise: number;
   total_paise: number;
@@ -50,6 +54,8 @@ interface DeliveryQueueResponse {
 }
 
 export const DeliveryAppPage: React.FC = () => {
+  const { activeRole } = useAuth();
+  const canOverrideCode = activeRole === "OWNER" || activeRole === "BRANCH_MANAGER";
   const [data, setData] = useState<DeliveryQueueResponse>({
     active: [],
     completed_today: [],
@@ -59,6 +65,7 @@ export const DeliveryAppPage: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [otpInputs, setOtpInputs] = useState<Record<string, string>>({});
+  const [overrideInputs, setOverrideInputs] = useState<Record<string, string>>({});
   const [codInputs, setCodInputs] = useState<Record<string, string>>({});
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -107,18 +114,35 @@ export const DeliveryAppPage: React.FC = () => {
           ? Math.round(Number(rawCod) * 100)
           : defaultCodPaise;
 
+      const suppliedCode = (otpInputs[order.id] || "").trim();
+      const suppliedOverride = (overrideInputs[order.id] || "").trim();
       await apiClient.post(`/orders/${order.id}/complete-delivery/`, {
-        otp: (otpInputs[order.id] || "").trim(),
+        code: suppliedCode,
+        otp: suppliedCode,
+        ...(suppliedOverride ? { override_reason: suppliedOverride } : {}),
         cod_collected_paise: Number.isNaN(codPaise) ? 0 : Math.max(0, codPaise),
       });
       setNotice(`Order ${order.order_number} delivered!`);
       await loadQueue();
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const apiErr = err as {
+        response?: {
+          data?: {
+            code?: string[];
+            otp?: string[];
+            override_reason?: string[];
+            error?: { message?: string };
+          };
+        };
+      };
       setError(
-        err?.response?.data?.otp?.[0] ||
-          err?.response?.data?.error?.message ||
+        apiErr?.response?.data?.code?.[0] ||
+          apiErr?.response?.data?.otp?.[0] ||
+          apiErr?.response?.data?.override_reason?.[0] ||
+          apiErr?.response?.data?.error?.message ||
           "Could not complete delivery."
       );
+      await loadQueue();
     } finally {
       setBusyId(null);
     }
@@ -305,16 +329,35 @@ export const DeliveryAppPage: React.FC = () => {
 
                   {!isDone && isOut && (
                     <div className="w-full flex flex-wrap items-center gap-2 pt-2 border-t border-border/50">
-                      {ord.delivery_otp && (
+                      {(ord.delivery_otp || ord.source === "WHATSAPP") &&
+                        !ord.delivery_code_locked && (
+                          <Input
+                            type="text"
+                            maxLength={6}
+                            placeholder={ord.source === "WHATSAPP" ? "4-digit Code" : "4-digit OTP"}
+                            data-testid={`delivery-code-input-${ord.order_number}`}
+                            value={otpInputs[ord.id] ?? ""}
+                            onChange={(e) =>
+                              setOtpInputs((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                            }
+                            className="h-9 w-28 text-xs font-mono"
+                          />
+                        )}
+                      {ord.delivery_code_locked && (
+                        <span className="text-[11px] font-semibold text-red-700 bg-red-50 border border-red-200 rounded px-2 py-1">
+                          Locked after 5 wrong attempts (manager override required)
+                        </span>
+                      )}
+                      {canOverrideCode && ord.source === "WHATSAPP" && (
                         <Input
                           type="text"
-                          maxLength={6}
-                          placeholder="4-digit OTP"
-                          value={otpInputs[ord.id] ?? ""}
+                          maxLength={120}
+                          placeholder="Override reason (manager)"
+                          value={overrideInputs[ord.id] ?? ""}
                           onChange={(e) =>
-                            setOtpInputs((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                            setOverrideInputs((prev) => ({ ...prev, [ord.id]: e.target.value }))
                           }
-                          className="h-9 w-28 text-xs"
+                          className="h-9 w-44 text-xs"
                         />
                       )}
                       {!isPaid && (
@@ -332,6 +375,7 @@ export const DeliveryAppPage: React.FC = () => {
                       )}
                       <Button
                         size="sm"
+                        data-testid={`mark-delivered-btn-${ord.order_number}`}
                         disabled={busyId === ord.id}
                         onClick={() => void handleCompleteDelivery(ord)}
                         className="ml-auto bg-emerald-600 hover:bg-emerald-700 text-white font-semibold min-h-[38px]"

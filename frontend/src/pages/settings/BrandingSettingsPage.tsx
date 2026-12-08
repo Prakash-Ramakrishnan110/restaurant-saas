@@ -1076,11 +1076,12 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                   {whatsappOrderingEnabled && businessSlug && (
                     <div className="p-2.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/30 border border-emerald-200 text-xs">
                       <span className="font-bold text-emerald-800 dark:text-emerald-200 block mb-0.5">
-                        Your WhatsApp Order Link:
+                        WhatsApp Ordering Active
                       </span>
-                      <code className="text-[11px] break-all select-all">
-                        https://wa.me/916369884331?text=ORDER%20{businessSlug}
-                      </code>
+                      <span className="text-[11px] text-emerald-900 dark:text-emerald-100">
+                        Manage your branch code, wa.me order link, and delivery rules in Settings
+                        &gt; WhatsApp Ordering.
+                      </span>
                     </div>
                   )}
                 </div>

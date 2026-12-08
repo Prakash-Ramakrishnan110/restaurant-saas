@@ -12,6 +12,7 @@ class OrderWorkflow(models.TextChoices):
     ROOM_SERVICE = "ROOM_SERVICE", "Room Service"
     BAR_TAB = "BAR_TAB", "Bar Tab"
     DELIVERY = "DELIVERY", "Home Delivery"
+    TAKEAWAY = "TAKEAWAY", "Takeaway"
 
 
 class DeliveryStatus(models.TextChoices):
@@ -168,6 +169,22 @@ class Order(BranchOwnedModel):
     out_for_delivery_at = models.DateTimeField(null=True, blank=True)
     delivered_at = models.DateTimeField(null=True, blank=True)
     cod_collected_paise = models.PositiveIntegerField(default=0)
+    wa_customer_profile = models.ForeignKey(
+        "messaging.CustomerProfile",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="orders",
+    )
+    delivery_fee_paise = models.PositiveIntegerField(default=0)
+    delivery_area = models.CharField(max_length=120, blank=True, default="")
+    delivery_lat = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    delivery_lng = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    delivery_code_hmac = models.CharField(max_length=64, blank=True, default="")
+    delivery_code_attempts = models.PositiveSmallIntegerField(default=0)
+    delivery_code_locked = models.BooleanField(default=False)
+    delivery_override_reason = models.CharField(max_length=200, blank=True, default="")
+    wa_reminder_sent_at = models.DateTimeField(null=True, blank=True)
     notes = models.TextField(blank=True, default="")
 
     class Meta:
@@ -194,7 +211,9 @@ class Order(BranchOwnedModel):
 
     @property
     def total_paise(self) -> int:
-        return sum(item.subtotal_paise for item in self.items.all())
+        return sum(item.subtotal_paise for item in self.items.all()) + int(
+            getattr(self, "delivery_fee_paise", 0) or 0
+        )
 
 
 class OrderItem(UUIDModel, TimeStampedModel):

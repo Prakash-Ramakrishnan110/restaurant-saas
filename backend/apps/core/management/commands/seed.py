@@ -958,6 +958,38 @@ class Command(BaseCommand):
                 f"{t.name:<22} | {v_profile:<16} | {plan_name:<14} | {areas_count:<6} | {tables_count:<7} | {qrs_count:<5} | {items_count:<5}"
             )
         set_current_tenant(None)
+        from decimal import Decimal
+
+        from apps.messaging.models import BranchWhatsAppConfig
+
+        if not b3.upi_id:
+            b3.upi_id = "spicegarden@okaxis"
+            b3.save(update_fields=["upi_id"])
+        BranchWhatsAppConfig.unscoped.get_or_create(
+            branch=b3,
+            defaults={
+                "tenant": t3,
+                "code": "SPICE01",
+                "is_enabled": True,
+                "auto_accept": False,
+                "auto_accept_cap_paise": 150000,
+                "accept_reminder_minutes": 5,
+                "min_order_paise": 10000,
+                "first_order_cash_cap_paise": 100000,
+                "max_open_orders_per_customer": 3,
+                "max_orders_per_day": 5,
+                "allow_cod": True,
+                "delivery_enabled": True,
+                "takeaway_enabled": True,
+                "delivery_fee_paise": 3000,
+                "delivery_radius_km": Decimal("5.00"),
+                "branch_lat": Decimal("12.978400"),
+                "branch_lng": Decimal("77.640800"),
+                "allowed_delivery_areas": ["Indiranagar", "Koramangala", "Domlur"],
+                "monthly_message_cap": 1000,
+                "retention_days": 90,
+            },
+        )
         from apps.inventory.seed_data import seed_inventory_for_all_venues
 
         seed_inventory_for_all_venues()

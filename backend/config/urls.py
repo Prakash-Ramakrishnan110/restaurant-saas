@@ -63,6 +63,7 @@ api_v1_patterns: list[Any] = [
     path("customers/", include(customer_router.urls)),
     path("invoices/", include(invoice_router.urls)),
     path("audit-logs/", include("apps.audit.urls")),
+    path("whatsapp/", include("apps.messaging.urls")),
     path("health/", HealthCheckView.as_view(), name="api-v1-health"),
     path("health", HealthCheckNoSlashView.as_view(), name="api-v1-health-noslash"),
     path("tts/", NeuralTTSView.as_view(), name="neural-tts"),
@@ -76,6 +77,8 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     # API v1
     path("api/v1/", include(api_v1_patterns)),
+    # Meta WhatsApp Cloud API Webhook
+    path("whatsapp/", include("apps.messaging.webhook_urls")),
 ]
 
 if settings.DEBUG or getattr(settings, "ENABLE_API_DOCS", False):

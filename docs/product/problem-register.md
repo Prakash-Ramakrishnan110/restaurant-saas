@@ -51,6 +51,7 @@ Rule: a new idea is added here first, gets an ID, and is built only when its pha
 | R-07 | Menu and prices change often | Menu editor with price-change log; spreadsheet import later | Menu | NOW, import P2 | done |
 | R-08 | Staff and owners prefer Tamil | Tamil on every new screen | All | NOW | partial |
 | R-09 | Parcel orders: packing mistakes and pickup confusion | Takeaway flow with pickup check; pickup code later | Daily work > Takeaway | P1, code P2 | partial |
+| R-12 | Ordering & delivery updates over WhatsApp without leaked phones or runaway Meta bills | Official Cloud API entry (`ORDER <code>`), 2h `/w/<token>` menu, approval & abuse caps, `<=3`/`<=2` msg budget, HMAC 4-digit delivery code, PII encryption & retention | Settings > WhatsApp Ordering | NOW (Phase 3) | done |
 | R-10 | Software must be cheap and simple for a tea shop | Counter mode with no tables and very few screens | Venue Switches | NOW | done |
 | R-11 | Nobody to call for help | Help page and setup guide; support requests later | Help | NOW | partial |
 

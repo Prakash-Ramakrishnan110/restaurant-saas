@@ -45,6 +45,7 @@ import {
   DropdownMenuSeparator,
 } from "../../components/ui/dropdown-menu";
 import { apiClient } from "../../api/client";
+import { whatsappApi, BranchWhatsAppConfig } from "../../api/whatsapp";
 import { AuthContext } from "../../context/AuthContext";
 import { evaluateBrandColor } from "../../lib/colorUtils";
 import {
@@ -233,6 +234,8 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [qrOrderingMode, setQrOrderingMode] = useState<string>("ORDER_WITH_APPROVAL");
   const [usesTokenNumbers, setUsesTokenNumbers] = useState<boolean>(false);
   const [qrKillSwitchLoading, setQrKillSwitchLoading] = useState<boolean>(false);
+  const [waConfig, setWaConfig] = useState<BranchWhatsAppConfig | null>(null);
+  const [waQrDataUrl, setWaQrDataUrl] = useState<string>("");
 
   // Business branding for sheet
   const [businessName, setBusinessName] = useState("ServeMyFood Venue");
@@ -343,6 +346,20 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           }
           if (typeof capRes.data?.uses_token_numbers === "boolean") {
             setUsesTokenNumbers(capRes.data.uses_token_numbers);
+          }
+          if (canToggleQrKillSwitch) {
+            try {
+              const waRes = await whatsappApi.getBranchConfig(branchId);
+              if (!cancelled && waRes.data?.is_enabled) {
+                setWaConfig(waRes.data);
+                if (waRes.data.wa_me_link) {
+                  const qrImg = await QRCode.toDataURL(waRes.data.wa_me_link, { width: 160 });
+                  if (!cancelled) setWaQrDataUrl(qrImg);
+                }
+              }
+            } catch {
+              // Non-blocking if WA config unavailable
+            }
           }
         }
       } catch {
@@ -800,6 +817,44 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
           <CheckCircle2 className="w-4 h-4 text-emerald-600 flex-shrink-0" />
           <span>{successMessage}</span>
         </div>
+      )}
+
+      {/* WhatsApp Ordering Entry Standee Card */}
+      {waConfig && waConfig.is_enabled && (
+        <Card className="mb-4" data-testid="wa-standee-card">
+          <CardHeader>
+            <CardTitle className="text-base font-bold flex items-center gap-2">
+              <QrCode className="w-4 h-4 text-[#FF6A00]" />
+              <span>WhatsApp Ordering Poster / Standee</span>
+            </CardTitle>
+            <CardDescription className="text-xs">
+              Customers message <code className="font-mono font-bold">ORDER {waConfig.code}</code>{" "}
+              on WhatsApp to receive their 2-hour Delivery &amp; Takeaway menu link.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-wrap items-center gap-4 text-xs">
+            {waQrDataUrl && (
+              <img
+                src={waQrDataUrl}
+                alt={`WhatsApp ORDER ${waConfig.code} QR`}
+                className="w-28 h-28 rounded border bg-white p-1"
+              />
+            )}
+            <div className="space-y-1.5">
+              <p>
+                Branch Code: <strong className="font-mono text-sm">{waConfig.code}</strong>
+              </p>
+              {waConfig.wa_me_link && (
+                <code className="block text-[11px] break-all bg-muted px-2 py-1 rounded">
+                  {waConfig.wa_me_link}
+                </code>
+              )}
+              <p className="text-muted-foreground">
+                Configure rules and delivery zones in Settings &gt; WhatsApp Ordering.
+              </p>
+            </div>
+          </CardContent>
+        </Card>
       )}
 
       {/* QR Codes Table View (Hidden on Print) */}

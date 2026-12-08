@@ -52,6 +52,7 @@ LOCAL_APPS = [
     "apps.menu",
     "apps.orders",
     "apps.inventory",
+    "apps.messaging",
 ]
 
 INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
@@ -206,6 +207,14 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.core.tasks.expire_idle_sessions_task",
         "schedule": 1800.0,
     },
+    "wa-pending-approval-reminders": {
+        "task": "apps.messaging.tasks.send_pending_approval_reminders_task",
+        "schedule": 60.0,
+    },
+    "wa-customer-pii-retention": {
+        "task": "apps.messaging.tasks.run_pii_retention_task",
+        "schedule": 86400.0,
+    },
 }
 
 # CORS & CSRF
@@ -263,6 +272,9 @@ REST_FRAMEWORK = {
         "public_qr_ip": "30/minute",
         "public_qr_token": "20/minute",
         "public_order_track": "60/minute",
+        "wa_webhook_ip": "60/minute",
+        "wa_order_ip": "20/minute",
+        "wa_order_customer": "20/minute",
         "device_register": "30/minute",
         "test_push": "3/minute",
     },
@@ -331,6 +343,25 @@ WHATSAPP_OFFER_TEMPLATE_NAME = env.str(
     "WHATSAPP_OFFER_TEMPLATE_NAME", default="servemyfood_special_offer"
 )
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
+
+# --- WhatsApp Ordering Phase 3 (Single Platform WABA) ---
+WA_CLIENT_BACKEND = env.str("WA_CLIENT_BACKEND", default="fake")
+WA_PHONE_NUMBER_ID = env.str("WA_PHONE_NUMBER_ID", default="")
+WA_DISPLAY_NUMBER = env.str("WA_DISPLAY_NUMBER", default="")
+WA_ACCESS_TOKEN = env.str("WA_ACCESS_TOKEN", default="")
+WA_APP_SECRET = env.str("WA_APP_SECRET", default="")
+WA_VERIFY_TOKEN = env.str("WA_VERIFY_TOKEN", default="")
+WA_FIELD_ENCRYPTION_KEY = env.str("WA_FIELD_ENCRYPTION_KEY", default="")
+WA_APP_URL = env.str("WA_APP_URL", default="http://localhost:5173").rstrip("/")
+WA_CONFIRM_TEMPLATE_NAME = env.str("WA_CONFIRM_TEMPLATE_NAME", default="servemyfood_order_received")
+WA_OUT_FOR_DELIVERY_TEMPLATE_NAME = env.str(
+    "WA_OUT_FOR_DELIVERY_TEMPLATE_NAME", default="servemyfood_out_for_delivery"
+)
+WA_PICKUP_TEMPLATE_NAME = env.str("WA_PICKUP_TEMPLATE_NAME", default="order_pickup")
+WA_RECEIPT_TEMPLATE_NAME = env.str("WA_RECEIPT_TEMPLATE_NAME", default="servemyfood_bill_receipt")
+WA_REJECTED_TEMPLATE_NAME = env.str(
+    "WA_REJECTED_TEMPLATE_NAME", default="servemyfood_order_rejected"
+)
 
 # drf-spectacular settings
 SPECTACULAR_SETTINGS = {

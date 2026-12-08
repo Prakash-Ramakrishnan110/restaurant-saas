@@ -182,6 +182,14 @@ const PlatformHealthPage = lazyNamed(
   () => import("./pages/admin/PlatformHealthPage"),
   "PlatformHealthPage"
 );
+const PlatformWhatsAppHealthPage = lazyNamed(
+  () => import("./pages/admin/PlatformWhatsAppHealthPage"),
+  "PlatformWhatsAppHealthPage"
+);
+const WhatsAppSettingsPage = lazyNamed(
+  () => import("./pages/settings/WhatsAppSettingsPage"),
+  "WhatsAppSettingsPage"
+);
 const StockOverviewPage = lazyNamed(
   () => import("./pages/inventory/StockOverviewPage"),
   "StockOverviewPage"
@@ -371,7 +379,7 @@ export const StaffApp: React.FC = () => {
                 <Route
                   path="/delivery"
                   element={
-                    <ProtectedRoute requiredPermission="order.view">
+                    <ProtectedRoute>
                       <DeliveryAppPage />
                     </ProtectedRoute>
                   }
@@ -707,6 +715,14 @@ export const StaffApp: React.FC = () => {
                   }
                 />
                 <Route
+                  path="/admin/whatsapp-health"
+                  element={
+                    <ProtectedRoute requirePlatformAdmin>
+                      <PlatformWhatsAppHealthPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
                   path="/onboarding"
                   element={
                     <ProtectedRoute requiredPermission="business.manage">
@@ -863,6 +879,14 @@ export const StaffApp: React.FC = () => {
                   element={
                     <ProtectedRoute requiredPermission="business.view">
                       <VenueSettingsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/settings/whatsapp"
+                  element={
+                    <ProtectedRoute requiredPermission="business.view">
+                      <WhatsAppSettingsPage />
                     </ProtectedRoute>
                   }
                 />

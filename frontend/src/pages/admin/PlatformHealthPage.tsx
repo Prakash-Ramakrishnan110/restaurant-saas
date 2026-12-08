@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback } from "react";
+import { Link } from "react-router-dom";
 import {
   Activity,
   CheckCircle2,
@@ -409,6 +410,22 @@ export const PlatformHealthPage: React.FC = () => {
                 </span>
               </div>
             </div>
+
+            <Link
+              to="/admin/whatsapp-health"
+              className="p-3 rounded-lg border border-border bg-card flex items-start gap-3 hover:border-[#FF6A00]/60 transition-colors"
+            >
+              <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 mt-0.5 shrink-0" />
+              <div>
+                <span className="font-bold text-foreground block">WhatsApp Health</span>
+                <span className="text-[11px] text-muted-foreground block">
+                  WABA readiness, webhooks &amp; 24h metrics
+                </span>
+                <span className="text-[10px] font-mono text-[#FF6A00] font-bold mt-1 block">
+                  Open WhatsApp Health &rarr;
+                </span>
+              </div>
+            </Link>
           </div>
         </CardContent>
       </Card>

@@ -19,6 +19,16 @@ const PublicStampCardPage = React.lazy(() =>
     default: m.PublicStampCardPage,
   }))
 );
+const WhatsAppMenuPage = React.lazy(() =>
+  import("./pages/public/WhatsAppMenuPage").then((m) => ({
+    default: m.WhatsAppMenuPage,
+  }))
+);
+const WhatsAppTrackerPage = React.lazy(() =>
+  import("./pages/public/WhatsAppTrackerPage").then((m) => ({
+    default: m.WhatsAppTrackerPage,
+  }))
+);
 const StaffApp = React.lazy(() => import("./StaffApp"));
 
 export const App: React.FC = () => {
@@ -42,6 +52,8 @@ export const App: React.FC = () => {
           <Route path="/tv/:token" element={<PublicTokenTVPage />} />
           <Route path="/l/:slug" element={<PublicStampCardPage />} />
           <Route path="/l/card/:cardCode" element={<PublicStampCardPage />} />
+          <Route path="/w/:token" element={<WhatsAppMenuPage />} />
+          <Route path="/w/o/:trackingToken" element={<WhatsAppTrackerPage />} />
           <Route path="*" element={<StaffApp />} />
         </Routes>
       </React.Suspense>
