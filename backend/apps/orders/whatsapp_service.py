@@ -204,33 +204,7 @@ def send_whatsapp_bill_receipt(
     pdf_bytes: bytes | None = None,
     pdf_caption: str = "",
 ) -> dict[str, Any]:
-    """Send 80mm PDF receipt as one clean message; fall back to utility template if 24h window is closed."""
-    pdf_attached = False
-    if pdf_bytes:
-        safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
-        filename = f"{safe_inv}.pdf"
-        try:
-            media_id = _upload_whatsapp_pdf(pdf_bytes, filename)
-            doc_msg_id = _send_whatsapp_document(
-                phone=phone,
-                media_id=media_id,
-                filename=filename,
-                caption=pdf_caption,
-            )
-            return {
-                "sent": True,
-                "to": normalize_whatsapp_phone(phone),
-                "message_id": doc_msg_id,
-                "document_message_id": doc_msg_id,
-                "pdf_attached": True,
-            }
-        except Exception as exc:
-            logger.warning(
-                "Could not send 80mm PDF directly for %s (%s); falling back to template.",
-                invoice_number,
-                exc,
-            )
-
+    """Send bill receipt via approved template (works 24/7) plus 80mm PDF if inside 24h window."""
     template_name = (
         getattr(settings, "WHATSAPP_BILL_TEMPLATE_NAME", "") or "servemyfood_bill_receipt"
     )
@@ -243,6 +217,28 @@ def send_whatsapp_bill_receipt(
             str(amount_rupees)[:20],
         ],
     )
+
+    pdf_attached = False
+    if pdf_bytes:
+        safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
+        filename = f"{safe_inv}.pdf"
+        try:
+            media_id = _upload_whatsapp_pdf(pdf_bytes, filename)
+            doc_msg_id = _send_whatsapp_document(
+                phone=phone,
+                media_id=media_id,
+                filename=filename,
+                caption=pdf_caption,
+            )
+            pdf_attached = True
+            result["document_message_id"] = doc_msg_id
+        except Exception as exc:
+            logger.warning(
+                "Could not send 80mm PDF directly for %s (%s); template receipt was sent.",
+                invoice_number,
+                exc,
+            )
+
     result["pdf_attached"] = pdf_attached
     return result
 
