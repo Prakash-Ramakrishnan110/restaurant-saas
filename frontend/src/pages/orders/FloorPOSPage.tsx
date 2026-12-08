@@ -51,7 +51,7 @@ import {
 } from "../../utils/offlineQueue";
 import { TokenSlipModal, TokenSlipOrderData } from "../../components/orders/TokenSlipModal";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
-import { isNativeApp } from "../../native/bridge";
+import { isNativeApp, resolveMediaUrl } from "../../native/bridge";
 import { BottomSheet, ConfirmSheet, QtyStepper } from "../../components/mobile/PhoneSheets";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
@@ -1629,7 +1629,9 @@ export const FloorPOSPage: React.FC = () => {
                             />
                           ) : item.image_thumb || item.image_card || item.image_original ? (
                             <img
-                              src={item.image_thumb || item.image_card || item.image_original || ""}
+                              src={resolveMediaUrl(
+                                item.image_thumb || item.image_card || item.image_original
+                              )}
                               alt={item.name}
                               loading="lazy"
                               className="w-full h-full object-cover"
@@ -2175,7 +2177,9 @@ export const FloorPOSPage: React.FC = () => {
               ) : (
                 filteredMenuItems.map((item) => {
                   const isAvail = availabilityMap[item.id] !== false && item.is_active;
-                  const imgSrc = item.image_card || item.image_thumb || item.image_original;
+                  const imgSrc = resolveMediaUrl(
+                    item.image_card || item.image_thumb || item.image_original
+                  );
                   return (
                     <div
                       key={item.id}

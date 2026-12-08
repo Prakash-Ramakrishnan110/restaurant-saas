@@ -1,5 +1,6 @@
 import React from "react";
 import { UtensilsCrossed } from "lucide-react";
+import { resolveMediaUrl } from "../../native/bridge";
 
 export interface ComboVisualItem {
   item_name: string;
@@ -20,9 +21,15 @@ export const ComboImageCollage: React.FC<ComboImageCollageProps> = ({
   alt,
   className = "w-full h-full",
 }) => {
-  if (customImage) {
+  const resolvedCustomImage = resolveMediaUrl(customImage);
+  if (resolvedCustomImage) {
     return (
-      <img src={customImage} alt={alt} loading="lazy" className={`${className} object-cover`} />
+      <img
+        src={resolvedCustomImage}
+        alt={alt}
+        loading="lazy"
+        className={`${className} object-cover`}
+      />
     );
   }
 
@@ -36,7 +43,7 @@ export const ComboImageCollage: React.FC<ComboImageCollageProps> = ({
   }
 
   const renderTile = (slot: ComboVisualItem, idx: number, extraClass = "") => {
-    const src = slot.image_card || slot.image_thumb;
+    const src = resolveMediaUrl(slot.image_card || slot.image_thumb);
     if (src) {
       return (
         <div key={idx} className={`relative overflow-hidden bg-muted ${extraClass}`}>

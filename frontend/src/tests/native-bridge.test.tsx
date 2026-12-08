@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
-import { getApiBaseUrl, isNativeApp, nativeTokenStorage } from "../native/bridge";
+import { getApiBaseUrl, isNativeApp, nativeTokenStorage, resolveMediaUrl } from "../native/bridge";
 import { NativePhoneSection } from "../components/native/NativePhoneSection";
 
 describe("Native Capacitor Bridge & Screens (Stage 1)", () => {
@@ -63,6 +63,10 @@ describe("Native Capacitor Bridge & Screens (Stage 1)", () => {
   it("returns /api/v1 on standard web build", () => {
     expect(isNativeApp()).toBe(false);
     expect(getApiBaseUrl()).toBe("/api/v1");
+    expect(resolveMediaUrl("/media/catalog/dosa.webp")).toBe("/media/catalog/dosa.webp");
+    expect(resolveMediaUrl("https://cdn.example.com/a.webp")).toBe(
+      "https://cdn.example.com/a.webp"
+    );
     vi.restoreAllMocks();
   });
 });

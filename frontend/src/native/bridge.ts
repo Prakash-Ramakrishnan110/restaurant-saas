@@ -49,6 +49,19 @@ export function getApiBaseUrl(): string {
   return "/api/v1";
 }
 
+export function resolveMediaUrl(url?: string | null): string {
+  const clean = (url || "").trim();
+  if (!clean) return "";
+  if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
+  if (isNativeApp() && clean.startsWith("/")) {
+    const raw = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
+    if (raw) {
+      return `${raw}${clean}`;
+    }
+  }
+  return clean;
+}
+
 async function secureGet(key: string): Promise<string | null> {
   if (typeof window !== "undefined" && window.__SMF_NATIVE_SHIM__?.secureStorage) {
     return window.__SMF_NATIVE_SHIM__.secureStorage.get(key);
