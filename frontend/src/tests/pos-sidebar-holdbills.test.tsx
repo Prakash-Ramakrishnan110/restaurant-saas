@@ -219,6 +219,8 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
     const img = await screen.findByAltText("Ghee Roast Dosa");
     expect(img).toHaveAttribute("src", "/media/catalog/dosa_card.webp");
     expect(screen.getByAltText("Chicken Biryani")).toBeInTheDocument();
+    expect(screen.getByTestId("desktop-table-filter-free")).toHaveTextContent("Free (1)");
+    expect(screen.getByTestId("desktop-table-filter-busy")).toHaveTextContent("Busy (0)");
     expect(screen.getByText("T1")).toBeInTheDocument();
 
     // Category filter (API returns category UUID string)

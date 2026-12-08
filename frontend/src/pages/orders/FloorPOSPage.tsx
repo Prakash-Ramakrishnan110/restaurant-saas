@@ -178,6 +178,7 @@ export const FloorPOSPage: React.FC = () => {
   const [nativeTableFilter, setNativeTableFilter] = useState<"ALL" | "FREE" | "BUSY" | "READY">(
     "ALL"
   );
+  const [desktopTableFilter, setDesktopTableFilter] = useState<"ALL" | "FREE" | "BUSY">("ALL");
   const [readyTableLabels, setReadyTableLabels] = useState<Set<string>>(new Set());
   const [counterOrdersToday, setCounterOrdersToday] = useState<any[]>([]);
   const [allOrdersList, setAllOrdersList] = useState<any[]>([]);
@@ -1074,7 +1075,7 @@ export const FloorPOSPage: React.FC = () => {
                       </button>
                     </div>
 
-                    {/* 2-Column Color-Coded Table Grid */}
+                    {/* 2-Column Color-Coded Status Tiles (Option 1) */}
                     <div className="grid grid-cols-2 gap-3">
                       {filtered.map((tbl) => {
                         const { openSess, isReady, isCleaning, isBusy } = getTblState(tbl);
@@ -1090,50 +1091,86 @@ export const FloorPOSPage: React.FC = () => {
                               : busyMins < 1440
                                 ? `Busy · ${Math.floor(busyMins / 60)}h ${busyMins % 60}m`
                                 : `Busy · ${Math.floor(busyMins / 1440)}d ${Math.floor((busyMins % 1440) / 60)}h`;
+                        const accentBarClass = isReady
+                          ? "bg-[#FF6A00]"
+                          : isCleaning
+                            ? "bg-amber-500"
+                            : isBusy
+                              ? "bg-blue-600"
+                              : "bg-emerald-500";
+                        const dotClass = isReady
+                          ? "bg-[#FF6A00]"
+                          : isCleaning
+                            ? "bg-amber-500"
+                            : isBusy
+                              ? "bg-blue-600"
+                              : "bg-emerald-500";
                         const cardStyle = isReady
                           ? "bg-card border-2 border-[#0B1F3B] dark:border-[#FF6A00]"
                           : isCleaning
-                            ? "bg-amber-50/80 border-amber-200 dark:bg-amber-950/20 dark:border-amber-800"
+                            ? "bg-card border-amber-200 dark:border-amber-800/70"
                             : isBusy
-                              ? "bg-blue-50/80 border-blue-200 dark:bg-blue-950/20 dark:border-blue-800"
-                              : "bg-emerald-50/80 border-emerald-200 dark:bg-emerald-950/20 dark:border-emerald-800";
+                              ? "bg-card border-blue-200 dark:border-blue-800/70"
+                              : "bg-card border-emerald-200 dark:border-emerald-800/70";
+                        const seatDotCount = Math.min(6, Math.max(1, tbl.capacity || 2));
 
                         return (
                           <button
                             key={tbl.id}
                             type="button"
                             onClick={() => handleSelectTable(tbl)}
-                            className={`p-3.5 rounded-2xl border text-left flex flex-col justify-between min-h-[96px] shadow-xs active:scale-[0.98] transition-all ${cardStyle}`}
+                            className={`overflow-hidden rounded-2xl border text-left flex flex-col justify-between min-h-[112px] shadow-xs active:scale-[0.98] transition-all ${cardStyle}`}
                           >
-                            <div className="flex items-start justify-between gap-2">
-                              <span className="text-lg font-extrabold text-[#0B1F3B] dark:text-white">
-                                {tbl.label}
-                              </span>
-                              {qrTableLabels.has(tbl.label) && (
-                                <span className="px-1.5 py-0.5 rounded bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-black">
-                                  QR
-                                </span>
-                              )}
-                            </div>
+                            <div className={`h-1.5 w-full ${accentBarClass}`} />
+                            <div className="p-3 flex-1 flex flex-col justify-between gap-2 w-full">
+                              <div className="flex items-center justify-between gap-1.5">
+                                {isReady ? (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-[#0B1F3B] text-white text-[10px] font-bold">
+                                    <Bell className="h-2.5 w-2.5 text-[#FF6A00]" />
+                                    Food ready
+                                  </span>
+                                ) : isCleaning ? (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-amber-800 dark:text-amber-300">
+                                    <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                                    Cleaning
+                                  </span>
+                                ) : isBusy ? (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-blue-800 dark:text-blue-300 truncate">
+                                    <span className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
+                                    <span className="truncate">{busyLabel}</span>
+                                  </span>
+                                ) : (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-800 dark:text-emerald-300">
+                                    <span className={`h-2 w-2 rounded-full ${dotClass}`} />
+                                    Free
+                                  </span>
+                                )}
+                                {qrTableLabels.has(tbl.label) && (
+                                  <span className="px-1.5 py-0.5 rounded bg-[#FF6A00] text-[#0B1F3B] text-[9px] font-black leading-none shrink-0">
+                                    QR
+                                  </span>
+                                )}
+                              </div>
 
-                            {isReady ? (
-                              <span className="inline-flex items-center gap-1 px-2 py-1 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold w-fit">
-                                <Bell className="h-3 w-3 text-[#FF6A00]" />
-                                Food ready
-                              </span>
-                            ) : isCleaning ? (
-                              <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
-                                Cleaning
-                              </span>
-                            ) : isBusy ? (
-                              <span className="text-xs font-semibold text-blue-800 dark:text-blue-300">
-                                {busyLabel}
-                              </span>
-                            ) : (
-                              <span className="text-xs font-semibold text-emerald-800 dark:text-emerald-300">
-                                Free
-                              </span>
-                            )}
+                              <div className="text-lg font-extrabold text-[#0B1F3B] dark:text-white truncate leading-tight">
+                                {tbl.label}
+                              </div>
+
+                              <div className="flex items-center justify-between pt-1.5 border-t border-border/50">
+                                <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                  <Users className="h-3 w-3 shrink-0" />
+                                  {tbl.capacity} seats
+                                </span>
+                                <span className="flex items-center gap-0.5" aria-hidden="true">
+                                  {Array.from({ length: seatDotCount }).map((_, idx) => (
+                                    <span
+                                      key={idx}
+                                      className={`h-1.5 w-1.5 rounded-full opacity-70 ${dotClass}`}
+                                    />
+                                  ))}
+                                </span>
+                              </div>
+                            </div>
                           </button>
                         );
                       })}
@@ -2007,61 +2044,171 @@ export const FloorPOSPage: React.FC = () => {
                     </button>
                   </div>
                 )}
-                <div className="flex-1 overflow-y-auto pt-3 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
-                  {(mySectionIds.length > 0 && tableScope === "MINE"
-                    ? tables.filter(
-                        (t: any) => !t.section || mySectionIds.includes(String(t.section))
-                      )
-                    : tables
-                  ).map((tbl) => {
-                    const isSelected = selectedTable?.id === tbl.id;
+                {(() => {
+                  const scopedTables =
+                    mySectionIds.length > 0 && tableScope === "MINE"
+                      ? tables.filter(
+                          (t: any) => !t.section || mySectionIds.includes(String(t.section))
+                        )
+                      : tables;
+                  const isTblOccupied = (tbl: DiningTableItem) => {
                     const hasOpenSession = Boolean(
                       activeSessions.find((s: any) => {
                         const sessTableId = typeof s.table === "object" ? s.table?.id : s.table;
                         return sessTableId === tbl.id && s.status === "OPEN";
                       })
                     );
-                    const isOccupied = tbl.status === "OCCUPIED" || hasOpenSession;
-                    const isCleaning = tbl.status === "CLEANING";
-                    return (
-                      <button
-                        key={tbl.id}
-                        onClick={() => handleSelectTable(tbl)}
-                        className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all min-h-[76px] ${
-                          isSelected
-                            ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/20 bg-orange-50/50 dark:bg-orange-950/20"
+                    return tbl.status === "OCCUPIED" || hasOpenSession;
+                  };
+                  const busyTablesCount = scopedTables.filter((t) => isTblOccupied(t)).length;
+                  const freeTablesCount = scopedTables.filter(
+                    (t) => !isTblOccupied(t) && t.status !== "CLEANING"
+                  ).length;
+                  const visibleDesktopTables = scopedTables.filter((t) => {
+                    if (desktopTableFilter === "FREE") {
+                      return !isTblOccupied(t) && t.status !== "CLEANING";
+                    }
+                    if (desktopTableFilter === "BUSY") {
+                      return isTblOccupied(t);
+                    }
+                    return true;
+                  });
+
+                  return (
+                    <>
+                      <div className="flex items-center gap-1.5 pt-2.5 pb-1">
+                        <button
+                          type="button"
+                          onClick={() => setDesktopTableFilter("ALL")}
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                            desktopTableFilter === "ALL"
+                              ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                              : "bg-card text-muted-foreground border-border hover:text-foreground"
+                          }`}
+                        >
+                          All ({scopedTables.length})
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="desktop-table-filter-free"
+                          onClick={() =>
+                            setDesktopTableFilter((prev) => (prev === "FREE" ? "ALL" : "FREE"))
+                          }
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                            desktopTableFilter === "FREE"
+                              ? "bg-emerald-600 text-white border-emerald-600"
+                              : "bg-emerald-50 text-emerald-800 border-emerald-200 dark:bg-emerald-950/30 dark:text-emerald-300 dark:border-emerald-800"
+                          }`}
+                        >
+                          Free ({freeTablesCount})
+                        </button>
+                        <button
+                          type="button"
+                          data-testid="desktop-table-filter-busy"
+                          onClick={() =>
+                            setDesktopTableFilter((prev) => (prev === "BUSY" ? "ALL" : "BUSY"))
+                          }
+                          className={`px-2.5 py-1 rounded-full text-[11px] font-bold border transition-colors ${
+                            desktopTableFilter === "BUSY"
+                              ? "bg-rose-600 text-white border-rose-600"
+                              : "bg-rose-50 text-rose-800 border-rose-200 dark:bg-rose-950/30 dark:text-rose-300 dark:border-rose-800"
+                          }`}
+                        >
+                          Busy ({busyTablesCount})
+                        </button>
+                      </div>
+                      <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
+                        {visibleDesktopTables.map((tbl) => {
+                          const isSelected = selectedTable?.id === tbl.id;
+                          const isOccupied = isTblOccupied(tbl);
+                          const isCleaning = tbl.status === "CLEANING";
+                          const isReady = readyTableLabels.has(tbl.label);
+                          const accentBarClass = isSelected
+                            ? "bg-[#FF6A00]"
+                            : isReady
+                              ? "bg-[#FF6A00]"
+                              : isOccupied
+                                ? "bg-rose-500"
+                                : isCleaning
+                                  ? "bg-sky-500"
+                                  : "bg-emerald-500";
+                          const dotClass = isReady
+                            ? "bg-[#FF6A00]"
                             : isOccupied
-                              ? "border-red-300 bg-red-50/40 dark:bg-red-950/20 hover:border-red-400"
+                              ? "bg-rose-500"
                               : isCleaning
-                                ? "border-blue-300 bg-blue-50/40 dark:bg-blue-950/20 hover:border-blue-400"
-                                : "border-border bg-card hover:border-[#FF6A00]/40"
-                        }`}
-                      >
-                        <div className="flex items-center justify-between w-full">
-                          <span className="font-heading font-extrabold text-base text-foreground flex items-center gap-1.5">
-                            <span>{tbl.label}</span>
-                            {qrTableLabels.has(tbl.label) && (
-                              <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-[#FF6A00] text-[#0B1F3B]">
-                                QR
-                              </span>
-                            )}
-                          </span>
-                          <Badge
-                            variant={
-                              isOccupied ? "destructive" : isCleaning ? "outline" : "secondary"
-                            }
-                            className="text-[10px] px-1.5 py-0"
-                          >
-                            {isOccupied ? "Occupied" : isCleaning ? "Cleaning" : "Free"}
-                          </Badge>
-                        </div>
-                        <span className="text-[11px] text-muted-foreground mt-1 flex items-center gap-1">
-                          <Users className="h-3 w-3" /> {tbl.capacity} seats
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
+                                ? "bg-sky-500"
+                                : "bg-emerald-500";
+                          const cardClass = isSelected
+                            ? "border-[#FF6A00] ring-2 ring-[#FF6A00]/25 bg-orange-50/40 dark:bg-orange-950/20"
+                            : isOccupied
+                              ? "border-rose-200 bg-card hover:border-rose-300 dark:border-rose-900/60"
+                              : isCleaning
+                                ? "border-sky-200 bg-card hover:border-sky-300 dark:border-sky-900/60"
+                                : "border-border bg-card hover:border-[#FF6A00]/50";
+                          const seatDotCount = Math.min(6, Math.max(1, tbl.capacity || 2));
+
+                          return (
+                            <button
+                              key={tbl.id}
+                              onClick={() => handleSelectTable(tbl)}
+                              className={`overflow-hidden rounded-xl border text-left flex flex-col justify-between transition-all min-h-[104px] shadow-xs ${cardClass}`}
+                            >
+                              <div className={`h-1.5 w-full ${accentBarClass}`} />
+                              <div className="p-2.5 flex-1 flex flex-col justify-between gap-2 w-full">
+                                <div className="flex items-center justify-between gap-1.5">
+                                  <span
+                                    className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${
+                                      isReady
+                                        ? "text-[#C2410C] dark:text-[#FF6A00]"
+                                        : isOccupied
+                                          ? "text-rose-700 dark:text-rose-300"
+                                          : isCleaning
+                                            ? "text-sky-700 dark:text-sky-300"
+                                            : "text-emerald-700 dark:text-emerald-300"
+                                    }`}
+                                  >
+                                    <span className={`h-2 w-2 rounded-full shrink-0 ${dotClass}`} />
+                                    {isReady
+                                      ? "Ready"
+                                      : isOccupied
+                                        ? "Occupied"
+                                        : isCleaning
+                                          ? "Cleaning"
+                                          : "Free"}
+                                  </span>
+                                  {qrTableLabels.has(tbl.label) && (
+                                    <span className="px-1.5 py-0.5 text-[9px] font-black leading-none rounded bg-[#FF6A00] text-[#0B1F3B] shrink-0">
+                                      QR
+                                    </span>
+                                  )}
+                                </div>
+
+                                <div className="font-heading font-extrabold text-base text-foreground truncate leading-snug">
+                                  {tbl.label}
+                                </div>
+
+                                <div className="flex items-center justify-between pt-1.5 border-t border-border/50">
+                                  <span className="text-[11px] text-muted-foreground flex items-center gap-1">
+                                    <Users className="h-3 w-3 shrink-0" /> {tbl.capacity} seats
+                                  </span>
+                                  <span className="flex items-center gap-0.5" aria-hidden="true">
+                                    {Array.from({ length: seatDotCount }).map((_, idx) => (
+                                      <span
+                                        key={idx}
+                                        className={`h-1.5 w-1.5 rounded-full opacity-70 ${dotClass}`}
+                                      />
+                                    ))}
+                                  </span>
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
             ) : (
               <div className="flex-1 flex flex-col gap-4 pt-4">
