@@ -151,7 +151,7 @@ export const DeliveryAppPage: React.FC = () => {
   const list = tab === "ACTIVE" ? data.active : data.completed_today;
 
   return (
-    <div className="max-w-3xl mx-auto p-4 sm:p-6 space-y-5">
+    <div className="w-full space-y-5">
       <div className="flex items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
           <div className="w-10 h-10 rounded-xl bg-[#FFF3E0] text-[#FF6A00] flex items-center justify-center">
