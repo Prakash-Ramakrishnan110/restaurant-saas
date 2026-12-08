@@ -1,4 +1,5 @@
 import { ordersApi, CreateOrderPayload } from "../api/orders";
+import { extractApiErrorMessage, isOfflineNetworkError } from "../api/client";
 
 export interface OfflineOrderQueueEntry {
   client_order_id: string;
@@ -208,25 +209,32 @@ export async function replayOfflineOrders(): Promise<{ synced: number; conflicts
         synced += 1;
         saveOfflineOrderQueue(queue);
       } catch (err: any) {
-        if (!err?.response) {
+        if (isOfflineNetworkError(err)) {
           // Network still unreachable: revert to QUEUED and stop FIFO replay
           entry.status = "QUEUED";
           saveOfflineOrderQueue(queue);
           break;
         }
 
-        const errData = err.response.data;
-        const errCode = errData?.error?.code || errData?.code;
-        const itemIds = errData?.error?.details?.item_ids || errData?.details?.item_ids || [];
+        const errData = err?.response?.data;
+        const errCode = err?.error?.code || errData?.error?.code || errData?.code;
+        const itemIds =
+          err?.error?.details?.item_ids ||
+          errData?.error?.details?.item_ids ||
+          errData?.details?.item_ids ||
+          [];
 
         entry.status = "CONFLICT";
         entry.conflict_reason =
           errCode === "ITEM_UNAVAILABLE"
-            ? errData?.error?.message ||
-              "One or more selected items are currently sold out or unavailable."
-            : errData?.error?.message ||
-              errData?.detail ||
-              "Order could not be synced due to a validation conflict.";
+            ? extractApiErrorMessage(
+                err,
+                "One or more selected items are currently sold out or unavailable."
+              )
+            : extractApiErrorMessage(
+                err,
+                "Order could not be synced due to a validation conflict."
+              );
         entry.conflict_item_ids = Array.isArray(itemIds) ? itemIds.map(String) : [];
         conflicts += 1;
         saveOfflineOrderQueue(queue);

@@ -21,7 +21,7 @@ import {
   Trash2,
   Clock,
 } from "lucide-react";
-import { apiClient } from "../../api/client";
+import { apiClient, extractApiErrorMessage, isOfflineNetworkError } from "../../api/client";
 import {
   ordersApi,
   getOrderTableLabel,
@@ -815,8 +815,8 @@ export const FloorPOSPage: React.FC = () => {
           setNativeStep("TABLES");
         }
       }
-    } catch (err: any) {
-      if (!err?.response) {
+    } catch (err: unknown) {
+      if (isOfflineNetworkError(err)) {
         enqueueOfflineOrder({
           client_order_id: clientOrderId,
           tenant_id: activeTenant?.tenant_id || "default",
@@ -828,11 +828,7 @@ export const FloorPOSPage: React.FC = () => {
         setOrderNotes("");
         if (!usesTables) setCounterToken((prev) => prev + 1);
       } else {
-        setErrorToast(
-          err?.response?.data?.error?.message ||
-            err?.response?.data?.items ||
-            "Failed to dispatch order."
-        );
+        setErrorToast(extractApiErrorMessage(err, "Failed to dispatch order."));
       }
     } finally {
       setSubmitting(false);

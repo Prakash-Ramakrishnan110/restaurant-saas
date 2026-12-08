@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { normalizeApiError } from "../api/client";
+import { extractApiErrorMessage, isOfflineNetworkError, normalizeApiError } from "../api/client";
 
 describe("Backend Error Code Normalization & Mapping", () => {
   it("normalizes structured backend error responses", () => {
@@ -106,5 +106,27 @@ describe("Backend Error Code Normalization & Mapping", () => {
     const normalized = normalizeApiError(networkError);
     expect(normalized.error.code).toBe("ERR_NETWORK");
     expect(normalized.error.message).toBe("Network Error");
+    expect(isOfflineNetworkError(normalized)).toBe(true);
+  });
+
+  it("distinguishes normalized server API errors from offline network drops", () => {
+    const serverErr = normalizeApiError({
+      code: "ERR_BAD_REQUEST",
+      response: {
+        status: 400,
+        data: {
+          error: {
+            code: "ITEM_UNAVAILABLE",
+            message: "Chicken Biryani is currently sold out.",
+            details: { item_ids: ["item-1"] },
+          },
+        },
+      },
+    } as never);
+
+    expect(isOfflineNetworkError(serverErr)).toBe(false);
+    expect(extractApiErrorMessage(serverErr, "Fallback")).toBe(
+      "Chicken Biryani is currently sold out."
+    );
   });
 });

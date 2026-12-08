@@ -175,3 +175,45 @@ export function normalizeApiError(error: AxiosError<any>): ApiErrorPayload {
     },
   };
 }
+
+const NETWORK_ERROR_CODES = new Set(["NETWORK_ERROR", "ERR_NETWORK", "ECONNABORTED", "ETIMEDOUT"]);
+
+export function isOfflineNetworkError(err: unknown): boolean {
+  if (typeof navigator !== "undefined" && !navigator.onLine) {
+    return true;
+  }
+  if (!err || typeof err !== "object") {
+    return false;
+  }
+  const e = err as { response?: unknown; error?: { code?: string }; code?: string };
+  if (e.response) {
+    return false;
+  }
+  const code = e.error?.code || e.code;
+  if (code) {
+    return NETWORK_ERROR_CODES.has(code);
+  }
+  return true;
+}
+
+export function extractApiErrorMessage(err: unknown, fallback: string): string {
+  if (!err || typeof err !== "object") return fallback;
+  const e = err as {
+    error?: { message?: string; details?: { detail?: string; items?: string | string[] } };
+    response?: { data?: { error?: { message?: string }; detail?: string; items?: string } };
+    message?: string;
+  };
+  const itemsDetail = Array.isArray(e.error?.details?.items)
+    ? e.error.details.items[0]
+    : e.error?.details?.items;
+  return (
+    e.error?.message ||
+    e.error?.details?.detail ||
+    itemsDetail ||
+    e.response?.data?.error?.message ||
+    e.response?.data?.detail ||
+    e.response?.data?.items ||
+    e.message ||
+    fallback
+  );
+}
