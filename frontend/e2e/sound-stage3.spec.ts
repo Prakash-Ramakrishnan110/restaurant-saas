@@ -155,14 +155,33 @@ test.describe.serial("Stage 3 Sound & Notifications (Live Stack, Real Backend)",
             removeEventListener: () => {},
           },
         });
+        const OrigAudio = window.Audio;
+        (window as unknown as { Audio: unknown }).Audio = function (src?: string) {
+          if (src && src.includes("/tts/")) {
+            try {
+              const u = new URL(src, window.location.origin);
+              const txt = u.searchParams.get("text") || "";
+              const lng = u.searchParams.get("lang") || "en";
+              if (txt) {
+                const list =
+                  (window as unknown as { __smfSpoken?: Array<{ text: string; lang: string }> })
+                    .__smfSpoken || [];
+                list.push({ text: txt, lang: lng });
+              }
+            } catch {
+              // ignore
+            }
+          }
+          return new OrigAudio(src);
+        };
       });
 
       attachApiErrorGuard(page, testInfo);
       await page.goto("/login");
-      await page.getByPlaceholder("name@restaurant.com").fill("owner@kavericafe.com");
+      await page.getByPlaceholder("name@restaurant.com").fill("kitchen@kavericafe.com");
       await page.getByPlaceholder("••••••••").fill("Password123!");
       await page.getByRole("button", { name: /Sign In|உள்நுழைக/i }).click();
-      await page.waitForURL("**/dashboard", { timeout: 15000 });
+      await page.waitForURL(/\/(dashboard|kds|pos|orders)/, { timeout: 15000 });
 
       await page.goto("/kds");
       await expect(page.getByTestId("start-sound-btn")).toBeVisible({ timeout: 10000 });
@@ -308,6 +327,25 @@ test.describe.serial("Stage 3 Sound & Notifications (Live Stack, Real Backend)",
             removeEventListener: () => {},
           },
         });
+        const OrigAudio = window.Audio;
+        (window as unknown as { Audio: unknown }).Audio = function (src?: string) {
+          if (src && src.includes("/tts/")) {
+            try {
+              const u = new URL(src, window.location.origin);
+              const txt = u.searchParams.get("text") || "";
+              const lng = u.searchParams.get("lang") || "en";
+              if (txt) {
+                const list =
+                  (window as unknown as { __smfSpoken?: Array<{ text: string; lang: string }> })
+                    .__smfSpoken || [];
+                list.push({ text: txt, lang: lng });
+              }
+            } catch {
+              // ignore
+            }
+          }
+          return new OrigAudio(src);
+        };
       });
       attachApiErrorGuard(page, testInfo);
 

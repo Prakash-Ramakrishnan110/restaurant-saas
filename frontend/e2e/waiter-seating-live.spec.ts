@@ -76,8 +76,12 @@ test.describe("Waiter Seating Live Stack Flow (No Stubs)", () => {
       timeout: 10000,
     });
 
-    // Find any Free table button
-    const freeTableBtn = page.locator("button").filter({ hasText: "Free" }).first();
+    // Find any Free table tile button (avoid matching the "Free (N)" filter pill)
+    const freeTableBtn = page
+      .locator("button")
+      .filter({ hasText: /seats/i })
+      .filter({ hasText: "Free" })
+      .first();
     await expect(freeTableBtn).toBeVisible({ timeout: 10000 });
     const tableText = await freeTableBtn.innerText();
     const tableLabelMatch = tableText.match(/^T\d+/m);
@@ -111,7 +115,11 @@ test.describe("Waiter Seating Live Stack Flow (No Stubs)", () => {
         page.locator("button").filter({ hasText: tableLabel }).first()
       ).not.toContainText("Free", { timeout: 10000 });
       await page.setViewportSize({ width: 390, height: 844 });
-      const secondFreeBtn = page.locator("button").filter({ hasText: "Free" }).first();
+      const secondFreeBtn = page
+        .locator("button")
+        .filter({ hasText: /seats/i })
+        .filter({ hasText: "Free" })
+        .first();
       await expect(secondFreeBtn).toBeVisible({ timeout: 10000 });
       await secondFreeBtn.click();
       await expect(openBtn).toBeVisible({ timeout: 5000 });

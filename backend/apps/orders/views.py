@@ -838,6 +838,7 @@ class BillingViewSet(viewsets.ViewSet):
             user_membership=membership,
             discount_paise=data.get("discount_paise", 0),
             notes=data.get("notes", ""),
+            payment_reference=data.get("payment_reference", ""),
             apply_ac_charge=data.get("apply_ac_charge", False),
             ac_charge_paise=data.get("ac_charge_paise"),
         )
@@ -1065,14 +1066,23 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["post"], url_path="send-whatsapp")
     def send_whatsapp(self, request: Request, pk: str | None = None) -> Response:
         """Send paid bill receipt + 80mm PDF via ServeMyFood Central WhatsApp Cloud API."""
-        from apps.orders.receipt_pdf import generate_80mm_invoice_pdf
-        from apps.orders.whatsapp_service import send_whatsapp_bill_receipt
+        from apps.orders.whatsapp_service import is_whatsapp_configured, send_whatsapp_bill_receipt
         from apps.tenants.models import BusinessSettings
 
         invoice = self.get_object()
         phone = str(request.data.get("phone") or "").strip()
         if not phone:
             raise ValidationError({"phone": "Customer mobile number is required."})
+
+        if not is_whatsapp_configured():
+            return Response(
+                {
+                    "sent": False,
+                    "configured": False,
+                    "detail": "WhatsApp Cloud API is not configured on this server.",
+                },
+                status=status.HTTP_200_OK,
+            )
 
         biz = BusinessSettings.objects.filter(tenant=invoice.tenant).first()
         restaurant_name = (
@@ -1087,6 +1097,8 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         amount_rupees = f"{invoice.total_paise / 100:.2f}"
         pdf_bytes: bytes | None = None
         try:
+            from apps.orders.receipt_pdf import generate_80mm_invoice_pdf
+
             pdf_bytes = generate_80mm_invoice_pdf(
                 invoice,
                 restaurant_name=restaurant_name,

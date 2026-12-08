@@ -175,6 +175,8 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await page.getByPlaceholder("e.g. Arun").fill("Arun");
+      await page.getByPlaceholder("10-digit mobile").fill("9876543210");
       await page.getByRole("button", { name: /^Place order$/i }).dblclick();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Items in your order")).toBeVisible({ timeout: 15000 });
@@ -282,6 +284,8 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
         latency: 150,
       });
 
+      await page.getByPlaceholder("e.g. Arun").fill("Arun");
+      await page.getByPlaceholder("10-digit mobile").fill("9876543210");
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Items in your order")).toBeVisible({ timeout: 15000 });
@@ -316,6 +320,8 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await page.getByPlaceholder("e.g. Arun").fill("Arun");
+      await page.getByPlaceholder("10-digit mobile").fill("9876543210");
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Waiting for staff to confirm")).toBeVisible({
@@ -377,6 +383,8 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await page.getByPlaceholder("e.g. Arun").fill("Arun");
+      await page.getByPlaceholder("10-digit mobile").fill("9876543210");
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Waiting for staff to confirm")).toBeVisible({
@@ -427,6 +435,8 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
       await page.locator("article").filter({ hasText: "Add" }).first().click();
       await page.getByRole("button", { name: /Add to order/i }).click();
       await page.getByRole("button", { name: /View order/i }).click();
+      await page.getByPlaceholder("e.g. Arun").fill("Arun");
+      await page.getByPlaceholder("10-digit mobile").fill("9876543210");
       await page.getByRole("button", { name: /^Place order$/i }).click();
       await page.waitForURL(new RegExp(`/q/${qrToken}/o/`), { timeout: 20000 });
       await expect(page.getByText("Please pay at the counter to start your order")).toBeVisible({

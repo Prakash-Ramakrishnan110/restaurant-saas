@@ -473,7 +473,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     const branchId = activeTenant?.branch_ids?.[0];
     if (branchId) {
       cleanup = connectBranchLiveSync(branchId);
-    } else {
+    } else if (can("branch.view")) {
       void apiClient
         .get<any>("/branches/")
         .then((res) => {

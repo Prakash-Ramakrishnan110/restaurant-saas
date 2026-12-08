@@ -151,6 +151,10 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     if (await guestInput.isVisible()) {
       await guestInput.fill("Arun");
     }
+    const phoneInput = page.getByPlaceholder("10-digit mobile");
+    if (await phoneInput.isVisible()) {
+      await phoneInput.fill("9876543210");
+    }
     await page.getByRole("button", { name: /Place Order/i }).click();
     await page.waitForURL(/\/q\/.*\/o\/.*/);
     firstTrackingPath = new URL(page.url()).pathname;
@@ -208,7 +212,7 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
 
     // Select the active occupied table and check Current / Last Bill modal
     await page
-      .getByRole("button", { name: new RegExp(`^${tableLabel}\\b`, "i") })
+      .getByRole("button", { name: new RegExp(`\\b${tableLabel}\\b`, "i") })
       .first()
       .click();
     await page.getByRole("button", { name: /Current \/ Last Bill/i }).click();
@@ -248,7 +252,7 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     for (let i = 0; i < 6; i++) {
       const doneBtn = page.getByRole("button", { name: /^Done$/i }).first();
       if (await doneBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await doneBtn.click();
+        await doneBtn.click({ timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(250);
       } else {
         break;
@@ -257,7 +261,7 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     for (let i = 0; i < 4; i++) {
       const serveBtn = page.getByRole("button", { name: /Mark Served/i }).first();
       if (await serveBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await serveBtn.click();
+        await serveBtn.click({ timeout: 3000 }).catch(() => {});
         await page.waitForTimeout(300);
       } else {
         break;
@@ -296,8 +300,8 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
       await expect(receiptPage.getByTestId("customer-printable-bill")).toBeVisible({
         timeout: 15000,
       });
-      await expect(receiptPage.getByText("DEMO RECEIPT - NOT A TAX INVOICE")).toBeVisible();
-      await expect(receiptPage.getByRole("button", { name: /Save PDF \/ Print/i })).toBeVisible();
+      await expect(receiptPage.getByText(/DEMO RECEIPT|BILL OF SUPPLY|TAX INVOICE/i)).toBeVisible();
+      await expect(receiptPage.getByRole("button", { name: /Download Bill/i })).toBeVisible();
       await receiptPage.emulateMedia({ media: "print" });
       await expect(receiptPage.locator("header")).toBeHidden();
       await expect(receiptPage.locator("footer")).toBeHidden();

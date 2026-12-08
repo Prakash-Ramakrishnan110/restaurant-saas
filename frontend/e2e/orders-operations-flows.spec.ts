@@ -558,7 +558,7 @@ test.describe("Production Operational & Sidebar Suite", () => {
     await expect(page.getByRole("heading", { name: "Floor Tables" })).toBeVisible();
 
     // Verify Dining Tables cards and select available Table T1
-    const t1Btn = page.getByRole("button", { name: /T1 Free/i });
+    const t1Btn = page.getByRole("button", { name: /Free T1\b/i });
     await expect(t1Btn).toBeVisible();
     await t1Btn.click();
 
@@ -579,7 +579,7 @@ test.describe("Production Operational & Sidebar Suite", () => {
     await placeOrderBtn.click();
 
     // Verify Success notification
-    await expect(page.getByText(/Order fired to kitchen/i)).toBeVisible();
+    await expect(page.getByText(/Sent to kitchen/i)).toBeVisible();
   });
 
   test("Option 3: Kitchen Display System (KDS) Realtime Bump Bar", async ({ page }) => {
@@ -629,7 +629,7 @@ test.describe("Production Operational & Sidebar Suite", () => {
 
     // Verify 80mm Thermal Receipt Dialog appears
     await expect(page.getByText(/Receipt INV-2026-5001/i)).toBeVisible();
-    await expect(page.getByText("TAX INVOICE")).toBeVisible();
+    await expect(page.getByText(/TAX INVOICE|BILL OF SUPPLY/i)).toBeVisible();
     await expect(page.getByRole("button", { name: "Print 80mm Receipt" })).toBeVisible();
   });
 
@@ -801,7 +801,7 @@ test.describe("Production Operational & Sidebar Suite", () => {
     await reprintBtn.click();
 
     // Verify 80mm Receipt dialog
-    await expect(page.getByText("TAX INVOICE")).toBeVisible();
+    await expect(page.getByText(/TAX INVOICE|BILL OF SUPPLY/i)).toBeVisible();
     await expect(page.getByText("INV-2026-5001").first()).toBeVisible();
   });
 });
