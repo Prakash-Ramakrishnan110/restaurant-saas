@@ -613,10 +613,10 @@ def test_order_transitions_whatsapp_fallbacks_and_exception_handler(
     assert comp_res.status_code == status.HTTP_200_OK
     assert comp_res.json()["status"] == OrderStatus.COMPLETED
 
-    # 2. Report delay & sound defaults & list query params
+    # 2. Report delay & sound defaults & list query params (including date filter)
     assert (
         owner_client.get(
-            f"/api/v1/orders/?branch_id={branch.id}&workflow=COUNTER_TOKEN"
+            f"/api/v1/orders/?branch_id={branch.id}&workflow=COUNTER_TOKEN&date={timezone.localdate().isoformat()}"
         ).status_code
         == status.HTTP_200_OK
     )

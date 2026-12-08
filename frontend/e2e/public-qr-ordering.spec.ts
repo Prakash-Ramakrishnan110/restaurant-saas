@@ -514,7 +514,11 @@ test.describe.serial("Customer Phone QR Ordering (Live Stack E2E)", () => {
 
       await page.goto("/q/invalid-nonexistent-token-xyz");
       await expect(page.getByText("Menu unavailable")).toBeVisible({ timeout: 15000 });
-      await page.screenshot({ path: path.join(SCREENSHOT_DIR, "invalid-qr.png") });
+      await page.waitForLoadState("networkidle").catch(() => null);
+      await page.screenshot({
+        path: path.join(SCREENSHOT_DIR, "invalid-qr.png"),
+        animations: "disabled",
+      });
 
       if (inactiveQrToken) {
         await page.goto(`/q/${inactiveQrToken}`);
