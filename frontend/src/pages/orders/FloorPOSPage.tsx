@@ -319,13 +319,14 @@ export const FloorPOSPage: React.FC = () => {
   const fetchData = async () => {
     if (!activeTenant) return;
     try {
-      const tblPromise = usesTables
-        ? apiClient.get<any>("/tables/").then((res) => {
-            const data = res.data?.results || res.data || [];
-            setTables(data);
-            return data;
-          })
-        : Promise.resolve([]);
+      const tblPromise = apiClient
+        .get<any>("/tables/")
+        .then((res) => {
+          const data = res.data?.results || res.data || [];
+          setTables(data);
+          return data;
+        })
+        .catch(() => []);
 
       const canCheckAvailability = ["OWNER", "MANAGER", "KITCHEN"].includes(
         (activeTenant.role || "").toUpperCase()
@@ -2070,7 +2071,7 @@ export const FloorPOSPage: React.FC = () => {
                     #{counterToken}
                   </div>
                   <span className="text-xs text-muted-foreground">
-                    Chai Corner Takeaway Counter
+                    {activeTenant?.tenant_name || "Main"} Takeaway Counter
                   </span>
                 </div>
                 <Button

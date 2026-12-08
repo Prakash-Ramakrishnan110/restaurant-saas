@@ -378,4 +378,74 @@ describe("Sidebar Minimize, FloorPOS Food Images & Hold Bills", () => {
       screen.getByRole("button", { name: /Switch to Counters & Tokens/i })
     ).toBeInTheDocument();
   });
+
+  it("loads tables in FloorPOSPage even when tenant business_type is BAKERY", async () => {
+    vi.spyOn(AuthContextModule, "useAuth").mockReturnValue({
+      user: {
+        id: "u-1",
+        email: "owner@bakery.com",
+        full_name: "Bakery Owner",
+        is_platform_admin: false,
+      },
+      memberships: [],
+      activeTenant: {
+        tenant_id: "t-bakery-1",
+        tenant_name: "PP",
+        tenant_slug: "pp",
+        role: "OWNER",
+        is_active: true,
+        business_type: "BAKERY",
+        venue_profile: "QUICK_SERVICE",
+        branch_ids: ["b-1"],
+      },
+      activeRole: "OWNER",
+      permissions: ["*"],
+      mustChangePassword: false,
+      isLoading: false,
+      login: vi.fn(),
+      logout: vi.fn(),
+      selectTenant: vi.fn(),
+      changePassword: vi.fn(),
+      can: () => true,
+    });
+
+    vi.mocked(apiClient.get).mockImplementation(((url: string) => {
+      if (url === "/tables/") {
+        return Promise.resolve({
+          data: [{ id: "tbl-b1", label: "Tabel 1", capacity: 4, status: "AVAILABLE" }],
+        });
+      }
+      if (url === "/menu/categories/") {
+        return Promise.resolve({ data: [{ id: "cat-1", name: "Snacks" }] });
+      }
+      if (url === "/menu/items/") {
+        return Promise.resolve({
+          data: [
+            {
+              id: "item-1",
+              name: "Veg Puff",
+              category: "cat-1",
+              base_price_paise: 3000,
+              food_type: "VEG",
+              is_active: true,
+            },
+          ],
+        });
+      }
+      return Promise.resolve({ data: [] });
+    }) as typeof apiClient.get);
+
+    vi.spyOn(ordersApi, "getTopMenuItems").mockResolvedValue({ data: { items: [] } } as never);
+
+    render(
+      <ThemeProvider>
+        <MemoryRouter initialEntries={["/pos"]}>
+          <FloorPOSPage />
+        </MemoryRouter>
+      </ThemeProvider>
+    );
+
+    expect(await screen.findByText("Tabel 1")).toBeInTheDocument();
+    expect(screen.getByText("Veg Puff")).toBeInTheDocument();
+  });
 });
