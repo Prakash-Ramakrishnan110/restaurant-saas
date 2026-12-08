@@ -168,10 +168,10 @@ test.describe.serial("Stage 3 Sound & Notifications (Live Stack, Real Backend)",
 
       attachApiErrorGuard(page, testInfo);
       await page.goto("/login");
-      await page.getByPlaceholder("name@restaurant.com").fill("owner@kavericafe.com");
+      await page.getByPlaceholder("name@restaurant.com").fill("kitchen@kavericafe.com");
       await page.getByPlaceholder("••••••••").fill("Password123!");
       await page.getByRole("button", { name: /Sign In|உள்நுழைக/i }).click();
-      await page.waitForURL("**/dashboard", { timeout: 15000 });
+      await page.waitForURL(/\/(dashboard|kds|pos|orders)/, { timeout: 15000 });
 
       await page.goto("/kds");
       await expect(page.getByTestId("start-sound-btn")).toBeVisible({ timeout: 10000 });

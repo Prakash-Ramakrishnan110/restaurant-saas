@@ -841,6 +841,7 @@ class BillingViewSet(viewsets.ViewSet):
             user_membership=membership,
             discount_paise=data.get("discount_paise", 0),
             notes=data.get("notes", ""),
+            payment_reference=data.get("payment_reference", ""),
             apply_ac_charge=data.get("apply_ac_charge", False),
             ac_charge_paise=data.get("ac_charge_paise"),
         )

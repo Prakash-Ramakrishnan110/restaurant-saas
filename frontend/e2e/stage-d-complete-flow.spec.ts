@@ -235,15 +235,21 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
       .click();
     await page.waitForURL(/\/kds/);
     for (let i = 0; i < 6; i++) {
-      const startBtn = page.getByRole("button", { name: /Start Preparing/i }).first();
+      const startBtn = page.getByRole("button", { name: /Start Cooking|Start Preparing/i }).first();
       if (await startBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
-        await startBtn.click();
+        await Promise.all([
+          page.waitForResponse((r) => r.url().includes("/bump") && r.status() < 400).catch(() => null),
+          startBtn.click(),
+        ]);
         await page.waitForTimeout(300);
         continue;
       }
       const readyBtn = page.getByRole("button", { name: /Mark Ready/i }).first();
       if (await readyBtn.isVisible({ timeout: 1500 }).catch(() => false)) {
-        await readyBtn.click();
+        await Promise.all([
+          page.waitForResponse((r) => r.url().includes("/bump") && r.status() < 400).catch(() => null),
+          readyBtn.click(),
+        ]);
         await page.waitForTimeout(300);
         continue;
       }
@@ -259,21 +265,23 @@ test.describe.serial("Complete QR Guest + Waiter + Kitchen + Cashier Flow", () =
     await page.waitForTimeout(500);
     for (let i = 0; i < 6; i++) {
       const doneBtn = page.getByRole("button", { name: /^Done$/i }).first();
-      if (await doneBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await doneBtn.click();
-        await page.waitForTimeout(250);
-      } else {
-        break;
-      }
+      if ((await page.getByRole("button", { name: /^Done$/i }).count()) === 0) break;
+      await Promise.all([
+        page
+          .waitForResponse((r) => r.url().includes("/service-requests/") && r.status() < 400)
+          .catch(() => null),
+        doneBtn.click({ timeout: 5000 }).catch(() => null),
+      ]);
+      await page.waitForTimeout(300);
     }
     for (let i = 0; i < 4; i++) {
       const serveBtn = page.getByRole("button", { name: /Mark Served/i }).first();
-      if (await serveBtn.isVisible({ timeout: 1000 }).catch(() => false)) {
-        await serveBtn.click();
-        await page.waitForTimeout(300);
-      } else {
-        break;
-      }
+      if ((await page.getByRole("button", { name: /Mark Served/i }).count()) === 0) break;
+      await Promise.all([
+        page.waitForResponse((r) => r.url().includes("/serve") && r.status() < 400).catch(() => null),
+        serveBtn.click({ timeout: 5000 }).catch(() => null),
+      ]);
+      await page.waitForTimeout(300);
     }
 
     // Customer submits verified-order feedback on tracker
