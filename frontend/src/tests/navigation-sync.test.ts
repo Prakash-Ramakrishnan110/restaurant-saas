@@ -115,7 +115,7 @@ describe("Sidebar Map & Navigation Synchronization", () => {
     expect(allPaths).toContain("/billing/closeout");
     expect(allPaths).toContain("/menu/availability");
     expect(allPaths).toContain("/menu");
-    expect(allPaths).toContain("/onboarding");
+    expect(allPaths).not.toContain("/onboarding");
     expect(allPaths).toContain("/branches");
     expect(allPaths).toContain("/venue");
     expect(allPaths).toContain("/inventory");

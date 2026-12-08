@@ -242,12 +242,6 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
 
   const setupItems: NavItem[] = [
     {
-      label: "Setup Wizard",
-      path: "/onboarding",
-      icon: PlusCircle,
-      permission: "business.manage",
-    },
-    {
       label: "Branches",
       path: "/branches",
       icon: GitBranch,
