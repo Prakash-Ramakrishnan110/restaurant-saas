@@ -33,6 +33,8 @@ import {
   UtensilsCrossed,
   Activity,
   Download,
+  PanelLeftClose,
+  PanelLeftOpen,
 } from "lucide-react";
 import { isSoundEnabled, setSoundEnabled, testSoundAlert } from "../../utils/soundAlerts";
 import { EngineVisualAlert, soundEngine } from "../../sound/engine";
@@ -113,6 +115,25 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
   const navigate = useNavigate();
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    if (typeof window === "undefined") return false;
+    try {
+      return window.localStorage.getItem("smf:sidebar-collapsed") === "1";
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        window.localStorage.setItem("smf:sidebar-collapsed", next ? "1" : "0");
+      } catch {
+        // Ignore storage restrictions
+      }
+      return next;
+    });
+  }, []);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedIndex, setSelectedIndex] = useState(0);
@@ -741,14 +762,30 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       >
         <div className="flex flex-1 items-center gap-2 sm:gap-3 min-w-0 overflow-hidden">
           {!nativeApp && (
-            <button
-              type="button"
-              onClick={() => setSidebarOpen(!sidebarOpen)}
-              className="md:hidden p-1.5 rounded-md hover:bg-muted text-foreground min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
-              aria-label="Toggle navigation menu"
-            >
-              {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={() => setSidebarOpen(!sidebarOpen)}
+                className="md:hidden p-1.5 rounded-md hover:bg-muted text-foreground min-h-[36px] min-w-[36px] flex items-center justify-center shrink-0"
+                aria-label="Toggle navigation menu"
+              >
+                {sidebarOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+              </button>
+              <button
+                type="button"
+                data-testid="sidebar-collapse-toggle"
+                onClick={toggleSidebarCollapsed}
+                className="hidden md:inline-flex p-1.5 rounded-md hover:bg-muted text-foreground min-h-[36px] min-w-[36px] items-center justify-center shrink-0 border border-transparent hover:border-border"
+                aria-label={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+                title={sidebarCollapsed ? "Expand sidebar" : "Minimize sidebar"}
+              >
+                {sidebarCollapsed ? (
+                  <PanelLeftOpen className="h-4 w-4" />
+                ) : (
+                  <PanelLeftClose className="h-4 w-4" />
+                )}
+              </button>
+            </>
           )}
 
           <Link
@@ -1033,87 +1070,139 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       {/* Main Container with Independent Scrolling */}
       <div className="flex-1 flex overflow-hidden">
         {/* Desktop Sidebar with Independent Scrolling (Web only) */}
-        {!nativeApp && (
-          <aside
-            className={`md:flex flex-col w-64 border-r border-border bg-card shrink-0 transition-all overflow-hidden ${
-              sidebarOpen ? "fixed inset-y-0 left-0 z-40 flex shadow-2xl mt-[57px]" : "hidden"
-            }`}
-          >
-            <div className="flex-1 overflow-y-auto py-4 px-3 space-y-4">
-              <nav className="space-y-4" aria-label="Main Navigation">
-                {navGroups.map((group) => (
-                  <div key={group.label} className="space-y-1">
-                    <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1 block select-none">
-                      {trNav(group.label)}
-                    </span>
-                    {group.items.map((item) => {
-                      const Icon = item.icon;
-                      const isActive = location.pathname === item.path;
-                      const isOrdersNav = item.path === "/orders";
-                      const hasPendingApprovals = isOrdersNav && pendingApprovalsCount > 0;
-                      const badgeCount = hasPendingApprovals
-                        ? pendingApprovalsCount
-                        : item.badgeKey === "activeOrders"
-                          ? activeOrdersCount
-                          : item.badgeKey === "readyOrders"
-                            ? readyOrdersCount
-                            : 0;
+        {!nativeApp &&
+          (() => {
+            const isCompactSidebar = sidebarCollapsed && !sidebarOpen;
+            return (
+              <aside
+                data-testid="app-sidebar"
+                data-collapsed={isCompactSidebar ? "true" : "false"}
+                className={`md:flex flex-col border-r border-border bg-card shrink-0 transition-all duration-200 overflow-hidden ${
+                  sidebarOpen
+                    ? "fixed inset-y-0 left-0 z-40 flex shadow-2xl mt-[57px] w-64"
+                    : `hidden ${isCompactSidebar ? "md:w-[72px]" : "md:w-64"}`
+                }`}
+              >
+                <div
+                  className={`flex-1 overflow-y-auto py-4 ${
+                    isCompactSidebar ? "px-2 space-y-2" : "px-3 space-y-4"
+                  }`}
+                >
+                  <nav
+                    className={isCompactSidebar ? "space-y-2" : "space-y-4"}
+                    aria-label="Main Navigation"
+                  >
+                    {navGroups.map((group, groupIdx) => (
+                      <div key={group.label} className="space-y-1">
+                        {isCompactSidebar ? (
+                          groupIdx > 0 && (
+                            <div
+                              className="border-t border-border/60 mx-2 my-1"
+                              aria-hidden="true"
+                            />
+                          )
+                        ) : (
+                          <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider px-3 mb-1 block select-none">
+                            {trNav(group.label)}
+                          </span>
+                        )}
+                        {group.items.map((item) => {
+                          const Icon = item.icon;
+                          const isActive = location.pathname === item.path;
+                          const isOrdersNav = item.path === "/orders";
+                          const hasPendingApprovals = isOrdersNav && pendingApprovalsCount > 0;
+                          const badgeCount = hasPendingApprovals
+                            ? pendingApprovalsCount
+                            : item.badgeKey === "activeOrders"
+                              ? activeOrdersCount
+                              : item.badgeKey === "readyOrders"
+                                ? readyOrdersCount
+                                : 0;
 
-                      return (
-                        <Link
-                          key={item.path}
-                          to={item.path}
-                          onClick={() => setSidebarOpen(false)}
-                          className={`flex items-center justify-between px-3 py-2 rounded-lg text-sm font-medium transition-colors min-h-[48px] ${
-                            isActive
-                              ? "bg-[#FF6A00] text-[#0B1F3B] font-bold shadow-sm"
-                              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                          }`}
-                        >
-                          <div className="flex items-center gap-3">
-                            <Icon className="h-4 w-4 shrink-0" />
-                            <span>{trNav(item.label)}</span>
-                          </div>
-                          {badgeCount > 0 && (
-                            <span
-                              className={`px-2 py-0.5 rounded-full text-xs font-bold ${
+                          return (
+                            <Link
+                              key={item.path}
+                              to={item.path}
+                              title={trNav(item.label)}
+                              aria-label={trNav(item.label)}
+                              onClick={() => setSidebarOpen(false)}
+                              className={`flex items-center rounded-lg text-sm font-medium transition-colors min-h-[48px] relative ${
+                                isCompactSidebar
+                                  ? "justify-center px-2 py-2"
+                                  : "justify-between px-3 py-2"
+                              } ${
                                 isActive
-                                  ? "bg-[#0B1F3B] text-white"
-                                  : item.badgeKey === "readyOrders"
-                                    ? "bg-emerald-600 text-white"
-                                    : "bg-[#FF6A00] text-[#0B1F3B]"
+                                  ? "bg-[#FF6A00] text-[#0B1F3B] font-bold shadow-sm"
+                                  : "text-muted-foreground hover:bg-muted hover:text-foreground"
                               }`}
                             >
-                              {badgeCount}
-                            </span>
-                          )}
-                        </Link>
-                      );
-                    })}
-                  </div>
-                ))}
-              </nav>
-            </div>
+                              <div className="flex items-center gap-3">
+                                <Icon className="h-4 w-4 shrink-0" />
+                                {!isCompactSidebar && <span>{trNav(item.label)}</span>}
+                              </div>
+                              {badgeCount > 0 && (
+                                <span
+                                  className={`rounded-full font-bold flex items-center justify-center ${
+                                    isCompactSidebar
+                                      ? "absolute top-1 right-1 min-w-[18px] h-[18px] px-1 text-[10px]"
+                                      : "px-2 py-0.5 text-xs"
+                                  } ${
+                                    isActive
+                                      ? "bg-[#0B1F3B] text-white"
+                                      : item.badgeKey === "readyOrders"
+                                        ? "bg-emerald-600 text-white"
+                                        : "bg-[#FF6A00] text-[#0B1F3B]"
+                                  }`}
+                                >
+                                  {badgeCount}
+                                </span>
+                              )}
+                            </Link>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </nav>
+                </div>
 
-            {/* Active Tenant Card in Sidebar Footer */}
-            <div className="p-3 border-t border-border bg-muted/30 shrink-0">
-              <div className="text-xs font-semibold text-foreground truncate">
-                {user?.is_platform_admin
-                  ? "ServeMyFood Platform Console"
-                  : activeTenant?.tenant_name || "ServeMyFood"}
-              </div>
-              <div className="text-xs text-muted-foreground flex items-center justify-between mt-0.5">
-                <span>
-                  Role: {user?.is_platform_admin ? "Super Admin" : activeTenant?.role || "Staff"}
-                </span>
-                <span className="text-emerald-700 dark:text-emerald-400 font-semibold">Active</span>
-              </div>
-              <div className="text-xs text-muted-foreground/80 mt-1 font-mono">
-                ServeMyFood {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.8.0"}
-              </div>
-            </div>
-          </aside>
-        )}
+                {/* Active Tenant Card in Sidebar Footer */}
+                {isCompactSidebar ? (
+                  <div className="p-2 border-t border-border bg-muted/30 shrink-0 flex justify-center">
+                    <button
+                      type="button"
+                      onClick={toggleSidebarCollapsed}
+                      className="p-2 rounded-lg hover:bg-muted text-muted-foreground hover:text-foreground min-h-[36px] min-w-[36px] flex items-center justify-center"
+                      aria-label="Expand sidebar"
+                      title="Expand sidebar"
+                    >
+                      <PanelLeftOpen className="h-4 w-4" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="p-3 border-t border-border bg-muted/30 shrink-0">
+                    <div className="text-xs font-semibold text-foreground truncate">
+                      {user?.is_platform_admin
+                        ? "ServeMyFood Platform Console"
+                        : activeTenant?.tenant_name || "ServeMyFood"}
+                    </div>
+                    <div className="text-xs text-muted-foreground flex items-center justify-between mt-0.5">
+                      <span>
+                        Role:{" "}
+                        {user?.is_platform_admin ? "Super Admin" : activeTenant?.role || "Staff"}
+                      </span>
+                      <span className="text-emerald-700 dark:text-emerald-400 font-semibold">
+                        Active
+                      </span>
+                    </div>
+                    <div className="text-xs text-muted-foreground/80 mt-1 font-mono">
+                      ServeMyFood{" "}
+                      {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.8.0"}
+                    </div>
+                  </div>
+                )}
+              </aside>
+            );
+          })()}
 
         {/* Main Content View with Independent Scrolling & Overscroll Contain */}
         <main

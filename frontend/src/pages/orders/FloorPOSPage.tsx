@@ -16,6 +16,10 @@ import {
   Zap,
   RefreshCw,
   QrCode,
+  PauseCircle,
+  PlayCircle,
+  Trash2,
+  Clock,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import {
@@ -50,6 +54,14 @@ import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtim
 import { isNativeApp } from "../../native/bridge";
 import { BottomSheet, ConfirmSheet, QtyStepper } from "../../components/mobile/PhoneSheets";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
+import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
+import {
+  HELD_BILLS_UPDATED_EVENT,
+  HeldPosCart,
+  listHeldPosCarts,
+  removeHeldPosCart,
+  saveHeldPosCart,
+} from "../../utils/heldBills";
 
 interface DiningTableItem {
   id: string;
@@ -71,6 +83,16 @@ interface MenuItemData {
   is_combo?: boolean;
   combo_compare_price_paise?: number;
   prep_minutes?: number;
+  image_thumb?: string | null;
+  image_card?: string | null;
+  image_original?: string | null;
+  image_focus_x?: number;
+  image_focus_y?: number;
+  combo_items?: Array<{
+    item_name: string;
+    image_card?: string;
+    image_thumb?: string;
+  }>;
 }
 
 interface CartItem extends OrderItemPayload {
@@ -177,6 +199,19 @@ export const FloorPOSPage: React.FC = () => {
     orderNumber: string;
   } | null>(null);
   const [reviewOpen, setReviewOpen] = useState<boolean>(false);
+  const [heldPosCarts, setHeldPosCarts] = useState<HeldPosCart[]>(() =>
+    listHeldPosCarts(activeTenant?.tenant_id)
+  );
+  const [heldBillsModalOpen, setHeldBillsModalOpen] = useState<boolean>(false);
+  const [holdModalOpen, setHoldModalOpen] = useState<boolean>(false);
+  const [holdNoteInput, setHoldNoteInput] = useState<string>("");
+
+  useEffect(() => {
+    const syncHeld = () => setHeldPosCarts(listHeldPosCarts(activeTenant?.tenant_id));
+    syncHeld();
+    window.addEventListener(HELD_BILLS_UPDATED_EVENT, syncHeld);
+    return () => window.removeEventListener(HELD_BILLS_UPDATED_EVENT, syncHeld);
+  }, [activeTenant?.tenant_id]);
 
   // Per-table local cart persistence (item ids, quantities, notes only — no tokens)
   useEffect(() => {
@@ -607,6 +642,64 @@ export const FloorPOSPage: React.FC = () => {
     () => cart.reduce((sum, item) => sum + item.unit_price_paise * item.quantity, 0),
     [cart]
   );
+
+  const handleConfirmHoldCart = () => {
+    if (cart.length === 0 || !activeTenant?.tenant_id) return;
+    const defaultLabel =
+      usesTables && selectedTable ? `Table ${selectedTable.label}` : `Counter #${counterToken}`;
+    const entry: HeldPosCart = {
+      id: `hold-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+      label: defaultLabel,
+      note: holdNoteInput.trim(),
+      tableId: usesTables && selectedTable ? selectedTable.id : null,
+      tableLabel: usesTables && selectedTable ? selectedTable.label : null,
+      items: cart.map((c) => ({
+        menu_item_id: c.menu_item_id,
+        name: c.name,
+        unit_price_paise: c.unit_price_paise,
+        quantity: c.quantity,
+        course: c.course,
+        notes: c.notes,
+        seat_number: c.seat_number ?? null,
+      })),
+      totalPaise: cartTotalPaise,
+      heldAt: new Date().toISOString(),
+    };
+    saveHeldPosCart(activeTenant.tenant_id, entry);
+    setCart([]);
+    setOrderNotes("");
+    setHoldNoteInput("");
+    setHoldModalOpen(false);
+    setSuccessToast(`Bill put on hold (${defaultLabel}${entry.note ? ` · ${entry.note}` : ""}).`);
+  };
+
+  const handleResumeHeldCart = (held: HeldPosCart) => {
+    if (held.tableId && usesTables) {
+      const matchedTable = tables.find((t) => t.id === held.tableId);
+      if (matchedTable) {
+        handleSelectTable(matchedTable);
+      }
+    }
+    setCart(
+      held.items.map((it) => ({
+        id: it.menu_item_id,
+        menu_item_id: it.menu_item_id,
+        name: it.name,
+        unit_price_paise: it.unit_price_paise,
+        quantity: it.quantity,
+        course: it.course,
+        notes: it.notes || "",
+        seat_number: it.seat_number ?? null,
+      }))
+    );
+    removeHeldPosCart(activeTenant?.tenant_id, held.id);
+    setHeldBillsModalOpen(false);
+    setSuccessToast(`Resumed held bill (${held.label}).`);
+  };
+
+  const handleDiscardHeldCart = (heldId: string) => {
+    removeHeldPosCart(activeTenant?.tenant_id, heldId);
+  };
 
   const handleFireOrder = async () => {
     if (cart.length === 0) return;
@@ -1512,9 +1605,31 @@ export const FloorPOSPage: React.FC = () => {
                         isOutOfStock ? "opacity-50" : ""
                       }`}
                     >
-                      <div className="flex items-start gap-2.5 min-w-0">
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <div className="h-14 w-14 rounded-xl overflow-hidden shrink-0 bg-muted/50 border border-border flex items-center justify-center">
+                          {item.is_combo ? (
+                            <ComboImageCollage
+                              customImage={item.image_card || item.image_thumb}
+                              comboItems={item.combo_items || []}
+                              alt={item.name}
+                              className="w-full h-full"
+                            />
+                          ) : item.image_thumb || item.image_card || item.image_original ? (
+                            <img
+                              src={item.image_thumb || item.image_card || item.image_original || ""}
+                              alt={item.name}
+                              loading="lazy"
+                              className="w-full h-full object-cover"
+                              style={{
+                                objectPosition: `${item.image_focus_x ?? 50}% ${item.image_focus_y ?? 50}%`,
+                              }}
+                            />
+                          ) : (
+                            <Utensils className="h-5 w-5 text-muted-foreground/40" />
+                          )}
+                        </div>
                         <span
-                          className={`mt-1 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
+                          className={`mt-0.5 h-3.5 w-3.5 rounded-xs border flex items-center justify-center shrink-0 ${
                             isVeg ? "border-emerald-600" : "border-rose-600"
                           }`}
                         >
@@ -2026,20 +2141,41 @@ export const FloorPOSPage: React.FC = () => {
             <div className="flex-1 overflow-y-auto pt-2 grid grid-cols-2 content-start auto-rows-max gap-2.5 pr-1">
               {filteredMenuItems.map((item) => {
                 const isAvail = availabilityMap[item.id] !== false && item.is_active;
+                const imgSrc = item.image_thumb || item.image_card || item.image_original;
                 return (
                   <div
                     key={item.id}
                     onClick={() => isAvail && addToCart(item)}
-                    className={`p-3 rounded-xl border flex flex-col justify-between min-h-[104px] transition-all cursor-pointer ${
+                    className={`p-2.5 rounded-xl border flex flex-col justify-between min-h-[168px] transition-all cursor-pointer ${
                       !isAvail
                         ? "opacity-50 bg-muted/40 cursor-not-allowed border-dashed"
                         : "bg-card hover:border-[#FF6A00] hover:shadow-sm"
                     }`}
                   >
                     <div>
-                      <div className="flex items-center justify-between">
+                      <div className="relative h-24 w-full rounded-lg overflow-hidden bg-muted/40 border border-border/50 mb-2 flex items-center justify-center">
+                        {item.is_combo ? (
+                          <ComboImageCollage
+                            customImage={item.image_card || item.image_thumb}
+                            comboItems={item.combo_items || []}
+                            alt={item.name}
+                            className="w-full h-full"
+                          />
+                        ) : imgSrc ? (
+                          <img
+                            src={imgSrc}
+                            alt={item.name}
+                            loading="lazy"
+                            className="w-full h-full object-cover"
+                            style={{
+                              objectPosition: `${item.image_focus_x ?? 50}% ${item.image_focus_y ?? 50}%`,
+                            }}
+                          />
+                        ) : (
+                          <Utensils className="h-6 w-6 text-muted-foreground/35" />
+                        )}
                         <span
-                          className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${
+                          className={`absolute top-1.5 left-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded shadow-xs ${
                             item.food_type === "VEG"
                               ? "bg-emerald-100 text-emerald-800"
                               : "bg-red-100 text-red-800"
@@ -2048,10 +2184,12 @@ export const FloorPOSPage: React.FC = () => {
                           {item.food_type}
                         </span>
                         {!isAvail && (
-                          <span className="text-[10px] font-bold text-destructive">SOLD OUT</span>
+                          <span className="absolute top-1.5 right-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-destructive text-white shadow-xs">
+                            SOLD OUT
+                          </span>
                         )}
                       </div>
-                      <h3 className="font-bold text-xs text-foreground mt-1.5 line-clamp-1">
+                      <h3 className="font-bold text-xs text-foreground line-clamp-1">
                         {item.name}
                       </h3>
                       {item.name_ta && (
@@ -2060,7 +2198,7 @@ export const FloorPOSPage: React.FC = () => {
                         </p>
                       )}
                     </div>
-                    <div className="flex items-center justify-between mt-3 pt-2 border-t border-border">
+                    <div className="flex items-center justify-between mt-2 pt-2 border-t border-border">
                       {!isWaiter ? (
                         <span className="font-extrabold text-sm text-[#0B1F3B] dark:text-[#FF6A00]">
                           {formatRupees(item.base_price_paise)}
@@ -2103,6 +2241,26 @@ export const FloorPOSPage: React.FC = () => {
                       : `Counter Token #${counterToken}`}
                   </h3>
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  data-testid="pos-held-bills-btn"
+                  onClick={() => setHeldBillsModalOpen(true)}
+                  className={`h-8 text-xs gap-1.5 shrink-0 ${
+                    heldPosCarts.length > 0
+                      ? "border-amber-400 bg-amber-50 text-amber-900 dark:bg-amber-950/30 dark:text-amber-200 dark:border-amber-700"
+                      : ""
+                  }`}
+                >
+                  <Clock className="h-3.5 w-3.5 text-[#FF6A00]" />
+                  <span>Held Bills</span>
+                  {heldPosCarts.length > 0 && (
+                    <span className="px-1.5 py-0.2 rounded-full bg-[#FF6A00] text-[#0B1F3B] text-[10px] font-extrabold">
+                      {heldPosCarts.length}
+                    </span>
+                  )}
+                </Button>
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
                 {usesTables &&
@@ -2380,14 +2538,30 @@ export const FloorPOSPage: React.FC = () => {
                 </div>
               )}
 
-              <Button
-                className="w-full min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
-                disabled={cart.length === 0 || submitting}
-                onClick={handleFireOrder}
-              >
-                <Send className="h-4 w-4" />
-                {submitting ? "Firing..." : "Fire Order to Kitchen"}
-              </Button>
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  data-testid="pos-hold-bill-btn"
+                  className="min-h-[56px] md:min-h-[48px] text-xs font-bold gap-1.5 shrink-0 border-amber-400 text-amber-900 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700"
+                  disabled={cart.length === 0 || submitting}
+                  onClick={() => {
+                    setHoldNoteInput("");
+                    setHoldModalOpen(true);
+                  }}
+                >
+                  <PauseCircle className="h-4 w-4 text-[#FF6A00]" />
+                  Hold Bill
+                </Button>
+                <Button
+                  className="flex-1 min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
+                  disabled={cart.length === 0 || submitting}
+                  onClick={handleFireOrder}
+                >
+                  <Send className="h-4 w-4" />
+                  {submitting ? "Firing..." : "Fire Order to Kitchen"}
+                </Button>
+              </div>
             </div>
           </div>
         </div>
@@ -2569,6 +2743,117 @@ export const FloorPOSPage: React.FC = () => {
         restaurantName={activeTenant?.tenant_name || "ServeMyFood"}
         order={lastTokenSlipOrder}
       />
+
+      {/* Hold Current Cart Dialog */}
+      <Dialog open={holdModalOpen} onOpenChange={setHoldModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Hold Current Bill</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <p className="text-muted-foreground">
+              Park these{" "}
+              <strong className="text-foreground">
+                {cart.reduce((s, i) => s + i.quantity, 0)} item(s)
+              </strong>{" "}
+              ({formatRupees(cartTotalPaise)}) so you can take the next order and resume anytime.
+            </p>
+            <div>
+              <label className="font-semibold block mb-1" htmlFor="pos-hold-note-input">
+                Guest name or note (optional)
+              </label>
+              <Input
+                id="pos-hold-note-input"
+                data-testid="pos-hold-note-input"
+                value={holdNoteInput}
+                maxLength={80}
+                placeholder="e.g. Raja — coming back in 5 mins"
+                onChange={(e) => setHoldNoteInput(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setHoldModalOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              data-testid="pos-confirm-hold-btn"
+              onClick={handleConfirmHoldCart}
+              className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold"
+            >
+              Put on Hold
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Held Bills Queue Dialog */}
+      <Dialog open={heldBillsModalOpen} onOpenChange={setHeldBillsModalOpen}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Held Bills ({heldPosCarts.length})</DialogTitle>
+          </DialogHeader>
+          {heldPosCarts.length === 0 ? (
+            <div className="py-8 text-center text-xs text-muted-foreground">
+              No bills on hold right now. Use &ldquo;Hold Bill&rdquo; to park a cart while serving
+              another guest.
+            </div>
+          ) : (
+            <div className="space-y-2.5 max-h-[380px] overflow-y-auto pr-1">
+              {heldPosCarts.map((held) => (
+                <div
+                  key={held.id}
+                  data-testid={`pos-held-card-${held.id}`}
+                  className="p-3 rounded-xl border border-border bg-card flex items-start justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-bold text-sm text-foreground">{held.label}</span>
+                      <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-900 text-[10px] font-bold">
+                        {held.items.reduce((s, i) => s + i.quantity, 0)} items ·{" "}
+                        {formatRupees(held.totalPaise)}
+                      </span>
+                    </div>
+                    {held.note && (
+                      <p className="text-xs text-foreground font-medium">{held.note}</p>
+                    )}
+                    <p className="text-[11px] text-muted-foreground line-clamp-2">
+                      {held.items.map((it) => `${it.quantity}× ${it.name}`).join(", ")}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleResumeHeldCart(held)}
+                      className="h-8 text-xs bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold gap-1"
+                    >
+                      <PlayCircle className="h-3.5 w-3.5" />
+                      Resume
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Discard held bill ${held.label}`}
+                      onClick={() => handleDiscardHeldCart(held.id)}
+                      className="h-8 w-8 p-0 text-destructive hover:bg-destructive/10"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setHeldBillsModalOpen(false)}>
+              Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Sticky Mobile Quick-Fire Order Bar (Web mobile only; Native uses Review bar) */}
       {!nativeApp && cart.length > 0 && (

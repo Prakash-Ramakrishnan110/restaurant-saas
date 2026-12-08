@@ -14,6 +14,9 @@ import {
   RefreshCw,
   Share2,
   MessageCircle,
+  PauseCircle,
+  PlayCircle,
+  Clock,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import {
@@ -44,6 +47,15 @@ import { computeEqualSplitShares } from "../../utils/thermalPrint";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 import { StampCardClaimBox } from "../../components/billing/StampCardClaimBox";
+import {
+  HELD_BILLS_UPDATED_EVENT,
+  HeldBillingSession,
+  HeldPosCart,
+  holdBillingSession,
+  listHeldBillingSessions,
+  listHeldPosCarts,
+  resumeBillingSession,
+} from "../../utils/heldBills";
 
 interface TableSessionInfo {
   id: string;
@@ -185,6 +197,48 @@ export const BillingPage: React.FC = () => {
 
   // Error / Success
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [heldSessions, setHeldSessions] = useState<HeldBillingSession[]>(() =>
+    listHeldBillingSessions(activeTenant?.tenant_id)
+  );
+  const [heldPosCarts, setHeldPosCarts] = useState<HeldPosCart[]>(() =>
+    listHeldPosCarts(activeTenant?.tenant_id)
+  );
+  const [billQueueFilter, setBillQueueFilter] = useState<"ALL" | "ACTIVE" | "HELD">("ALL");
+  const [holdBillModalOpen, setHoldBillModalOpen] = useState<boolean>(false);
+  const [holdReasonInput, setHoldReasonInput] = useState<string>("");
+
+  useEffect(() => {
+    const syncHeld = () => {
+      setHeldSessions(listHeldBillingSessions(activeTenant?.tenant_id));
+      setHeldPosCarts(listHeldPosCarts(activeTenant?.tenant_id));
+    };
+    syncHeld();
+    window.addEventListener(HELD_BILLS_UPDATED_EVENT, syncHeld);
+    return () => window.removeEventListener(HELD_BILLS_UPDATED_EVENT, syncHeld);
+  }, [activeTenant?.tenant_id]);
+
+  const heldSessionMap = React.useMemo(
+    () => new Map(heldSessions.map((h) => [h.sessionId, h])),
+    [heldSessions]
+  );
+  const activeSessionsCount = React.useMemo(
+    () => sessions.filter((s) => !heldSessionMap.has(s.id)).length,
+    [sessions, heldSessionMap]
+  );
+  const heldSessionsCount = React.useMemo(
+    () => sessions.filter((s) => heldSessionMap.has(s.id)).length,
+    [sessions, heldSessionMap]
+  );
+  const filteredSessions = React.useMemo(() => {
+    if (billQueueFilter === "HELD") {
+      return sessions.filter((s) => heldSessionMap.has(s.id));
+    }
+    if (billQueueFilter === "ACTIVE") {
+      return sessions.filter((s) => !heldSessionMap.has(s.id));
+    }
+    return sessions;
+  }, [sessions, heldSessionMap, billQueueFilter]);
+  const selectedHeldEntry = selectedSessionId ? heldSessionMap.get(selectedSessionId) : undefined;
 
   const fetchSessions = async () => {
     if (!activeTenant) return;
@@ -439,6 +493,7 @@ export const BillingPage: React.FC = () => {
           .filter((r) => billData.table_label && r.table_label === billData.table_label)
           .map((r) => ordersApi.resolveServiceRequest(r.id).catch(() => null))
       );
+      resumeBillingSession(activeTenant?.tenant_id, selectedSessionId);
       setSelectedSessionId(null);
       setSelectedSeat(null);
       setBillData(null);
@@ -1066,22 +1121,85 @@ export const BillingPage: React.FC = () => {
             </Button>
           </div>
 
+          <div className="flex items-center gap-1.5 flex-wrap">
+            <button
+              type="button"
+              onClick={() => setBillQueueFilter("ALL")}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                billQueueFilter === "ALL"
+                  ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              All ({sessions.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setBillQueueFilter("ACTIVE")}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors ${
+                billQueueFilter === "ACTIVE"
+                  ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              Active ({activeSessionsCount})
+            </button>
+            <button
+              type="button"
+              data-testid="billing-filter-held"
+              onClick={() => setBillQueueFilter("HELD")}
+              className={`px-2.5 py-1 rounded-lg text-xs font-bold border transition-colors inline-flex items-center gap-1 ${
+                billQueueFilter === "HELD"
+                  ? "bg-[#FF6A00] text-[#0B1F3B] border-[#FF6A00]"
+                  : "bg-card text-muted-foreground border-border hover:text-foreground"
+              }`}
+            >
+              <PauseCircle className="h-3.5 w-3.5" />
+              On Hold ({heldSessionsCount})
+            </button>
+          </div>
+
+          {heldPosCarts.length > 0 && (
+            <div className="p-2.5 rounded-xl border border-amber-300 bg-amber-50/70 dark:bg-amber-950/20 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-2 text-amber-900 dark:text-amber-200 font-semibold">
+                <Clock className="h-4 w-4 text-[#FF6A00] shrink-0" />
+                <span>{heldPosCarts.length} held bill(s) parked in POS</span>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                onClick={() => navigate("/pos")}
+                className="h-7 text-xs font-bold border-amber-400"
+              >
+                Open in POS
+              </Button>
+            </div>
+          )}
+
           <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
-            {sessions.length === 0 ? (
+            {filteredSessions.length === 0 ? (
               <div className="p-8 text-center border border-dashed border-border rounded-xl bg-card/40 text-muted-foreground">
                 <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" />
                 <p className="text-xs font-semibold">
-                  {usesTables ? "No open tables awaiting billing." : "No open counter bills."}
+                  {billQueueFilter === "HELD"
+                    ? "No bills currently on hold."
+                    : usesTables
+                      ? "No open tables awaiting billing."
+                      : "No open counter bills."}
                 </p>
                 <p className="text-xs text-muted-foreground/80 mt-1">
-                  {usesTables
-                    ? "Seat guests and place orders in Floor POS to generate bills."
-                    : "Place orders in Counter Orders to settle bills here."}
+                  {billQueueFilter === "HELD"
+                    ? "Select an open bill and click Hold Bill to park it here."
+                    : usesTables
+                      ? "Seat guests and place orders in Floor POS to generate bills."
+                      : "Place orders in Counter Orders to settle bills here."}
                 </p>
               </div>
             ) : (
-              sessions.map((sess) => {
+              filteredSessions.map((sess) => {
                 const isSelected = sess.id === selectedSessionId;
+                const heldEntry = heldSessionMap.get(sess.id);
                 return (
                   <div
                     key={sess.id}
@@ -1093,7 +1211,7 @@ export const BillingPage: React.FC = () => {
                     }`}
                   >
                     <div className="space-y-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex items-center gap-2 flex-wrap">
                         <span className="font-extrabold text-sm text-foreground">
                           {usesTables && sess.table_label
                             ? `Table ${sess.table_label}`
@@ -1104,6 +1222,11 @@ export const BillingPage: React.FC = () => {
                         <Badge variant="outline" className="text-xs py-0 px-1.5 font-mono">
                           {sess.session_code}
                         </Badge>
+                        {heldEntry && (
+                          <Badge className="bg-amber-100 text-amber-900 border-amber-300 text-[10px] py-0 px-1.5 font-bold">
+                            ON HOLD
+                          </Badge>
+                        )}
                         {sess.table_label &&
                           billRequests.some((r) => r.table_label === sess.table_label) && (
                             <Badge className="bg-[#FF6A00] text-[#0B1F3B] text-xs py-0 px-1.5 font-bold">
@@ -1113,6 +1236,7 @@ export const BillingPage: React.FC = () => {
                       </div>
                       <p className="text-xs text-muted-foreground">
                         Party of {sess.party_size || 2} • {sess.orders_count || 0} order(s)
+                        {heldEntry?.reason ? ` • Hold: ${heldEntry.reason}` : ""}
                       </p>
                     </div>
                     <ChevronRight
@@ -1158,7 +1282,38 @@ export const BillingPage: React.FC = () => {
                         : "Counter Checkout"}
                     </h2>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <Button
+                      type="button"
+                      variant={selectedHeldEntry ? "default" : "outline"}
+                      size="sm"
+                      data-testid="billing-hold-bill-btn"
+                      onClick={() => {
+                        if (!selectedSessionId || !billData) return;
+                        if (selectedHeldEntry) {
+                          resumeBillingSession(activeTenant?.tenant_id, selectedSessionId);
+                          setOpsNotice("Bill resumed for settlement.");
+                        } else {
+                          setHoldReasonInput("");
+                          setHoldBillModalOpen(true);
+                        }
+                      }}
+                      className={`h-7 text-xs gap-1 ${
+                        selectedHeldEntry
+                          ? "bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold"
+                          : ""
+                      }`}
+                    >
+                      {selectedHeldEntry ? (
+                        <>
+                          <PlayCircle className="h-3.5 w-3.5" /> Resume Bill
+                        </>
+                      ) : (
+                        <>
+                          <PauseCircle className="h-3.5 w-3.5 text-[#FF6A00]" /> Hold Bill
+                        </>
+                      )}
+                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -1925,6 +2080,74 @@ export const BillingPage: React.FC = () => {
           <DialogFooter>
             <Button variant="outline" onClick={() => setSplitModalOpen(false)} className="text-xs">
               Close
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Hold Open Bill Dialog */}
+      <Dialog open={holdBillModalOpen} onOpenChange={setHoldBillModalOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Hold Bill</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <p className="text-muted-foreground">
+              Mark{" "}
+              <strong className="text-foreground">
+                {usesTables && billData?.table_label && billData.table_label !== "N/A"
+                  ? `Table ${billData.table_label}`
+                  : "Counter Checkout"}
+              </strong>{" "}
+              ({formatRupees(grandTotalPaise)}) as{" "}
+              <strong className="text-foreground">ON HOLD</strong> while settling other guests.
+            </p>
+            <div>
+              <label className="font-semibold block mb-1" htmlFor="billing-hold-reason-input">
+                Reason / note (optional)
+              </label>
+              <Input
+                id="billing-hold-reason-input"
+                data-testid="billing-hold-reason-input"
+                value={holdReasonInput}
+                maxLength={80}
+                placeholder="e.g. Guest stepped out for cash / UPI retry"
+                onChange={(e) => setHoldReasonInput(e.target.value)}
+              />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setHoldBillModalOpen(false)}
+              className="text-xs"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              data-testid="billing-confirm-hold-btn"
+              onClick={() => {
+                if (!selectedSessionId || !billData || !activeTenant?.tenant_id) return;
+                const label =
+                  usesTables && billData.table_label && billData.table_label !== "N/A"
+                    ? `Table ${billData.table_label}`
+                    : "Direct Counter";
+                holdBillingSession(activeTenant.tenant_id, {
+                  sessionId: selectedSessionId,
+                  label,
+                  reason: holdReasonInput.trim(),
+                  totalPaise: grandTotalPaise,
+                  heldAt: new Date().toISOString(),
+                });
+                setHoldBillModalOpen(false);
+                setHoldReasonInput("");
+                setOpsNotice(`${label} bill placed on hold.`);
+              }}
+              className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] text-xs font-bold"
+            >
+              Put Bill on Hold
             </Button>
           </DialogFooter>
         </DialogContent>
