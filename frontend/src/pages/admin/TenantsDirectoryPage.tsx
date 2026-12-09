@@ -116,8 +116,12 @@ export const TenantsDirectoryPage: React.FC = () => {
       await apiClient.delete(`/tenants/${tenant.id}/`);
       setTenants((prev) => prev.filter((t) => t.id !== tenant.id));
       setToastMsg(`Customer "${tenant.name}" deleted.`);
-    } catch {
-      setToastMsg(`Failed to delete ${tenant.name}`);
+    } catch (err: unknown) {
+      const apiErr = err as { response?: { data?: { detail?: string } } };
+      const detail = apiErr?.response?.data?.detail;
+      setToastMsg(
+        detail ? `Failed to delete ${tenant.name}: ${detail}` : `Failed to delete ${tenant.name}`
+      );
     } finally {
       setActionLoading(null);
     }

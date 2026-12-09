@@ -310,9 +310,12 @@ class TenantViewSet(ViewSet):
                     entity_id=tenant_id_str,
                     before_state={"name": tenant_name},
                 )
-        except Exception:
+        except Exception as exc:
             logger.exception("Failed to delete tenant %s (%s)", tenant_name, tenant_id_str)
-            raise
+            return Response(
+                {"detail": f"{type(exc).__name__}: {exc}"},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
         finally:
             set_current_tenant(None)
 
