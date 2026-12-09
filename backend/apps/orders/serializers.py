@@ -353,6 +353,10 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
     receipt_footer_text = serializers.SerializerMethodField()
     review_qr_url = serializers.SerializerMethodField()
     review_qr_label = serializers.SerializerMethodField()
+    logo_url = serializers.SerializerMethodField()
+    branch_name = serializers.SerializerMethodField()
+    cashier_name = serializers.SerializerMethodField()
+    token_number = serializers.SerializerMethodField()
 
     class Meta:
         model = BillInvoice
@@ -388,6 +392,11 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
             "receipt_footer_text",
             "review_qr_url",
             "review_qr_label",
+            "logo_url",
+            "branch_name",
+            "cashier_name",
+            "token_number",
+            "payment_reference",
         ]
 
     def get_table_label(self, obj: BillInvoice) -> str:
@@ -425,6 +434,34 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
             if bs
             else "Scan to leave us a review"
         )
+
+    def get_logo_url(self, obj: BillInvoice) -> str:
+        bs = self._biz_settings(obj)
+        return (getattr(bs, "logo_url", "") or "").strip() if bs else ""
+
+    def get_branch_name(self, obj: BillInvoice) -> str:
+        br = getattr(obj, "branch", None)
+        return (getattr(br, "name", "") or "").strip() if br else ""
+
+    def get_cashier_name(self, obj: BillInvoice) -> str:
+        sb = getattr(obj, "settled_by", None)
+        if sb and getattr(sb, "user", None):
+            return (sb.user.full_name or sb.user.email or "").strip()
+        return ""
+
+    def get_token_number(self, obj: BillInvoice) -> int | None:
+        if obj.table_session_id:
+            return None
+        try:
+            orders_mgr = getattr(obj, "orders", None)
+            if orders_mgr is None:
+                return None
+            rel_ord = orders_mgr.filter(token_number__isnull=False).first()
+            return (
+                int(rel_ord.token_number) if rel_ord and rel_ord.token_number is not None else None
+            )
+        except Exception:
+            return None
 
 
 class SettleBillSerializer(serializers.Serializer):

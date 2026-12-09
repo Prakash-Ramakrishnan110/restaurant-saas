@@ -1049,7 +1049,9 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             or invoice.tenant.name
         )
         branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
-        address = (getattr(biz, "address", "") or "").strip()
+        address = (
+            getattr(biz, "registered_address", "") or getattr(biz, "address", "") or ""
+        ).strip()
         gstin = (getattr(biz, "gstin", "") or "").strip()
 
         pdf_bytes = generate_80mm_invoice_pdf(
@@ -1091,7 +1093,9 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             or invoice.tenant.name
         )
         branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
-        address = (getattr(biz, "address", "") or "").strip()
+        address = (
+            getattr(biz, "registered_address", "") or getattr(biz, "address", "") or ""
+        ).strip()
         gstin = (getattr(biz, "gstin", "") or "").strip()
         logo_url = (getattr(biz, "logo_url", "") or "").strip()
         review_qr_url = (getattr(biz, "review_qr_url", "") or "").strip()

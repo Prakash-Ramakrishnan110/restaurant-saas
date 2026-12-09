@@ -265,6 +265,11 @@ export interface BillInvoice {
   receipt_footer_text?: string;
   review_qr_url?: string;
   review_qr_label?: string;
+  logo_url?: string;
+  branch_name?: string;
+  cashier_name?: string;
+  token_number?: number | null;
+  payment_reference?: string;
   refunded_paise?: number;
   net_total_paise?: number;
   refunds?: InvoiceRefundRecord[];

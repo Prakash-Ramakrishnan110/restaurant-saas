@@ -21,6 +21,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../componen
 import { useAuth } from "../../context/AuthContext";
 import { dispatchThermalPrint } from "../../utils/thermalPrint";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
+import { resolveMediaUrl } from "../../native/bridge";
 
 const REFUND_REASONS = [
   { value: "ITEM_RETURNED", label: "Item Returned by Guest" },
@@ -577,12 +578,27 @@ export const InvoicesHistoryPage: React.FC = () => {
             {/* 80mm Thermal Receipt Paper */}
             <div className="w-full max-w-[80mm] mx-auto border-2 border-dashed border-gray-300 p-4 space-y-4">
               <div className="text-center space-y-1 border-b border-gray-300 pb-3">
+                {reprintInvoice?.logo_url && (
+                  <img
+                    src={resolveMediaUrl(reprintInvoice.logo_url)}
+                    alt="Restaurant logo"
+                    className="h-12 w-auto mx-auto object-contain mb-1"
+                  />
+                )}
                 <div className="font-black text-base uppercase tracking-wider">
                   {reprintInvoice?.legal_name ||
                     activeTenant?.tenant_name ||
                     "ServeMyFood Restaurant"}
                 </div>
-                {reprintInvoice?.gstin && (reprintInvoice?.tax_paise || 0) > 0 && (
+                {reprintInvoice?.branch_name && (
+                  <div className="text-[10px] text-gray-700">{reprintInvoice.branch_name}</div>
+                )}
+                {reprintInvoice?.registered_address && (
+                  <div className="text-[10px] text-gray-600">
+                    {reprintInvoice.registered_address}
+                  </div>
+                )}
+                {reprintInvoice?.gstin && (
                   <div className="text-[10px] text-gray-700 font-semibold">
                     GSTIN: {reprintInvoice.gstin}
                   </div>
@@ -592,7 +608,17 @@ export const InvoicesHistoryPage: React.FC = () => {
                     ? "TAX INVOICE"
                     : "BILL OF SUPPLY"}
                 </div>
-                <div className="text-[10px] text-gray-500">{reprintInvoice?.invoice_number}</div>
+                <div className="text-[10px] text-gray-500">
+                  Bill #: {reprintInvoice?.invoice_number}
+                </div>
+                <div className="text-[10px] text-gray-500">
+                  {reprintInvoice?.table_label && reprintInvoice.table_label !== "Counter"
+                    ? `Table: ${reprintInvoice.table_label}`
+                    : reprintInvoice?.token_number
+                      ? `Token: #${reprintInvoice.token_number}`
+                      : "Counter Order"}
+                  {reprintInvoice?.cashier_name ? ` • Cashier: ${reprintInvoice.cashier_name}` : ""}
+                </div>
                 <div className="text-[10px] text-gray-500">
                   {reprintInvoice?.created_at &&
                     new Date(reprintInvoice.created_at).toLocaleString()}

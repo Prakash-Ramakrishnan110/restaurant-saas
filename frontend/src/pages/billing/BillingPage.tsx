@@ -42,7 +42,7 @@ import {
 import { formatRupees, parseRupees } from "../../utils/currency";
 import { unwrapList, ListResponse } from "../../api/pagination";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
-import { isNativeApp } from "../../native/bridge";
+import { isNativeApp, resolveMediaUrl } from "../../native/bridge";
 import { computeEqualSplitShares } from "../../utils/thermalPrint";
 import { UpiQrSheet } from "../../components/mobile/UpiQrSheet";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
@@ -1669,11 +1669,24 @@ export const BillingPage: React.FC = () => {
             <DialogTitle>Receipt {settledInvoice?.invoice_number}</DialogTitle>
           </DialogHeader>
           <div className="p-4 bg-white text-black font-mono text-xs rounded-lg border border-border/80 space-y-2 select-all shadow-inner print:shadow-none">
-            <div className="text-center pb-2 border-b border-dashed border-gray-400">
+            <div className="text-center pb-2 border-b border-dashed border-gray-400 space-y-0.5">
+              {settledInvoice?.logo_url && (
+                <img
+                  src={resolveMediaUrl(settledInvoice.logo_url)}
+                  alt="Restaurant logo"
+                  className="h-12 w-auto mx-auto object-contain mb-1"
+                />
+              )}
               <h2 className="font-black text-sm uppercase">
                 {settledInvoice?.legal_name || activeTenant?.tenant_name || "ServeMyFood"}
               </h2>
-              {settledInvoice?.gstin && (settledInvoice?.tax_paise || 0) > 0 && (
+              {settledInvoice?.branch_name && (
+                <p className="text-[11px] text-gray-700">{settledInvoice.branch_name}</p>
+              )}
+              {settledInvoice?.registered_address && (
+                <p className="text-[10px] text-gray-600">{settledInvoice.registered_address}</p>
+              )}
+              {settledInvoice?.gstin && (
                 <p className="text-[11px] text-gray-700 font-semibold">
                   GSTIN: {settledInvoice.gstin}
                 </p>
@@ -1683,11 +1696,18 @@ export const BillingPage: React.FC = () => {
                   ? "TAX INVOICE"
                   : "BILL OF SUPPLY"}
               </p>
-              <p className="text-xs text-gray-600">Invoice: {settledInvoice?.invoice_number}</p>
+              <p className="text-xs text-gray-600">Bill #: {settledInvoice?.invoice_number}</p>
               <p className="text-xs text-gray-600">
-                {usesTables ? `Table: ${settledInvoice?.table_label}` : "Counter Order"} •{" "}
-                {new Date().toLocaleTimeString()}
+                {settledInvoice?.table_label && settledInvoice.table_label !== "Counter"
+                  ? `Table: ${settledInvoice.table_label}`
+                  : settledInvoice?.token_number
+                    ? `Token: #${settledInvoice.token_number}`
+                    : "Counter Order"}{" "}
+                • {new Date().toLocaleTimeString()}
               </p>
+              {settledInvoice?.cashier_name && (
+                <p className="text-[11px] text-gray-600">Cashier: {settledInvoice.cashier_name}</p>
+              )}
             </div>
 
             <div className="py-2 border-b border-dashed border-gray-400 space-y-1">
@@ -1721,8 +1741,18 @@ export const BillingPage: React.FC = () => {
               totalPaise={settledInvoice?.total_paise || 0}
             />
             <div className="flex justify-between text-xs text-gray-600 pt-1">
-              <span>Paid via {settledInvoice?.payment_method}:</span>
-              <span>{formatRupees(settledInvoice?.amount_tendered_paise || 0)}</span>
+              <span>
+                Payment: {settledInvoice?.payment_method} (
+                {settledInvoice?.is_settled ? "PAID" : "UNPAID"})
+                {settledInvoice?.payment_reference
+                  ? ` | Ref: ${settledInvoice.payment_reference}`
+                  : ""}
+              </span>
+              <span>
+                {formatRupees(
+                  settledInvoice?.amount_tendered_paise || settledInvoice?.total_paise || 0
+                )}
+              </span>
             </div>
 
             <ReviewQrFooter
