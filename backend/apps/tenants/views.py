@@ -207,6 +207,7 @@ class TenantViewSet(ViewSet):
         except Tenant.DoesNotExist:
             raise Http404("Tenant not found.") from None
 
+        from django.apps import apps as django_apps
         from django.db import connection, transaction
         from django.db.models.deletion import ProtectedError
 
@@ -214,8 +215,14 @@ class TenantViewSet(ViewSet):
         from apps.core.context import set_current_tenant
         from apps.inventory.models import StockMovement
 
-        def _delete_with_protected(obj_or_qs) -> None:
-            for _ in range(12):
+        logger = logging.getLogger("apps.tenants.views")
+
+        def _delete_with_protected(obj_or_qs, depth: int = 0) -> None:
+            if depth > 25:
+                raise RuntimeError(
+                    "Exceeded maximum recursion depth while deleting tenant objects."
+                )
+            for _ in range(30):
                 try:
                     obj_or_qs.delete()
                     return
@@ -242,7 +249,8 @@ class TenantViewSet(ViewSet):
                             or getattr(first_cls, "all_objects", None)
                             or first_cls._default_manager
                         )
-                        _delete_with_protected(first_mgr.filter(pk__in=first_pks))
+                        _delete_with_protected(first_mgr.filter(pk__in=first_pks), depth + 1)
+            raise RuntimeError("Could not resolve protected foreign keys during tenant deletion.")
 
         tenant_id_str = str(tenant.id)
         tenant_name = tenant.name
@@ -260,6 +268,39 @@ class TenantViewSet(ViewSet):
                         f"DELETE FROM {StockMovement._meta.db_table} WHERE tenant_id = %s",
                         [tenant_id_str],
                     )
+
+                # Bottom-up cleanup of all tenant-owned models so deep PROTECT chains never exhaust passes.
+                tenant_models = [
+                    m
+                    for m in django_apps.get_models()
+                    if m not in (Tenant, AuditLog, StockMovement)
+                    and any(f.name == "tenant" and f.is_relation for f in m._meta.fields)
+                ]
+                pending = list(tenant_models)
+                for _ in range(15):
+                    if not pending:
+                        break
+                    still_protected: list[Any] = []
+                    progressed = False
+                    for model_cls in pending:
+                        mgr = (
+                            getattr(model_cls, "unscoped", None)
+                            or getattr(model_cls, "all_objects", None)
+                            or model_cls._default_manager
+                        )
+                        qs = mgr.filter(tenant_id=tenant.id)
+                        if not qs.exists():
+                            progressed = True
+                            continue
+                        try:
+                            qs.delete()
+                            progressed = True
+                        except ProtectedError:
+                            still_protected.append(model_cls)
+                    pending = still_protected
+                    if not progressed:
+                        break
+
                 _delete_with_protected(tenant)
                 AuditLog.objects.create(
                     tenant=None,
@@ -269,6 +310,9 @@ class TenantViewSet(ViewSet):
                     entity_id=tenant_id_str,
                     before_state={"name": tenant_name},
                 )
+        except Exception:
+            logger.exception("Failed to delete tenant %s (%s)", tenant_name, tenant_id_str)
+            raise
         finally:
             set_current_tenant(None)
 

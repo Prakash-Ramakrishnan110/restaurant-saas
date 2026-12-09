@@ -246,7 +246,17 @@ def test_platform_admin_delete_tenant_with_orders_invoices_and_stock_movements()
     from apps.inventory.constants import StockMovementType
     from apps.inventory.models import InventoryItem, StockLocation, StockMovement
     from apps.menu.models import MenuCategory, MenuItem
-    from apps.orders.models import BillInvoice, Order, OrderItem
+    from apps.orders.models import (
+        BillInvoice,
+        CashierShiftCloseout,
+        CashMovement,
+        CashMovementType,
+        InvoiceRefund,
+        Order,
+        OrderItem,
+        PaymentMethod,
+        RefundReasonCode,
+    )
     from apps.venues.models import TableSession
 
     admin = User.objects.create_user(
@@ -273,13 +283,35 @@ def test_platform_admin_delete_tenant_with_orders_invoices_and_stock_movements()
     menu_item = MenuItem.objects.create(
         tenant=tenant, category=category, name="Biryani", base_price_paise=25000
     )
-    BillInvoice.objects.create(
+    invoice = BillInvoice.objects.create(
         tenant=tenant,
         branch=branch,
         table_session=session,
         invoice_number="INV-FULL-001",
         subtotal_paise=25000,
         total_paise=25000,
+    )
+    InvoiceRefund.objects.create(
+        tenant=tenant,
+        branch=branch,
+        invoice=invoice,
+        refund_number="REF-FULL-001",
+        amount_paise=5000,
+        reason_code=RefundReasonCode.QUALITY_ISSUE,
+        refund_method=PaymentMethod.CASH,
+    )
+    shift = CashierShiftCloseout.objects.create(
+        tenant=tenant,
+        branch=branch,
+        cashier=owner.memberships.get(tenant=tenant),
+    )
+    CashMovement.objects.create(
+        tenant=tenant,
+        branch=branch,
+        shift=shift,
+        movement_type=CashMovementType.FLOAT_IN,
+        amount_paise=100000,
+        reason="Opening float",
     )
     order = Order.objects.create(
         tenant=tenant,
