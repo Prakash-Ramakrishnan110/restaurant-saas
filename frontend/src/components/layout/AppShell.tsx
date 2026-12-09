@@ -194,11 +194,14 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     const canPollEvents =
       Boolean(user) &&
       !user?.is_platform_admin &&
+      !location.pathname.startsWith("/admin") &&
       Boolean(activeTenant?.tenant_id) &&
       ["OWNER", "BRANCH_MANAGER", "CASHIER", "WAITER", "KITCHEN"].includes(roleUpper);
 
     if (!canPollEvents) {
       setLiveFeedState("IDLE");
+      soundEngine.clearAllRepeats();
+      setLatestSoundAlert(null);
       return;
     }
 
@@ -1256,34 +1259,36 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
           )}
 
           {/* Persistent Visual Sound Alert */}
-          {latestSoundAlert && (
-            <div
-              role="status"
-              aria-live="polite"
-              data-testid="sound-visual-alert"
-              className={`mb-4 rounded-xl border px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-3 shadow-xs ${
-                latestSoundAlert.escalated
-                  ? "border-red-400 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200"
-                  : "border-[#FF6A00]/60 bg-orange-50 text-[#0B1F3B] dark:bg-orange-950/30 dark:text-orange-100"
-              }`}
-            >
-              <div className="flex items-center gap-2 min-w-0">
-                <Volume2 className="h-4 w-4 text-[#FF6A00] shrink-0" />
-                <span className="truncate">{latestSoundAlert.message}</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setLatestSoundAlert(null);
-                  soundEngine.clearAllRepeats();
-                }}
-                aria-label="Dismiss visual alert"
-                className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+          {!location.pathname.startsWith("/admin") &&
+            !user?.is_platform_admin &&
+            latestSoundAlert && (
+              <div
+                role="status"
+                aria-live="polite"
+                data-testid="sound-visual-alert"
+                className={`mb-4 rounded-xl border px-4 py-2.5 text-xs font-bold flex items-center justify-between gap-3 shadow-xs ${
+                  latestSoundAlert.escalated
+                    ? "border-red-400 bg-red-50 text-red-900 dark:bg-red-950/40 dark:text-red-200"
+                    : "border-[#FF6A00]/60 bg-orange-50 text-[#0B1F3B] dark:bg-orange-950/30 dark:text-orange-100"
+                }`}
               >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
+                <div className="flex items-center gap-2 min-w-0">
+                  <Volume2 className="h-4 w-4 text-[#FF6A00] shrink-0" />
+                  <span className="truncate">{latestSoundAlert.message}</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setLatestSoundAlert(null);
+                    soundEngine.clearAllRepeats();
+                  }}
+                  aria-label="Dismiss visual alert"
+                  className="p-1.5 rounded-md hover:bg-black/5 dark:hover:bg-white/10 shrink-0"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            )}
 
           {/* Active Platform Announcements Banner for Tenant Dashboards */}
           {activeAnnouncements.length > 0 && (

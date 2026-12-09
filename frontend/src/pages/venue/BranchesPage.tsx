@@ -81,9 +81,18 @@ export const BranchesPage: React.FC = () => {
       const items: BranchItem[] = branchRes.data?.results || branchRes.data || [];
       setBranches(items);
 
-      const limit = entRes.data?.entitlements?.max_branches ?? 1;
-      setMaxBranches(limit);
-      setPlanLimitReached(items.filter((b) => b.is_active).length >= limit);
+      const rawLimit =
+        entRes.data?.limits?.max_branches?.limit !== undefined
+          ? entRes.data.limits.max_branches.limit
+          : entRes.data?.entitlements?.max_branches;
+      if (rawLimit === null) {
+        setMaxBranches(999);
+        setPlanLimitReached(false);
+      } else {
+        const limit = typeof rawLimit === "number" ? rawLimit : 1;
+        setMaxBranches(limit);
+        setPlanLimitReached(items.filter((b) => b.is_active).length >= limit);
+      }
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {
