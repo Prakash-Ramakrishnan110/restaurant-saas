@@ -41,7 +41,7 @@ function getLocalDateString(offsetDays = 0): string {
 }
 
 export const InvoicesHistoryPage: React.FC = () => {
-  const { activeTenant } = useAuth();
+  const { activeTenant, activeBranchId } = useAuth();
   const [invoices, setInvoices] = useState<BillInvoice[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -63,7 +63,9 @@ export const InvoicesHistoryPage: React.FC = () => {
   const fetchInvoices = async () => {
     try {
       setLoading(true);
-      const res = await ordersApi.getInvoices();
+      const res = await ordersApi.getInvoices(
+        activeBranchId ? { branch_id: activeBranchId } : undefined
+      );
       setInvoices(unwrapList<BillInvoice>(res.data));
     } catch (err) {
       console.error("Failed to fetch invoices", err);
@@ -74,7 +76,8 @@ export const InvoicesHistoryPage: React.FC = () => {
 
   useEffect(() => {
     fetchInvoices();
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   const openRefundDialog = (inv: BillInvoice) => {
     const remainingPaise = Math.max(0, inv.total_paise - (inv.refunded_paise || 0));

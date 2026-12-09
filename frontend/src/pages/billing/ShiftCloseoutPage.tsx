@@ -53,7 +53,7 @@ const DENOMINATIONS = [
 
 export const ShiftCloseoutPage: React.FC = () => {
   const navigate = useNavigate();
-  const { user, activeTenant } = useAuth();
+  const { user, activeTenant, activeBranchId } = useAuth();
 
   const [openingCash, setOpeningCash] = useState<string>("2000");
   const [actualCash, setActualCash] = useState<string>("");
@@ -123,7 +123,10 @@ export const ShiftCloseoutPage: React.FC = () => {
   const loadExpenses = (dateStr: string) => {
     if (typeof ordersApi.getExpenses !== "function") return;
     ordersApi
-      .getExpenses({ date: dateStr })
+      .getExpenses({
+        date: dateStr,
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
+      })
       .then((res) => {
         setExpenses(res.data?.results || []);
         if (res.data?.summary) setExpenseSummary(res.data.summary);
@@ -133,11 +136,12 @@ export const ShiftCloseoutPage: React.FC = () => {
 
   useEffect(() => {
     loadExpenses(expenseDate);
-  }, [expenseDate]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [expenseDate, activeBranchId]);
 
   useEffect(() => {
     ordersApi
-      .getInvoices()
+      .getInvoices(activeBranchId ? { branch_id: activeBranchId } : undefined)
       .then((res) => {
         setInvoices(unwrapList<BillInvoice>(res.data));
       })

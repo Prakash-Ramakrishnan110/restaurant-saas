@@ -70,7 +70,7 @@ interface TableSessionInfo {
 export const BillingPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { activeTenant } = useAuth();
+  const { activeTenant, activeBranchId } = useAuth();
   const usesTables = React.useMemo(() => {
     const tenant = activeTenant as
       | (typeof activeTenant & {
@@ -243,9 +243,14 @@ export const BillingPage: React.FC = () => {
   const fetchSessions = async () => {
     if (!activeTenant) return;
     try {
+      const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [sessRes, awaitRes, reqRes] = await Promise.all([
-        apiClient.get<ListResponse<TableSessionInfo> | TableSessionInfo[]>("/table-sessions/"),
-        ordersApi.getOrders({ status: "AWAITING_PAYMENT" }).catch(() => ({ data: [] })),
+        apiClient.get<ListResponse<TableSessionInfo> | TableSessionInfo[]>("/table-sessions/", {
+          params: branchQuery,
+        }),
+        ordersApi
+          .getOrders({ status: "AWAITING_PAYMENT", ...(branchQuery || {}) })
+          .catch(() => ({ data: [] })),
         ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
       ]);
       const openSessions = unwrapList<TableSessionInfo>(sessRes.data).filter(
@@ -341,7 +346,7 @@ export const BillingPage: React.FC = () => {
     }, 4000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id]);
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   useLiveSync(() => {
     void fetchSessions();

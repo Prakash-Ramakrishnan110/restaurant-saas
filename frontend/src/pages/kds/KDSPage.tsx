@@ -28,7 +28,7 @@ const formatElapsed = (minutes: number): string => {
 };
 
 export const KDSPage: React.FC = () => {
-  const { activeTenant } = useAuth();
+  const { activeTenant, activeBranchId } = useAuth();
   const [tickets, setTickets] = useState<KDSTicket[]>([]);
   const [selectedStation, setSelectedStation] = useState<string>("ALL");
   const [statusFilter, setStatusFilter] = useState<"ALL" | "PLACED" | "PREPARING">("ALL");
@@ -47,7 +47,7 @@ export const KDSPage: React.FC = () => {
     if (!activeTenant) return;
     try {
       const station = selectedStation === "ALL" ? undefined : selectedStation;
-      const res = await ordersApi.getKDSTickets(station);
+      const res = await ordersApi.getKDSTickets(station, activeBranchId || undefined);
       const newTickets = unwrapList<KDSTicket>(res.data);
 
       // Check if new tickets arrived to sound alert
@@ -66,7 +66,7 @@ export const KDSPage: React.FC = () => {
     const interval = setInterval(fetchTickets, 3000); // 3-second live auto-sync per ADR 0013
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id, selectedStation]);
+  }, [activeTenant?.tenant_id, activeBranchId, selectedStation]);
 
   useLiveSync(() => {
     void fetchTickets();

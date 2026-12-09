@@ -24,7 +24,7 @@ import { isNativeApp } from "../../native/bridge";
 import { BottomSheet, ConfirmSheet } from "../../components/mobile/PhoneSheets";
 
 export const ReadyToServePage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, activeBranchId } = useAuth();
   const [orders, setOrders] = useState<Order[]>([]);
   const [pendingApprovals, setPendingApprovals] = useState<Order[]>([]);
   const [serviceRequests, setServiceRequests] = useState<ServiceRequest[]>([]);
@@ -53,12 +53,15 @@ export const ReadyToServePage: React.FC = () => {
   const fetchReadyOrders = async () => {
     try {
       setLoading(true);
+      const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [res, reqRes, assignRes, tblRes, appRes] = await Promise.all([
-        ordersApi.getOrders({ status: "READY" }),
+        ordersApi.getOrders({ status: "READY", ...(branchQuery || {}) }),
         ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
         apiClient.get<any>("/staff-assignments/").catch(() => ({ data: [] })),
-        apiClient.get<any>("/tables/").catch(() => ({ data: [] })),
-        ordersApi.getOrders({ status: "PENDING_APPROVAL" }).catch(() => ({ data: [] })),
+        apiClient.get<any>("/tables/", { params: branchQuery }).catch(() => ({ data: [] })),
+        ordersApi
+          .getOrders({ status: "PENDING_APPROVAL", ...(branchQuery || {}) })
+          .catch(() => ({ data: [] })),
       ]);
       setPendingApprovals(unwrapList<Order>(appRes.data));
       const nextOrders = unwrapList<Order>(res.data);
@@ -133,7 +136,8 @@ export const ReadyToServePage: React.FC = () => {
       }
     }, 4000);
     return () => clearInterval(interval);
-  }, []);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeBranchId]);
 
   useLiveSync(() => {
     void fetchReadyOrders();
