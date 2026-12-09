@@ -42,12 +42,32 @@ export const ChangePasswordPage: React.FC = () => {
     try {
       await changePassword(oldPassword, newPassword);
       navigate("/dashboard", { replace: true });
-    } catch (err: any) {
-      const msg =
-        err?.error?.message ||
-        err?.message ||
-        "Failed to update password. Please check your current password.";
-      setErrorMsg(msg);
+    } catch (err: unknown) {
+      const apiErr = err as {
+        error?: { message?: string; details?: Record<string, unknown> };
+        response?: { data?: Record<string, unknown> };
+        message?: string;
+      };
+      const details = apiErr?.error?.details || apiErr?.response?.data;
+      let fieldMsg: string | undefined;
+      if (details && typeof details === "object") {
+        for (const key of ["current_password", "new_password", "non_field_errors", "detail"]) {
+          const val = details[key];
+          if (Array.isArray(val) && typeof val[0] === "string") {
+            fieldMsg = val[0];
+            break;
+          }
+          if (typeof val === "string" && val) {
+            fieldMsg = val;
+            break;
+          }
+        }
+      }
+      const fallbackMsg =
+        apiErr?.error?.message && !apiErr.error.message.startsWith("Request failed with status")
+          ? apiErr.error.message
+          : "Failed to update password. Please check your current password and choose a stronger new password.";
+      setErrorMsg(fieldMsg || fallbackMsg);
     } finally {
       setIsSubmitting(false);
     }
