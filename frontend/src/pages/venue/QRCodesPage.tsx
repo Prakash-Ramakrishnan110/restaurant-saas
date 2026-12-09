@@ -271,10 +271,12 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
     setLoading(true);
     setErrorMessage(null);
     try {
+      const branchFilterId = auth?.activeBranchId || auth?.activeTenant?.branch_ids?.[0] || null;
+      const qrParams = branchFilterId ? { branch_id: branchFilterId } : undefined;
       const [qrRes, bizRes, sheetRes] = await Promise.all([
-        apiClient.get<{ results: QRCodeItem[] }>("/qr-codes/"),
+        apiClient.get<{ results: QRCodeItem[] }>("/qr-codes/", { params: qrParams }),
         apiClient.get<BusinessProfileResponse>("/business/"),
-        apiClient.get<SheetDataItem[]>("/qr-codes/sheet-data/"),
+        apiClient.get<SheetDataItem[]>("/qr-codes/sheet-data/", { params: qrParams }),
       ]);
 
       setQrCodes((qrRes.data.results || []).filter((q) => q.is_active !== false));
@@ -310,8 +312,9 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   };
 
   useEffect(() => {
-    fetchQrCodes();
-  }, []);
+    void fetchQrCodes();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [auth?.activeTenant?.tenant_id, auth?.activeBranchId]);
 
   useEffect(() => {
     let cancelled = false;

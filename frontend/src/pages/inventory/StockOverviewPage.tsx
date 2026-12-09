@@ -74,7 +74,7 @@ const CATEGORIES = [
 ];
 
 export const StockOverviewPage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canManage = can("inventory.manage");
   const canCount = can("inventory.count");
   const canApprove = can("inventory.approve");
@@ -122,10 +122,13 @@ export const StockOverviewPage: React.FC = () => {
       const params: Record<string, string> = {};
       if (selectedCategory !== "ALL") params.category = selectedCategory;
       if (searchQuery.trim()) params.search = searchQuery.trim();
+      if (activeBranchId) params.branch_id = activeBranchId;
       const [itemsRes, healthRes] = await Promise.all([
         apiClient.get<ListResponse<InventoryItemRow>>("/inventory/items/", { params }),
         apiClient
-          .get<{ failed_deductions?: FailedDeduction[] }>("/inventory/health/")
+          .get<{ failed_deductions?: FailedDeduction[] }>("/inventory/health/", {
+            params: activeBranchId ? { branch_id: activeBranchId } : undefined,
+          })
           .catch(() => ({ data: { failed_deductions: [] } })),
       ]);
       setItems(unwrapList(itemsRes.data));
@@ -135,7 +138,7 @@ export const StockOverviewPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [selectedCategory, searchQuery]);
+  }, [selectedCategory, searchQuery, activeBranchId]);
 
   useEffect(() => {
     fetchData();
@@ -156,6 +159,7 @@ export const StockOverviewPage: React.FC = () => {
         delta_quantity: String(quickSign * val),
         unit_name: quickItem.base_unit,
         reason_code: quickReason,
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
       });
       setNotice(`Updated stock for ${quickItem.name}.`);
       setQuickItem(null);
@@ -222,7 +226,10 @@ export const StockOverviewPage: React.FC = () => {
     try {
       const res = await apiClient.post<{ created_items: number; movements_posted: number }>(
         "/inventory/items/paste-apply/",
-        { raw_text: pasteText }
+        {
+          raw_text: pasteText,
+          ...(activeBranchId ? { branch_id: activeBranchId } : {}),
+        }
       );
       setShowPasteModal(false);
       setPasteText("");
