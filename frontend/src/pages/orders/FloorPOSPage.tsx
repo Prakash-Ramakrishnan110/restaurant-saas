@@ -407,7 +407,8 @@ export const FloorPOSPage: React.FC = () => {
       const availList = availRes.data?.results || availRes.data || [];
       const aMap: Record<string, boolean> = {};
       availList.forEach((a: any) => {
-        aMap[a.item_id || a.item?.id] = a.is_available;
+        const itemId = a.item_id || (typeof a.item === "string" ? a.item : a.item?.id);
+        if (itemId) aMap[itemId] = a.is_available;
       });
       setAvailabilityMap(aMap);
 

@@ -177,9 +177,20 @@ export const LiveOrdersPage: React.FC = () => {
     } catch {
       // Ignore storage errors
     }
-    if (branchId && can("branch.view")) {
+    let resolvedBranchId = branchId || activeTenant?.branch_ids?.[0] || null;
+    if (!resolvedBranchId && can("branch.view")) {
       try {
-        await apiClient.patch(`/branches/${branchId}/capabilities/`, {
+        const bRes = await apiClient.get<any>("/branches/");
+        const bList = unwrapList<any>(bRes.data);
+        resolvedBranchId = bList[0]?.id || null;
+        if (resolvedBranchId) setBranchId(resolvedBranchId);
+      } catch {
+        // Ignore branch lookup errors
+      }
+    }
+    if (resolvedBranchId && (can("branch.manage") || can("branch.view"))) {
+      try {
+        await apiClient.patch(`/branches/${resolvedBranchId}/capabilities/`, {
           qr_ordering_mode: next ? "ORDER_DIRECT" : "ORDER_WITH_APPROVAL",
         });
       } catch {
