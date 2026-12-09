@@ -211,6 +211,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           },
           { headers: { "X-Client": "android-staff" } }
         );
+        if (!res.data?.access || !res.data?.refresh) {
+          throw new Error("Invalid login response from server. Please check your connection.");
+        }
         await nativeTokenStorage.setRefreshToken(res.data.refresh);
         setAccessToken(res.data.access);
         loginUser = res.data.user;
@@ -222,11 +225,17 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           email,
           password,
         });
+        if (!res.data?.access) {
+          throw new Error("Invalid login response from server.");
+        }
         setAccessToken(res.data.access);
         localStorage.setItem("servemyfood_has_session", "true");
         loginUser = res.data.user;
       }
       const profile = await fetchProfile();
+      if (!profile) {
+        throw new Error("Could not load your account profile. Please try again.");
+      }
       const needsChange = Boolean(
         profile?.must_change_password ??
         profile?.user?.must_change_password ??

@@ -39,11 +39,26 @@ export function isNativeApp(): boolean {
   }
 }
 
+const DEFAULT_NATIVE_API_ORIGIN = "https://servemyfood.fusionengine.in";
+
+function getNativeApiOrigin(): string {
+  const raw = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
+  if (raw) return raw;
+  try {
+    if (Capacitor.isNativePlatform()) {
+      return DEFAULT_NATIVE_API_ORIGIN;
+    }
+  } catch {
+    // Ignore
+  }
+  return "";
+}
+
 export function getApiBaseUrl(): string {
   if (isNativeApp()) {
-    const raw = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
-    if (raw) {
-      return `${raw}/api/v1`;
+    const origin = getNativeApiOrigin();
+    if (origin) {
+      return `${origin}/api/v1`;
     }
   }
   return "/api/v1";
@@ -54,9 +69,9 @@ export function resolveMediaUrl(url?: string | null): string {
   if (!clean) return "";
   if (/^(https?:|data:|blob:)/i.test(clean)) return clean;
   if (isNativeApp() && clean.startsWith("/")) {
-    const raw = (import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/+$/, "");
-    if (raw) {
-      return `${raw}${clean}`;
+    const origin = getNativeApiOrigin();
+    if (origin) {
+      return `${origin}${clean}`;
     }
   }
   return clean;
