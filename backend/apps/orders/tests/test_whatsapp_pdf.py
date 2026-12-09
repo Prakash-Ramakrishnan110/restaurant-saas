@@ -39,6 +39,13 @@ def test_generate_80mm_invoice_pdf_returns_valid_pdf() -> None:
         restaurant_name="PP Restaurant",
         branch_name="PP Main",
         gstin="33AAAAA0000A1Z5",
+        cashier_name="Prakash",
+        token_number=101,
+        payment_reference="1234",
+        loyalty_summary="Loyalty Points: 120 | Stamps: 3/5",
+        review_qr_url="https://g.page/r/example/review",
+        review_qr_label="Scan to review PP",
+        receipt_footer_text="Thank you for visiting PP!",
     )
     assert pdf_bytes.startswith(b"%PDF-")
     assert len(pdf_bytes) > 1000
@@ -84,7 +91,7 @@ def test_send_whatsapp_bill_receipt_attaches_80mm_pdf() -> None:
     assert res["sent"] is True
     assert res["pdf_attached"] is True
     assert res["document_message_id"] == "wamid.123"
-    assert len(calls) == 3  # approved template + media upload + document message
+    assert len(calls) == 2  # media upload + single document message
 
 
 @override_settings(

@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 import io
+from pathlib import Path
 from typing import Any
 
+from django.conf import settings
 from django.utils import timezone
 from reportlab.lib.units import mm
+from reportlab.lib.utils import ImageReader
 from reportlab.pdfgen import canvas
 
 
@@ -30,6 +33,63 @@ def _wrap_text(text: str, max_chars: int) -> list[str]:
     return lines
 
 
+def _load_logo_reader(logo_url: str) -> ImageReader | None:
+    """Load a restaurant logo from local MEDIA_ROOT or HTTPS URL as a ReportLab ImageReader."""
+    clean = (logo_url or "").strip()
+    if not clean:
+        return None
+    try:
+        from PIL import Image
+
+        raw_bytes: bytes | None = None
+        media_prefix = str(getattr(settings, "MEDIA_URL", "/media/") or "/media/")
+        if clean.startswith(media_prefix) or clean.startswith("/media/"):
+            rel = clean[len(media_prefix) :] if clean.startswith(media_prefix) else clean[7:]
+            rel_safe = rel.lstrip("/\\")
+            media_root = Path(getattr(settings, "MEDIA_ROOT", ""))
+            candidate = (media_root / rel_safe).resolve()
+            if (
+                media_root
+                and str(candidate).startswith(str(media_root.resolve()))
+                and candidate.is_file()
+            ):
+                raw_bytes = candidate.read_bytes()
+        elif clean.startswith("https://") or clean.startswith("http://"):
+            import urllib.request
+
+            req = urllib.request.Request(clean, headers={"User-Agent": "ServeMyFood/1.0"})
+            with urllib.request.urlopen(req, timeout=3) as resp:
+                raw_bytes = resp.read(2 * 1024 * 1024)
+        if not raw_bytes:
+            return None
+        img: Image.Image = Image.open(io.BytesIO(raw_bytes))
+        if img.mode not in ("RGB", "RGBA"):
+            img = img.convert("RGBA")
+        out = io.BytesIO()
+        img.save(out, format="PNG")
+        out.seek(0)
+        return ImageReader(out)
+    except Exception:
+        return None
+
+
+def _build_qr_reader(url: str) -> ImageReader | None:
+    """Render a crisp PNG QR code ImageReader using segno."""
+    clean = (url or "").strip()
+    if not clean:
+        return None
+    try:
+        import segno
+
+        qr = segno.make(clean, error="M")
+        out = io.BytesIO()
+        qr.save(out, kind="png", scale=4, border=1)
+        out.seek(0)
+        return ImageReader(out)
+    except Exception:
+        return None
+
+
 def generate_80mm_invoice_pdf(
     invoice: Any,
     *,
@@ -37,6 +97,14 @@ def generate_80mm_invoice_pdf(
     branch_name: str = "",
     address: str = "",
     gstin: str = "",
+    logo_url: str = "",
+    cashier_name: str = "",
+    token_number: int | None = None,
+    payment_reference: str = "",
+    loyalty_summary: str = "",
+    review_qr_url: str = "",
+    review_qr_label: str = "",
+    receipt_footer_text: str = "",
 ) -> bytes:
     """Render an 80mm-wide thermal receipt PDF for a BillInvoice and return raw PDF bytes."""
     lines_data = list(getattr(invoice, "snapshot_lines", None) or [])
@@ -52,8 +120,21 @@ def generate_80mm_invoice_pdf(
         wrapped_items.append((name_lines, qty, amt))
         extra_item_rows += max(1, len(name_lines))
 
+    logo_reader = _load_logo_reader(logo_url)
+    qr_reader = _build_qr_reader(review_qr_url)
+
+    extra_height_mm = 12.0
+    if logo_reader:
+        extra_height_mm += 18.0
+    if loyalty_summary:
+        extra_height_mm += 9.0
+    if qr_reader:
+        extra_height_mm += 30.0
+    if receipt_footer_text:
+        extra_height_mm += 6.0
+
     page_width = 80 * mm
-    page_height = max(130 * mm, (105 + extra_item_rows * 4.8) * mm)
+    page_height = max(135 * mm, (108 + extra_item_rows * 4.8 + extra_height_mm) * mm)
     left = 4 * mm
     right = page_width - 4 * mm
     center = page_width / 2
@@ -69,6 +150,24 @@ def generate_80mm_invoice_pdf(
         c.line(left, y, right, y)
         c.setDash()
         y -= 4 * mm
+
+    # Optional Restaurant Logo
+    if logo_reader:
+        iw, ih = logo_reader.getSize()
+        max_h = 13 * mm
+        max_w = 34 * mm
+        scale = min(max_h / max(ih, 1), max_w / max(iw, 1))
+        draw_w = iw * scale
+        draw_h = ih * scale
+        c.drawImage(
+            logo_reader,
+            center - draw_w / 2,
+            y - draw_h + 2 * mm,
+            width=draw_w,
+            height=draw_h,
+            mask="auto",
+        )
+        y -= draw_h + 2 * mm
 
     # Header
     c.setFont("Helvetica-Bold", 11)
@@ -87,6 +186,12 @@ def generate_80mm_invoice_pdf(
     if gstin:
         c.drawCentredString(center, y, f"GSTIN: {gstin.strip()}")
         y -= 3.5 * mm
+
+    tax_paise_hdr = int(getattr(invoice, "tax_paise", 0) or 0)
+    doc_title = "TAX INVOICE" if (gstin.strip() and tax_paise_hdr > 0) else "BILL OF SUPPLY"
+    c.setFont("Helvetica-Bold", 8)
+    c.drawCentredString(center, y, doc_title)
+    y -= 3.5 * mm
 
     y -= 1 * mm
     draw_dashed()
@@ -107,6 +212,12 @@ def generate_80mm_invoice_pdf(
         c.drawString(
             left, y, f"Table: {getattr(table, 'label', None) or getattr(table, 'name', '')}"
         )
+        y -= 3.8 * mm
+    elif token_number is not None:
+        c.drawString(left, y, f"Token: #{token_number}")
+        y -= 3.8 * mm
+    if cashier_name:
+        c.drawString(left, y, f"Cashier: {cashier_name[:32]}")
         y -= 3.8 * mm
 
     draw_dashed()
@@ -185,10 +296,35 @@ def generate_80mm_invoice_pdf(
     pay_status = "PAID" if getattr(invoice, "is_settled", False) else "UNPAID"
     pay_method = getattr(invoice, "payment_method", "CASH") or "CASH"
     c.setFont("Helvetica", 7.5)
-    c.drawString(left, y, f"Payment: {pay_method} ({pay_status})")
-    y -= 4.5 * mm
+    pay_line = f"Payment: {pay_method} ({pay_status})"
+    if payment_reference:
+        pay_line += f" | Ref: {payment_reference[:16]}"
+    c.drawString(left, y, pay_line)
+    y -= 4.2 * mm
+
+    if loyalty_summary:
+        draw_dashed()
+        c.setFont("Helvetica-Bold", 7.5)
+        for l_line in _wrap_text(loyalty_summary, 38)[:2]:
+            c.drawCentredString(center, y, l_line)
+            y -= 3.6 * mm
+
+    if qr_reader:
+        draw_dashed()
+        qr_lbl = (review_qr_label or "Scan to review us").strip()
+        c.setFont("Helvetica-Bold", 7.5)
+        c.drawCentredString(center, y, qr_lbl[:38])
+        y -= 3 * mm
+        qr_size = 22 * mm
+        c.drawImage(qr_reader, center - qr_size / 2, y - qr_size, width=qr_size, height=qr_size)
+        y -= qr_size + 3 * mm
 
     draw_dashed()
+    if receipt_footer_text:
+        c.setFont("Helvetica", 7)
+        for f_line in _wrap_text(receipt_footer_text.strip(), 40)[:2]:
+            c.drawCentredString(center, y, f_line)
+            y -= 3.4 * mm
     c.setFont("Helvetica-Bold", 8)
     c.drawCentredString(center, y, "Thank you for dining with us!")
     y -= 3.8 * mm

@@ -1093,6 +1093,50 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
         address = (getattr(biz, "address", "") or "").strip()
         gstin = (getattr(biz, "gstin", "") or "").strip()
+        logo_url = (getattr(biz, "logo_url", "") or "").strip()
+        review_qr_url = (getattr(biz, "review_qr_url", "") or "").strip()
+        review_qr_label = (getattr(biz, "review_qr_label", "") or "").strip()
+        receipt_footer_text = (getattr(biz, "receipt_footer_text", "") or "").strip()
+
+        settled_by = getattr(invoice, "settled_by", None)
+        cashier_name = ""
+        if settled_by and getattr(settled_by, "user", None):
+            cashier_name = settled_by.user.full_name or settled_by.user.email or ""
+
+        token_number = None
+        if not invoice.table_session_id:
+            rel_ord = invoice.orders.filter(token_number__isnull=False).first()
+            if rel_ord:
+                token_number = rel_ord.token_number
+
+        loyalty_summary = ""
+        try:
+            from apps.orders.models import Customer, CustomerStampCard, StampProgram
+
+            digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
+            cust = (
+                Customer.objects.filter(tenant=invoice.tenant, phone__endswith=digits).first()
+                if digits
+                else None
+            )
+            parts: list[str] = []
+            if cust and getattr(cust, "loyalty_points", 0) > 0:
+                parts.append(f"Loyalty Points: {cust.loyalty_points}")
+            stamp_card = (
+                CustomerStampCard.objects.filter(
+                    tenant=invoice.tenant, phone__endswith=digits
+                ).first()
+                if digits
+                else None
+            )
+            if stamp_card:
+                prog = StampProgram.objects.filter(tenant=invoice.tenant, is_enabled=True).first()
+                target_n = prog.stamps_required if prog else 5
+                parts.append(f"Stamps: {stamp_card.stamps_count}/{target_n}")
+            if parts:
+                loyalty_summary = " | ".join(parts)
+        except Exception:
+            loyalty_summary = ""
 
         amount_rupees = f"{invoice.total_paise / 100:.2f}"
         pdf_bytes: bytes | None = None
@@ -1105,6 +1149,14 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
                 branch_name=branch_name,
                 address=address,
                 gstin=gstin,
+                logo_url=logo_url,
+                cashier_name=cashier_name,
+                token_number=token_number,
+                payment_reference=getattr(invoice, "payment_reference", "") or "",
+                loyalty_summary=loyalty_summary,
+                review_qr_url=review_qr_url,
+                review_qr_label=review_qr_label,
+                receipt_footer_text=receipt_footer_text,
             )
         except Exception:
             pdf_bytes = None
