@@ -212,6 +212,7 @@ class TenantViewSet(ViewSet):
 
         from apps.audit.models import AuditLog
         from apps.core.context import set_current_tenant
+        from apps.inventory.models import StockMovement
 
         def _delete_with_protected(obj_or_qs) -> None:
             for _ in range(12):
@@ -225,7 +226,9 @@ class TenantViewSet(ViewSet):
                     deleted_any = False
                     for model_cls, pks in by_model.items():
                         mgr: Any = (
-                            getattr(model_cls, "all_objects", None) or model_cls._default_manager
+                            getattr(model_cls, "unscoped", None)
+                            or getattr(model_cls, "all_objects", None)
+                            or model_cls._default_manager
                         )
                         try:
                             mgr.filter(pk__in=pks).delete()
@@ -235,7 +238,9 @@ class TenantViewSet(ViewSet):
                     if not deleted_any:
                         first_cls, first_pks = next(iter(by_model.items()))
                         first_mgr: Any = (
-                            getattr(first_cls, "all_objects", None) or first_cls._default_manager
+                            getattr(first_cls, "unscoped", None)
+                            or getattr(first_cls, "all_objects", None)
+                            or first_cls._default_manager
                         )
                         _delete_with_protected(first_mgr.filter(pk__in=first_pks))
 
@@ -244,10 +249,15 @@ class TenantViewSet(ViewSet):
         set_current_tenant(tenant)
         try:
             with transaction.atomic():
-                # Preserve immutable AuditLog records by detaching nullable tenant_id before deletion
+                # Preserve immutable AuditLog records by detaching nullable tenant_id before deletion;
+                # remove append-only StockMovement ledger rows belonging to the deleted tenant.
                 with connection.cursor() as cursor:
                     cursor.execute(
                         f"UPDATE {AuditLog._meta.db_table} SET tenant_id = NULL WHERE tenant_id = %s",
+                        [tenant_id_str],
+                    )
+                    cursor.execute(
+                        f"DELETE FROM {StockMovement._meta.db_table} WHERE tenant_id = %s",
                         [tenant_id_str],
                     )
                 _delete_with_protected(tenant)

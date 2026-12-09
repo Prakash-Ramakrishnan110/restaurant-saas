@@ -237,3 +237,88 @@ def test_table_delete_removes_table_and_qr_code() -> None:
     assert res.status_code == status.HTTP_204_NO_CONTENT
     assert not DiningTable.unscoped.filter(id=table.id).exists()
     assert not QRCode.unscoped.filter(public_token="tok-tabledel-123456").exists()
+
+
+@pytest.mark.django_db
+def test_platform_admin_delete_tenant_with_orders_invoices_and_stock_movements() -> None:
+    from decimal import Decimal
+
+    from apps.inventory.constants import StockMovementType
+    from apps.inventory.models import InventoryItem, StockLocation, StockMovement
+    from apps.menu.models import MenuCategory, MenuItem
+    from apps.orders.models import BillInvoice, Order, OrderItem
+    from apps.venues.models import TableSession
+
+    admin = User.objects.create_user(
+        email="del_full_admin@servemyfood.com",
+        password="AdminPassword123!",
+        full_name="Delete Full Admin",
+        is_platform_admin=True,
+        is_active=True,
+    )
+    tenant, owner, _, branch = _make_tenant(
+        "Full Activity Bistro", "full-activity-bistro", "owner@fullactivity.com"
+    )
+    set_current_tenant(tenant)
+
+    area = ServiceArea.objects.create(
+        tenant=tenant, branch=branch, name="Main", area_type=AreaType.DINING
+    )
+    section = Section.objects.create(tenant=tenant, branch=branch, service_area=area, name="Hall")
+    table = DiningTable.objects.create(
+        tenant=tenant, branch=branch, section=section, label="T1", capacity=4
+    )
+    session = TableSession.objects.create(tenant=tenant, branch=branch, table=table)
+    category = MenuCategory.objects.create(tenant=tenant, name="Mains")
+    menu_item = MenuItem.objects.create(
+        tenant=tenant, category=category, name="Biryani", base_price_paise=25000
+    )
+    BillInvoice.objects.create(
+        tenant=tenant,
+        branch=branch,
+        table_session=session,
+        invoice_number="INV-FULL-001",
+        subtotal_paise=25000,
+        total_paise=25000,
+    )
+    order = Order.objects.create(
+        tenant=tenant,
+        branch=branch,
+        table_session=session,
+        order_number="ORD-FULL-001",
+    )
+    OrderItem.objects.create(
+        order=order,
+        menu_item=menu_item,
+        item_name="Biryani",
+        unit_price_paise=25000,
+        subtotal_paise=25000,
+        quantity=1,
+    )
+
+    loc = StockLocation.objects.create(tenant=tenant, branch=branch, name="Main Store")
+    inv_item = InventoryItem.objects.create(tenant=tenant, name="Basmati Rice", category="Grains")
+    StockMovement.objects.create(
+        tenant=tenant,
+        branch=branch,
+        location=loc,
+        item=inv_item,
+        movement_type=StockMovementType.PURCHASE,
+        quantity=Decimal("10.000"),
+        sequence_number=1,
+        actor=owner,
+    )
+    AuditLog.objects.create(
+        tenant=tenant,
+        actor=owner,
+        action="order.create",
+        entity_type="Order",
+        entity_id=str(order.id),
+    )
+
+    set_current_tenant(None)
+    admin_client = _auth_client(admin)
+    res = admin_client.delete(f"/api/v1/tenants/{tenant.id}/")
+    assert res.status_code == status.HTTP_204_NO_CONTENT
+    assert not Tenant.objects.filter(id=tenant.id).exists()
+    assert AuditLog.objects.filter(action="tenant.delete", entity_id=str(tenant.id)).exists()
