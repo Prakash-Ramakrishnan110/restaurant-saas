@@ -389,8 +389,13 @@ export const ordersApi = {
       params: branchId ? { branch: branchId } : undefined,
     }),
 
-  getKDSTickets: (station?: string) =>
-    apiClient.get<KDSTicket[]>("/orders/kds/", { params: { station } }),
+  getKDSTickets: (station?: string, branchId?: string) =>
+    apiClient.get<KDSTicket[]>("/orders/kds/", {
+      params: {
+        ...(station ? { station } : {}),
+        ...(branchId ? { branch_id: branchId } : {}),
+      },
+    }),
 
   bumpKDSTicket: (orderId: string) =>
     apiClient.post<{ order_id: string; status: string }>(`/orders/kds/${orderId}/bump/`),

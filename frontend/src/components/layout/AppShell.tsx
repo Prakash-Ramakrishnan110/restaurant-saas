@@ -882,17 +882,17 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </button>
           )}
 
-          {/* Branch Switcher */}
+          {/* Restaurant Switcher */}
           {memberships.length > 0 && !user?.is_platform_admin && (
-            <div className="hidden sm:flex items-center gap-1.5 border-l border-border pl-3 min-w-0">
-              <span className="hidden xl:inline text-xs font-semibold text-muted-foreground uppercase shrink-0">
+            <div className="hidden sm:flex items-center gap-1.5 border-l border-border pl-2.5 shrink-0">
+              <span className="hidden 2xl:inline text-[11px] font-semibold text-muted-foreground uppercase shrink-0">
                 {isTa ? "உணவகம்:" : "Restaurant:"}
               </span>
               <select
                 aria-label="Select active restaurant"
                 value={activeTenant?.tenant_id || ""}
                 onChange={(e) => selectTenant(e.target.value)}
-                className="text-xs font-semibold bg-background border border-input rounded-md px-2 py-1.5 focus:ring-2 focus:ring-[#FF6A00] outline-none min-h-[36px] max-w-[170px] truncate"
+                className="text-xs font-semibold bg-background border border-input rounded-md px-2 py-1.5 focus:ring-2 focus:ring-[#FF6A00] outline-none min-h-[36px] w-[140px] xl:w-[155px] truncate"
               >
                 {memberships.map((m) => (
                   <option key={m.tenant_id} value={m.tenant_id}>
@@ -905,8 +905,8 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
 
           {/* Active Branch Switcher */}
           {branches.length > 0 && !user?.is_platform_admin && (
-            <div className="hidden md:flex items-center gap-1.5 border-l border-border pl-3 min-w-0">
-              <span className="hidden xl:inline text-xs font-semibold text-muted-foreground uppercase shrink-0">
+            <div className="hidden md:flex items-center gap-1.5 border-l border-border pl-2.5 shrink-0">
+              <span className="hidden 2xl:inline text-[11px] font-semibold text-muted-foreground uppercase shrink-0">
                 {isTa ? "கிளை:" : "Branch:"}
               </span>
               {branches.length > 1 ? (
@@ -915,7 +915,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   data-testid="branch-switcher"
                   value={activeBranchId || ""}
                   onChange={(e) => selectBranch?.(e.target.value)}
-                  className="text-xs font-semibold bg-background border border-input rounded-md px-2 py-1.5 focus:ring-2 focus:ring-[#FF6A00] outline-none min-h-[36px] max-w-[165px] truncate"
+                  className="text-xs font-semibold bg-background border border-input rounded-md px-2 py-1.5 focus:ring-2 focus:ring-[#FF6A00] outline-none min-h-[36px] w-[130px] xl:w-[150px] truncate"
                 >
                   {branches.map((b) => (
                     <option key={b.id} value={b.id}>
@@ -925,7 +925,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   ))}
                 </select>
               ) : (
-                <span className="text-xs font-semibold text-foreground px-2 py-1 rounded-md bg-muted/60 max-w-[150px] truncate">
+                <span className="text-xs font-semibold text-foreground px-2 py-1 rounded-md bg-muted/60 max-w-[140px] truncate">
                   {branches[0]?.name}
                 </span>
               )}

@@ -139,7 +139,7 @@ export function getUsageMeterColor(
 }
 
 export const DashboardPage: React.FC = () => {
-  const { user, activeTenant, activeRole } = useAuth();
+  const { user, activeTenant, activeRole, activeBranchId, activeBranch } = useAuth();
   const navigate = useNavigate();
   const currentRole = activeTenant?.role || activeRole;
 
@@ -255,13 +255,14 @@ export const DashboardPage: React.FC = () => {
     const fetchDashboardData = async () => {
       setLoading(true);
       try {
+        const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
         const [entRes, onbRes, reportRes, tablesRes, kdsRes, stockHealthRes] =
           await Promise.allSettled([
             apiClient.get<EntitlementsResponse>("/entitlements/"),
             apiClient.get<OnboardingResponse>("/onboarding/status/"),
-            ordersApi.getTodayReport(),
-            apiClient.get<any>("/tables/"),
-            ordersApi.getKDSTickets(),
+            ordersApi.getTodayReport(branchQuery),
+            apiClient.get<any>("/tables/", { params: branchQuery }),
+            ordersApi.getKDSTickets(undefined, activeBranchId || undefined),
             apiClient.get<StockHealthResponse>("/inventory/health/"),
           ]);
 
@@ -331,7 +332,7 @@ export const DashboardPage: React.FC = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [user, activeTenant?.tenant_id, liveSyncTick]);
+  }, [user, activeTenant?.tenant_id, activeBranchId, liveSyncTick]);
 
   const ONBOARDING_STEPS = [
     { key: "business_profile", label: "Business Profile", path: "/settings/venue" },
@@ -436,6 +437,7 @@ export const DashboardPage: React.FC = () => {
         <div>
           <span className="text-xs font-bold text-[#0B1F3B] dark:text-[#FF6A00] uppercase tracking-wider">
             {activeTenant?.tenant_name || "Restaurant SaaS"}
+            {activeBranch?.name ? ` · ${activeBranch.name}` : ""}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-foreground mt-0.5">
             {getTimeGreeting()}, {user?.full_name?.split(" ")[0] || "Chef"}!
