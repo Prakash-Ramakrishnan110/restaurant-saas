@@ -1035,7 +1035,7 @@ export const DashboardPage: React.FC = () => {
         >
           <Utensils className="h-6 w-6 text-[#FF6A00] mb-3 group-hover:scale-110 transition-transform" />
           <h4 className="font-bold text-foreground text-sm font-heading">
-            {isQuickService ? "Counter Orders" : "Floor POS"}
+            {isQuickService ? "Counter Orders" : "Counter POS"}
           </h4>
           <p className="text-xs text-muted-foreground mt-1">
             Punch orders, fire courses to kitchen, and manage live dining tables.

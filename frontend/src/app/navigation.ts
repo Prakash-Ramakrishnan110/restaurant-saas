@@ -196,7 +196,7 @@ export function getNavigationGroups(ctx: NavigationContext): NavGroup[] {
   const dailyItems: NavItem[] = [
     { label: "Dashboard", path: "/dashboard", icon: LayoutDashboard },
     {
-      label: isQuickService ? "Counter Orders" : "Floor POS",
+      label: isQuickService ? "Counter Orders" : "Counter POS",
       path: "/pos",
       icon: Utensils,
       permission: "order.create",

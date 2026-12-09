@@ -211,7 +211,7 @@ export const AccountPage: React.FC = () => {
                 <div>
                   <div className="font-bold text-sm text-foreground">Standard Production Plan</div>
                   <div className="text-[11px] text-muted-foreground mt-0.5">
-                    Unlimited Orders, Floor POS & Kitchen Bump Bars
+                    Unlimited Orders, Counter POS & Kitchen Bump Bars
                   </div>
                 </div>
                 <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 dark:bg-emerald-950 dark:text-emerald-300">

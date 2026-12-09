@@ -2468,7 +2468,7 @@ export const FloorPOSPage: React.FC = () => {
                           setSubmitting(true);
                           await apiClient.post(`/tables/${selectedTable.id}/status/`, {
                             status: "AVAILABLE",
-                            reason: "Marked free from Floor POS",
+                            reason: "Marked free from Counter POS",
                           });
                           setSuccessToast(`Table ${selectedTable.label} is now Free.`);
                           await fetchData();

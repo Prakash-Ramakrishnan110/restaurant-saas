@@ -55,7 +55,7 @@ const HELP_ARTICLES: HelpArticle[] = [
     roles: ["OWNER", "BRANCH_MANAGER", "CASHIER", "WAITER", "KITCHEN"],
     venueScope: "ALL",
     body: [
-      "1. Waiters and cashiers fire orders from Floor POS or Counter Orders straight to Kitchen KDS.",
+      "1. Waiters and cashiers fire orders from Counter POS or Counter Orders straight to Kitchen KDS.",
       "2. Kitchen staff bump tickets through Preparing and Ready.",
       "3. Cashiers settle full payments in Cashier Billing and reconcile cash in Shift Close.",
     ],

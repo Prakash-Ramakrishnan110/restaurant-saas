@@ -115,7 +115,7 @@ export const RolesGuidePage: React.FC = () => {
       overviewTa:
         "விருந்தினர் அமர்வு, குறிப்புகளுடன் விரைவான ஆர்டர் எடுத்தல் மற்றும் சமையலறையிலிருந்து உணவு எடுத்து பரிமாறுதல்.",
       primaryScreens: [
-        { name: "Floor POS & Tables", path: "/pos" },
+        { name: "Counter POS & Tables", path: "/pos" },
         { name: "Ready to Serve Alerts", path: "/serve" },
         { name: "Live Orders & Call Bell", path: "/orders" },
         { name: "Menu & Sold Out", path: "/menu" },

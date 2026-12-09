@@ -818,3 +818,154 @@ def test_public_qr_edge_cases_room_counter_session_and_plain_notes(
         _resolve_active_qr(f["qr_table"].public_token)
     f["tenant"].status = Tenant.Status.ACTIVE
     f["tenant"].save()
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(
+    "business_type",
+    [
+        Tenant.BusinessType.TEA_SHOP,
+        Tenant.BusinessType.BAKERY,
+        Tenant.BusinessType.CAFE,
+        Tenant.BusinessType.RESTAURANT,
+        Tenant.BusinessType.DHABA,
+        Tenant.BusinessType.FINE_DINING,
+        Tenant.BusinessType.HOTEL,
+        Tenant.BusinessType.FOOD_COURT,
+        Tenant.BusinessType.CHAIN,
+    ],
+)
+def test_auto_approve_toggle_works_across_all_business_types(business_type: str) -> None:
+    from rest_framework_simplejwt.tokens import RefreshToken
+
+    from apps.accounts.models import User
+    from apps.core.context import set_current_tenant
+    from apps.menu.models import MenuCategory, MenuItem
+    from apps.orders.models import OrderStatus
+    from apps.tenants.services import create_tenant_with_defaults
+    from apps.venues.constants import (
+        AreaType,
+        QROrderingMode,
+        QRSessionPolicy,
+        QRTargetType,
+        SessionStatus,
+    )
+    from apps.venues.models import DiningTable, QRCode, Section, ServiceArea, TableSession
+    from apps.venues.presets import BUSINESS_TYPE_TO_VENUE_PROFILE
+    from apps.venues.services import apply_preset
+
+    slug = f"biz-{business_type.lower().replace('_', '-')}-{uuid.uuid4().hex[:6]}"
+    tenant, owner, _ = create_tenant_with_defaults(
+        name=f"Biz {business_type}",
+        slug=slug,
+        owner_email=f"owner-{slug}@example.com",
+        owner_full_name="Biz Owner",
+        business_type=business_type,
+    )
+    assert isinstance(owner, User)
+    owner.must_change_password = False
+    owner.save(update_fields=["must_change_password"])
+    set_current_tenant(tenant)
+
+    venue_profile = BUSINESS_TYPE_TO_VENUE_PROFILE.get(
+        business_type, Branch.VenueProfile.CASUAL_DINING
+    )
+    branch = Branch.unscoped.filter(tenant=tenant).first()
+    if branch is None:
+        branch = Branch.unscoped.create(
+            tenant=tenant, name="Main Branch", venue_profile=venue_profile
+        )
+        apply_preset(branch, venue_profile)
+
+    cap = branch.capabilities
+    area = ServiceArea.unscoped.filter(branch=branch).first()
+    if area is None:
+        area = ServiceArea.unscoped.create(
+            tenant=tenant,
+            branch=branch,
+            name="Main",
+            area_type=AreaType.DINING if cap.uses_tables else AreaType.COUNTER,
+        )
+
+    if cap.uses_tables:
+        section = Section.unscoped.filter(branch=branch).first() or Section.unscoped.create(
+            tenant=tenant, branch=branch, service_area=area, name="Main Hall"
+        )
+        table = DiningTable.unscoped.filter(branch=branch).first() or DiningTable.unscoped.create(
+            tenant=tenant, branch=branch, section=section, label="T1", capacity=4
+        )
+        if cap.qr_session_policy == QRSessionPolicy.STAFF_ONLY:
+            TableSession.unscoped.create(
+                tenant=tenant, branch=branch, table=table, status=SessionStatus.OPEN
+            )
+        qr = QRCode.unscoped.create(
+            tenant=tenant,
+            branch=branch,
+            target_type=QRTargetType.TABLE,
+            table=table,
+            public_token=f"tok-{slug}",
+            is_active=True,
+        )
+    else:
+        qr = QRCode.unscoped.create(
+            tenant=tenant,
+            branch=branch,
+            target_type=QRTargetType.COUNTER,
+            service_area=area,
+            public_token=f"tok-{slug}",
+            is_active=True,
+        )
+
+    cat = MenuCategory.objects.create(tenant=tenant, name="Specials", sort_order=1)
+    item = MenuItem.objects.create(
+        tenant=tenant,
+        category=cat,
+        name="Chai",
+        base_price_paise=5000,
+        is_active=True,
+    )
+
+    staff_client = APIClient()
+    token = str(RefreshToken.for_user(owner).access_token)
+    staff_client.credentials(
+        HTTP_AUTHORIZATION=f"Bearer {token}",
+        HTTP_X_TENANT_ID=str(tenant.id),
+    )
+
+    # 1. Turn Auto-Approve OFF -> ORDER_WITH_APPROVAL
+    res_off = staff_client.patch(
+        f"/api/v1/branches/{branch.id}/capabilities/",
+        {"qr_ordering_mode": QROrderingMode.ORDER_WITH_APPROVAL, "allows_qr_ordering": True},
+        format="json",
+    )
+    assert res_off.status_code == 200
+    assert res_off.data["qr_ordering_mode"] == QROrderingMode.ORDER_WITH_APPROVAL
+
+    guest_client = APIClient()
+    order_url = f"/api/v1/public/qr/{qr.public_token}/orders/"
+    res_ord_off = guest_client.post(
+        order_url,
+        {"items": [{"menu_item_id": str(item.id), "quantity": 1}]},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"off-{slug}",
+    )
+    assert res_ord_off.status_code == 201
+    assert res_ord_off.data["status"] == OrderStatus.PENDING_APPROVAL
+
+    # 2. Turn Auto-Approve ON -> ORDER_DIRECT
+    res_on = staff_client.patch(
+        f"/api/v1/branches/{branch.id}/capabilities/",
+        {"qr_ordering_mode": QROrderingMode.ORDER_DIRECT, "allows_qr_ordering": True},
+        format="json",
+    )
+    assert res_on.status_code == 200
+    assert res_on.data["qr_ordering_mode"] == QROrderingMode.ORDER_DIRECT
+
+    res_ord_on = guest_client.post(
+        order_url,
+        {"items": [{"menu_item_id": str(item.id), "quantity": 1}]},
+        format="json",
+        HTTP_IDEMPOTENCY_KEY=f"on-{slug}",
+    )
+    assert res_ord_on.status_code == 201
+    assert res_ord_on.data["status"] in (OrderStatus.PLACED, OrderStatus.AWAITING_PAYMENT)

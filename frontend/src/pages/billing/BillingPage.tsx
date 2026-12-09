@@ -1182,7 +1182,7 @@ export const BillingPage: React.FC = () => {
                   {billQueueFilter === "HELD"
                     ? "Select an open bill and click Hold Bill to park it here."
                     : usesTables
-                      ? "Seat guests and place orders in Floor POS to generate bills."
+                      ? "Seat guests and place orders in Counter POS to generate bills."
                       : "Place orders in Counter Orders to settle bills here."}
                 </p>
               </div>

@@ -83,7 +83,7 @@ describe("Floor POS, KDS & Cashier Navigation & Operations", () => {
     );
 
     // Verify presence of operational modules in navigation
-    expect(screen.getByText("Floor POS")).toBeDefined();
+    expect(screen.getByText("Counter POS")).toBeDefined();
     expect(screen.getByText("Kitchen KDS")).toBeDefined();
     expect(screen.getByText("Cashier Billing")).toBeDefined();
   });

@@ -16,7 +16,7 @@ import {
   Ban,
   Printer,
 } from "lucide-react";
-import { apiClient } from "../../api/client";
+import { apiClient, extractApiErrorMessage } from "../../api/client";
 import { ordersApi, Order, getOrderTableLabel } from "../../api/orders";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { useAuth } from "../../context/AuthContext";
@@ -73,6 +73,7 @@ export const LiveOrdersPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeRole, activeTenant, can } = useAuth();
   const isWaiter = activeRole === "WAITER";
+  const canManageAutoApprove = can("branch.manage");
   const [branchId, setBranchId] = useState<string | null>(
     () => activeTenant?.branch_ids?.[0] || null
   );
@@ -104,12 +105,29 @@ export const LiveOrdersPage: React.FC = () => {
       return false;
     }
   });
+  const [autoApproveSaving, setAutoApproveSaving] = useState<boolean>(false);
   const autoApproveRef = useRef<boolean>(autoApprove);
   const autoApprovedIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
     autoApproveRef.current = autoApprove;
   }, [autoApprove]);
+
+  // Reset per-tenant state when switching businesses
+  useEffect(() => {
+    setBranchId(activeTenant?.branch_ids?.[0] || null);
+    autoApprovedIdsRef.current.clear();
+    try {
+      const stored =
+        typeof window !== "undefined" &&
+        window.localStorage.getItem(autoApproveStorageKey) === "true";
+      setAutoApprove(stored);
+      autoApproveRef.current = stored;
+    } catch {
+      setAutoApprove(false);
+      autoApproveRef.current = false;
+    }
+  }, [activeTenant?.tenant_id, activeTenant?.branch_ids, autoApproveStorageKey]);
 
   // Sync Auto-Approve toggle with server-side branch qr_ordering_mode capability
   useEffect(() => {
@@ -118,27 +136,27 @@ export const LiveOrdersPage: React.FC = () => {
     const loadBranchCap = async () => {
       try {
         let resolvedBranchId = activeTenant?.branch_ids?.[0] || null;
-        if (!resolvedBranchId && can("branch.view")) {
+        if (!resolvedBranchId && (can("branch.view") || can("branch.manage"))) {
           const bRes = await apiClient.get<any>("/branches/");
           const bList = unwrapList<any>(bRes.data);
           resolvedBranchId = bList[0]?.id || null;
         }
         if (!resolvedBranchId || cancelled) return;
         setBranchId(resolvedBranchId);
-        const capRes = await apiClient.get<{ qr_ordering_mode?: string }>(
-          `/branches/${resolvedBranchId}/capabilities/`
-        );
+        const capRes = await apiClient.get<{
+          qr_ordering_mode?: string;
+          allows_qr_ordering?: boolean;
+        }>(`/branches/${resolvedBranchId}/capabilities/`);
         if (cancelled) return;
         const mode = capRes.data?.qr_ordering_mode;
-        if (mode === "ORDER_DIRECT" || mode === "ORDER_WITH_APPROVAL") {
-          const isDirect = mode === "ORDER_DIRECT";
-          setAutoApprove(isDirect);
-          autoApproveRef.current = isDirect;
-          try {
-            window.localStorage.setItem(autoApproveStorageKey, isDirect ? "true" : "false");
-          } catch {
-            // Ignore storage errors
-          }
+        const allowsQr = capRes.data?.allows_qr_ordering !== false;
+        const isDirect = allowsQr && mode === "ORDER_DIRECT";
+        setAutoApprove(isDirect);
+        autoApproveRef.current = isDirect;
+        try {
+          window.localStorage.setItem(autoApproveStorageKey, isDirect ? "true" : "false");
+        } catch {
+          // Ignore storage errors
         }
       } catch {
         // Keep localStorage fallback if branch capabilities cannot be fetched
@@ -169,7 +187,9 @@ export const LiveOrdersPage: React.FC = () => {
   };
 
   const toggleAutoApprove = async () => {
-    const next = !autoApprove;
+    if (!canManageAutoApprove || autoApproveSaving) return;
+    const prev = autoApprove;
+    const next = !prev;
     setAutoApprove(next);
     autoApproveRef.current = next;
     try {
@@ -177,34 +197,46 @@ export const LiveOrdersPage: React.FC = () => {
     } catch {
       // Ignore storage errors
     }
-    let resolvedBranchId = branchId || activeTenant?.branch_ids?.[0] || null;
-    if (!resolvedBranchId && can("branch.view")) {
-      try {
+
+    setAutoApproveSaving(true);
+    try {
+      let resolvedBranchId = branchId || activeTenant?.branch_ids?.[0] || null;
+      if (!resolvedBranchId) {
         const bRes = await apiClient.get<any>("/branches/");
         const bList = unwrapList<any>(bRes.data);
         resolvedBranchId = bList[0]?.id || null;
         if (resolvedBranchId) setBranchId(resolvedBranchId);
-      } catch {
-        // Ignore branch lookup errors
       }
-    }
-    if (resolvedBranchId && (can("branch.manage") || can("branch.view"))) {
-      try {
-        await apiClient.patch(`/branches/${resolvedBranchId}/capabilities/`, {
-          qr_ordering_mode: next ? "ORDER_DIRECT" : "ORDER_WITH_APPROVAL",
-        });
-      } catch {
-        // Ignore if role cannot patch branch capabilities
+      if (!resolvedBranchId) {
+        throw new Error("No active branch found for this business.");
       }
-    }
-    if (next) {
-      const pending = orders.filter((o) => o.status === "PENDING_APPROVAL");
-      if (pending.length > 0) {
-        const didApprove = await approvePendingBatch(pending);
-        if (didApprove) {
-          await fetchOrders();
+
+      await apiClient.patch(`/branches/${resolvedBranchId}/capabilities/`, {
+        qr_ordering_mode: next ? "ORDER_DIRECT" : "ORDER_WITH_APPROVAL",
+        allows_qr_ordering: true,
+      });
+
+      if (next) {
+        const pending = orders.filter((o) => o.status === "PENDING_APPROVAL");
+        if (pending.length > 0) {
+          const didApprove = await approvePendingBatch(pending);
+          if (didApprove) {
+            await fetchOrders();
+          }
         }
       }
+    } catch (err) {
+      // Revert optimistic toggle if backend rejected or failed
+      setAutoApprove(prev);
+      autoApproveRef.current = prev;
+      try {
+        window.localStorage.setItem(autoApproveStorageKey, prev ? "true" : "false");
+      } catch {
+        // Ignore storage errors
+      }
+      alert(extractApiErrorMessage(err, "Failed to update Auto-Approve setting."));
+    } finally {
+      setAutoApproveSaving(false);
     }
   };
 
@@ -365,6 +397,12 @@ export const LiveOrdersPage: React.FC = () => {
               variant={autoApprove ? "default" : "outline"}
               size="sm"
               onClick={toggleAutoApprove}
+              disabled={!canManageAutoApprove || autoApproveSaving}
+              title={
+                canManageAutoApprove
+                  ? "Toggle whether QR orders go directly to kitchen or require approval"
+                  : "Only Owner or Branch Manager can change Auto-Approve"
+              }
               data-testid="auto-approve-toggle"
               className={`min-h-[40px] text-xs font-bold gap-1.5 ${
                 autoApprove

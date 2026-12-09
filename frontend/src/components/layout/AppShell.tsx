@@ -78,7 +78,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     "Billing & Register": "பில்லிங் & பதிவேடு",
     "Super Admin": "சூப்பர் அட்மின்",
     Dashboard: "டாஷ்போர்டு",
-    "Floor POS": "தள ஆர்டர்",
+    "Counter POS": "கவுண்டர் POS",
     "Counter Orders": "கவுண்டர் ஆர்டர்கள்",
     "Tables and Orders": "மேஜைகள் & ஆர்டர்கள்",
     "Live Orders": "நேரலை ஆர்டர்கள்",
