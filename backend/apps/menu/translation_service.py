@@ -195,6 +195,52 @@ class LLMProvider:
         )
 
 
+class FreeWebTranslationProvider:
+    """Zero-config Google Translate web endpoint fallback when no LLM API key is set."""
+
+    name = "google-free"
+    is_automated = True
+
+    def translate_batch(self, texts: list[str], target_language: str) -> list[str]:
+        import json
+        import urllib.parse
+        import urllib.request
+
+        results: list[str] = []
+        tl = (target_language or "ta").strip() or "ta"
+        for text in texts:
+            clean = (text or "").strip()
+            if not clean:
+                results.append("")
+                continue
+            qs = urllib.parse.urlencode(
+                {
+                    "client": "gtx",
+                    "sl": "en",
+                    "tl": tl,
+                    "dt": "t",
+                    "q": clean,
+                }
+            )
+            url = f"https://translate.googleapis.com/translate_a/single?{qs}"
+            req = urllib.request.Request(
+                url,
+                headers={"User-Agent": "Mozilla/5.0"},
+                method="GET",
+            )
+            try:
+                with urllib.request.urlopen(req, timeout=8) as resp:
+                    payload = json.loads(resp.read().decode("utf-8"))
+                segments = payload[0] if isinstance(payload, list) and payload else []
+                translated = "".join(
+                    str(seg[0]) for seg in segments if isinstance(seg, list) and seg and seg[0]
+                ).strip()
+                results.append(translated)
+            except Exception:
+                results.append("")
+        return results
+
+
 def get_translation_provider() -> TranslationProvider:
     provider_name = os.environ.get("TRANSLATION_PROVIDER", "").strip()
     api_key = os.environ.get("TRANSLATION_API_KEY", "").strip()
@@ -209,7 +255,7 @@ def get_translation_provider() -> TranslationProvider:
             api_key=gemini_key,
             model=model or DEFAULT_GEMINI_MODEL,
         )
-    return ManualProvider()
+    return FreeWebTranslationProvider()
 
 
 def mark_translations_outdated(

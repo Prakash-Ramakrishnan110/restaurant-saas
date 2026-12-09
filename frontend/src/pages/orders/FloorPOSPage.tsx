@@ -329,9 +329,7 @@ export const FloorPOSPage: React.FC = () => {
         })
         .catch(() => []);
 
-      const canCheckAvailability = ["OWNER", "MANAGER", "KITCHEN"].includes(
-        (activeTenant.role || "").toUpperCase()
-      );
+      const branchFilterId = activeTenant.branch_ids?.[0];
       const [tblData, catRes, itemRes, sessRes, srvRes, availRes, ordRes, assignRes] =
         await Promise.all([
           tblPromise,
@@ -339,9 +337,14 @@ export const FloorPOSPage: React.FC = () => {
           apiClient.get<any>("/menu/items/"),
           apiClient.get<any>("/sessions/").catch(() => ({ data: [] })),
           ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
-          canCheckAvailability
-            ? apiClient.get<any>("/menu/availability/").catch(() => ({ data: [] }))
-            : Promise.resolve({ data: [] }),
+          apiClient
+            .get<any>("/menu/availability/", {
+              params: {
+                page_size: 500,
+                ...(branchFilterId ? { branch: branchFilterId } : {}),
+              },
+            })
+            .catch(() => ({ data: [] })),
           ordersApi.getOrders().catch(() => ({ data: [] })),
           apiClient.get<any>("/staff-assignments/").catch(() => ({ data: [] })),
         ]);

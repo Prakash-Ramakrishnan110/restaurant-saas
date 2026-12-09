@@ -519,13 +519,10 @@ class BranchItemAvailabilityViewSet(viewsets.ModelViewSet):
     serializer_class = BranchItemAvailabilitySerializer
     permission_classes = [IsAuthenticated, ActionPermission]
     required_permissions = {
-        "list": Permission.MENU_AVAILABILITY,
-        "retrieve": Permission.MENU_AVAILABILITY,
         "create": Permission.MENU_AVAILABILITY,
         "update": Permission.MENU_AVAILABILITY,
         "partial_update": Permission.MENU_AVAILABILITY,
         "destroy": Permission.MENU_AVAILABILITY,
-        "outlets": Permission.MENU_AVAILABILITY,
         "toggle": Permission.MENU_AVAILABILITY,
         "bulk_toggle": Permission.MENU_AVAILABILITY,
     }
