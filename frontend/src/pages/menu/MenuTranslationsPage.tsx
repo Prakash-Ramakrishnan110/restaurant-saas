@@ -39,6 +39,7 @@ export const MenuTranslationsPage: React.FC = () => {
   const [publishingAll, setPublishingAll] = useState<boolean>(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const autoTranslatedLangsRef = React.useRef<Set<string>>(new Set());
 
   // Second confirmation modal for ingredients_note / allergen_note publishing
   const [allergenConfirmEntry, setAllergenConfirmEntry] = useState<TranslationEntry | null>(null);
@@ -60,9 +61,48 @@ export const MenuTranslationsPage: React.FC = () => {
           ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
         },
       });
+      const available = Boolean(res.data.provider_available);
       setLanguages(res.data.languages || []);
-      setProviderAvailable(Boolean(res.data.provider_available));
-      const list = res.data.entries || [];
+      setProviderAvailable(available);
+      let list = res.data.entries || [];
+
+      const hasMissingOrOutdated = list.some(
+        (e) => e.status === "MISSING" || e.status === "OUTDATED"
+      );
+      if (
+        available &&
+        hasMissingOrOutdated &&
+        statusFilter === "ALL" &&
+        !autoTranslatedLangsRef.current.has(language)
+      ) {
+        autoTranslatedLangsRef.current.add(language);
+        try {
+          setSuggesting(true);
+          const sugRes = await apiClient.post<{ suggested_count: number }>(
+            "/menu/translations/suggest/",
+            { language }
+          );
+          const pubRes = await apiClient.post<{ published_count: number }>(
+            "/menu/translations/publish-all/",
+            { language }
+          );
+          if ((sugRes.data.suggested_count || 0) > 0 || (pubRes.data.published_count || 0) > 0) {
+            setNotice(
+              `Auto-translated ${sugRes.data.suggested_count || 0} and published ${pubRes.data.published_count || 0} items for ${language.toUpperCase()}.`
+            );
+            const refreshed = await apiClient.get<{ entries: TranslationEntry[] }>(
+              "/menu/translations/",
+              { params: { language } }
+            );
+            list = refreshed.data.entries || list;
+          }
+        } catch {
+          // Keep existing entries if auto-translate fails
+        } finally {
+          setSuggesting(false);
+        }
+      }
+
       setEntries(list);
       const nextDrafts: Record<string, string> = {};
       list.forEach((e) => {

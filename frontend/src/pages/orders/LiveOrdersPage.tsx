@@ -16,6 +16,7 @@ import {
   Ban,
   Printer,
 } from "lucide-react";
+import { apiClient } from "../../api/client";
 import { ordersApi, Order, getOrderTableLabel } from "../../api/orders";
 import { triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { useAuth } from "../../context/AuthContext";
@@ -70,8 +71,11 @@ function getLocalDateString(offsetDays = 0): string {
 
 export const LiveOrdersPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeRole, activeTenant } = useAuth();
+  const { activeRole, activeTenant, can } = useAuth();
   const isWaiter = activeRole === "WAITER";
+  const [branchId, setBranchId] = useState<string | null>(
+    () => activeTenant?.branch_ids?.[0] || null
+  );
   const [orders, setOrders] = useState<Order[]>([]);
   const [slipOrder, setSlipOrder] = useState<Order | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
@@ -107,13 +111,61 @@ export const LiveOrdersPage: React.FC = () => {
     autoApproveRef.current = autoApprove;
   }, [autoApprove]);
 
+  // Sync Auto-Approve toggle with server-side branch qr_ordering_mode capability
+  useEffect(() => {
+    if (activeRole === "KITCHEN") return;
+    let cancelled = false;
+    const loadBranchCap = async () => {
+      try {
+        let resolvedBranchId = activeTenant?.branch_ids?.[0] || null;
+        if (!resolvedBranchId && can("branch.view")) {
+          const bRes = await apiClient.get<any>("/branches/");
+          const bList = unwrapList<any>(bRes.data);
+          resolvedBranchId = bList[0]?.id || null;
+        }
+        if (!resolvedBranchId || cancelled) return;
+        setBranchId(resolvedBranchId);
+        const capRes = await apiClient.get<{ qr_ordering_mode?: string }>(
+          `/branches/${resolvedBranchId}/capabilities/`
+        );
+        if (cancelled) return;
+        const mode = capRes.data?.qr_ordering_mode;
+        if (mode === "ORDER_DIRECT" || mode === "ORDER_WITH_APPROVAL") {
+          const isDirect = mode === "ORDER_DIRECT";
+          setAutoApprove(isDirect);
+          autoApproveRef.current = isDirect;
+          try {
+            window.localStorage.setItem(autoApproveStorageKey, isDirect ? "true" : "false");
+          } catch {
+            // Ignore storage errors
+          }
+        }
+      } catch {
+        // Keep localStorage fallback if branch capabilities cannot be fetched
+      }
+    };
+    void loadBranchCap();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenant?.tenant_id, activeRole]);
+
   const approvePendingBatch = async (pendingList: Order[]) => {
     const toApprove = pendingList.filter((o) => !autoApprovedIdsRef.current.has(o.id));
     if (toApprove.length === 0) return false;
     toApprove.forEach((o) => autoApprovedIdsRef.current.add(o.id));
-    await Promise.allSettled(toApprove.map((o) => ordersApi.approveOrder(o.id)));
-    triggerLiveSync({ type: "order.status_changed" });
-    return true;
+    const results = await Promise.allSettled(toApprove.map((o) => ordersApi.approveOrder(o.id)));
+    results.forEach((r, idx) => {
+      if (r.status === "rejected") {
+        autoApprovedIdsRef.current.delete(toApprove[idx].id);
+      }
+    });
+    const anySucceeded = results.some((r) => r.status === "fulfilled");
+    if (anySucceeded) {
+      triggerLiveSync({ type: "order.status_changed" });
+    }
+    return anySucceeded;
   };
 
   const toggleAutoApprove = async () => {
@@ -124,6 +176,15 @@ export const LiveOrdersPage: React.FC = () => {
       window.localStorage.setItem(autoApproveStorageKey, next ? "true" : "false");
     } catch {
       // Ignore storage errors
+    }
+    if (branchId && can("branch.view")) {
+      try {
+        await apiClient.patch(`/branches/${branchId}/capabilities/`, {
+          qr_ordering_mode: next ? "ORDER_DIRECT" : "ORDER_WITH_APPROVAL",
+        });
+      } catch {
+        // Ignore if role cannot patch branch capabilities
+      }
     }
     if (next) {
       const pending = orders.filter((o) => o.status === "PENDING_APPROVAL");

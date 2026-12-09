@@ -22,8 +22,9 @@ import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
 import { formatRupees } from "../../utils/currency";
 import { evaluateBrandColor } from "../../lib/colorUtils";
 import {
-  PUBLIC_QR_COPY,
+  SUPPORTED_CUSTOMER_LANGUAGES,
   CustomerLang,
+  getPublicQrCopy,
   pickLocalized,
   getCustomerInitialLang,
 } from "./publicQrStrings";
@@ -142,7 +143,7 @@ function getInitials(name: string): string {
 }
 
 function FoodTypeBadge({ foodType, lang }: { foodType: FoodType; lang: CustomerLang }) {
-  const copy = PUBLIC_QR_COPY[lang];
+  const copy = getPublicQrCopy(lang);
   const isNonVeg = foodType === "NON_VEG";
   const isEgg = foodType === "EGG";
   const label = isNonVeg ? copy.nonVeg : isEgg ? copy.egg : copy.veg;
@@ -228,7 +229,7 @@ export const PublicQRPage: React.FC = () => {
   const [serviceBanner, setServiceBanner] = useState<string | null>(null);
   const [serviceBusy, setServiceBusy] = useState<boolean>(false);
 
-  const copy = PUBLIC_QR_COPY[lang];
+  const copy = getPublicQrCopy(lang);
 
   // Offline listener
   useEffect(() => {
@@ -260,9 +261,9 @@ export const PublicQRPage: React.FC = () => {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    setLoading((prev) => (prev ? true : false));
     try {
-      const res = await publicQrApi.getMenu(token);
+      const res = await publicQrApi.getMenu(token, lang);
       setMenu(res.data);
       setInvalidQR(false);
       setLoadError(false);
@@ -275,7 +276,7 @@ export const PublicQRPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [token]);
+  }, [token, lang]);
 
   useEffect(() => {
     fetchMenu();
@@ -347,6 +348,7 @@ export const PublicQRPage: React.FC = () => {
     return menu.categories
       .map((cat) => {
         const items = cat.items.filter((it) => {
+          if (!it.is_available) return false;
           if (dietFilter !== "ALL" && it.food_type !== dietFilter) return false;
           if (!q) return true;
           return (
@@ -770,13 +772,27 @@ export const PublicQRPage: React.FC = () => {
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setLang((p) => (p === "en" ? "ta" : "en"))}
-            className="min-h-[56px] sm:min-h-[44px] px-4 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
-          >
-            {copy.langToggleLabel}
-          </button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <select
+              aria-label="Menu language"
+              value={lang}
+              onChange={(e) => setLang(e.target.value)}
+              className="min-h-[44px] px-2 rounded-lg bg-white/15 text-white text-xs font-bold border border-white/20 outline-none"
+            >
+              {SUPPORTED_CUSTOMER_LANGUAGES.map((l) => (
+                <option key={l.code} value={l.code} className="text-foreground bg-background">
+                  {l.label}
+                </option>
+              ))}
+            </select>
+            <button
+              type="button"
+              onClick={() => setLang((p) => (p === "en" ? "ta" : "en"))}
+              className="min-h-[56px] sm:min-h-[44px] px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
+            >
+              {copy.langToggleLabel}
+            </button>
+          </div>
         </div>
       </header>
 

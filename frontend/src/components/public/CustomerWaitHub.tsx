@@ -35,7 +35,7 @@ export const CustomerWaitHub: React.FC<CustomerWaitHubProps> = ({ lang, isOrderR
   const loadNews = async (targetLang: CustomerLang, category: NewsCategory) => {
     setNewsLoading(true);
     try {
-      const res = await publicQrApi.getNews(targetLang, category);
+      const res = await publicQrApi.getNews(targetLang === "ta" ? "ta" : "en", category);
       setNewsItems(res.data?.items || []);
       setNewsFallback(Boolean(res.data?.is_fallback));
     } catch {

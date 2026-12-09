@@ -1,7 +1,22 @@
-export type CustomerLang = "en" | "ta";
+export type CustomerLang = string;
+
+export const SUPPORTED_CUSTOMER_LANGUAGES: ReadonlyArray<{
+  code: string;
+  label: string;
+}> = [
+  { code: "en", label: "English" },
+  { code: "ta", label: "தமிழ்" },
+  { code: "hi", label: "हिन्दी" },
+  { code: "te", label: "తెలుగు" },
+  { code: "ml", label: "മലയാളം" },
+  { code: "kn", label: "ಕನ್ನಡ" },
+  { code: "ar", label: "العربية" },
+  { code: "fr", label: "Français" },
+  { code: "es", label: "Español" },
+];
 
 export const PUBLIC_QR_COPY: Record<
-  CustomerLang,
+  "en" | "ta",
   {
     langToggleLabel: string;
     searchPlaceholder: string;
@@ -284,8 +299,12 @@ export const PUBLIC_QR_COPY: Record<
   },
 };
 
+export function getPublicQrCopy(lang: CustomerLang) {
+  return lang === "ta" ? PUBLIC_QR_COPY.ta : PUBLIC_QR_COPY.en;
+}
+
 export function pickLocalized(enText: string, taText: string, lang: CustomerLang): string {
-  if (lang === "ta" && taText && taText.trim()) return taText;
+  if (lang !== "en" && taText && taText.trim()) return taText;
   return enText;
 }
 

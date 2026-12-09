@@ -294,8 +294,10 @@ export interface PublicTokenTVResponse {
 }
 
 export const publicQrApi = {
-  getMenu: (token: string) =>
-    publicHttp.get<PublicQRMenuResponse>(`/public/qr/${encodeURIComponent(token)}/menu/`),
+  getMenu: (token: string, lang?: string) =>
+    publicHttp.get<PublicQRMenuResponse>(`/public/qr/${encodeURIComponent(token)}/menu/`, {
+      params: lang ? { lang } : undefined,
+    }),
 
   openSession: (token: string, guestCount = 1) =>
     publicHttp.post<{ session_token: string; session_code: string }>(

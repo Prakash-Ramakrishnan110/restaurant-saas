@@ -35,7 +35,7 @@ import { playReadyAlert } from "../../utils/soundAlerts";
 import { soundEngine } from "../../sound/engine";
 import { CustomerWaitHub } from "../../components/public/CustomerWaitHub";
 import { StampLottiePlayer } from "../../components/public/StampLottiePlayer";
-import { PUBLIC_QR_COPY, CustomerLang, getCustomerInitialLang } from "./publicQrStrings";
+import { getPublicQrCopy, CustomerLang, getCustomerInitialLang } from "./publicQrStrings";
 
 const TERMINAL_STATUSES = new Set(["BILLED", "COMPLETED", "CANCELLED"]);
 
@@ -157,7 +157,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
   const [feedbackSubmitted, setFeedbackSubmitted] = useState<boolean>(false);
   const [feedbackError, setFeedbackError] = useState<string | null>(null);
 
-  const copy = PUBLIC_QR_COPY[lang];
+  const copy = getPublicQrCopy(lang);
 
   // Set no-referrer and noindex meta tags for tracking privacy
   useEffect(() => {

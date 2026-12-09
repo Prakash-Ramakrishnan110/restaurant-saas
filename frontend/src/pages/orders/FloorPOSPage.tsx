@@ -842,6 +842,7 @@ export const FloorPOSPage: React.FC = () => {
   const filteredMenuItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();
     return menuItems.filter((item) => {
+      if (availabilityMap[item.id] === false || !item.is_active) return false;
       if (selectedCategory !== "ALL") {
         const itemCategoryId =
           typeof item.category === "string" ? item.category : item.category?.id;
@@ -863,7 +864,7 @@ export const FloorPOSPage: React.FC = () => {
       }
       return true;
     });
-  }, [menuItems, selectedCategory, selectedFoodType, searchQuery]);
+  }, [menuItems, availabilityMap, selectedCategory, selectedFoodType, searchQuery]);
 
   return (
     <div className="flex flex-col md:h-[calc(100vh-4rem)] md:overflow-hidden pb-20 md:pb-0 font-sans">
