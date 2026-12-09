@@ -337,8 +337,8 @@ export const FloorPOSPage: React.FC = () => {
       const [tblData, catRes, itemRes, sessRes, srvRes, availRes, ordRes, assignRes] =
         await Promise.all([
           tblPromise,
-          apiClient.get<any>("/menu/categories/"),
-          apiClient.get<any>("/menu/items/"),
+          apiClient.get<any>("/menu/categories/", { params: branchQuery }),
+          apiClient.get<any>("/menu/items/", { params: branchQuery }),
           apiClient.get<any>("/sessions/", { params: branchQuery }).catch(() => ({ data: [] })),
           ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
           apiClient

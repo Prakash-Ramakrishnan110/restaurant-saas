@@ -38,7 +38,7 @@ import {
 } from "lucide-react";
 
 export const MenuPage: React.FC = () => {
-  const { activeTenant, can } = useAuth();
+  const { activeTenant, activeBranchId, can } = useAuth();
 
   const [categories, setCategories] = useState<any[]>([]);
   const [items, setItems] = useState<any[]>([]);
@@ -96,9 +96,10 @@ export const MenuPage: React.FC = () => {
     setIsLoading(true);
     setErrorMsg("");
     try {
+      const branchParams = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [catsRes, itemsRes, optRes, entRes] = await Promise.all([
-        apiClient.get<any>("/menu/categories/"),
-        apiClient.get<any>("/menu/items/"),
+        apiClient.get<any>("/menu/categories/", { params: branchParams }),
+        apiClient.get<any>("/menu/items/", { params: branchParams }),
         apiClient.get<any>("/menu/option-groups/"),
         apiClient.get<any>("/entitlements/"),
       ]);
@@ -116,7 +117,7 @@ export const MenuPage: React.FC = () => {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id]);
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   const handleReorderCategory = async (
     e: React.MouseEvent,
@@ -184,6 +185,7 @@ export const MenuPage: React.FC = () => {
         await apiClient.post("/menu/categories/", {
           ...catPayload,
           sort_order: categories.length + 1,
+          ...(activeBranchId ? { branch_id: activeBranchId } : {}),
         });
         setSuccessMsg(`Category "${catName}" created.`);
       }
@@ -238,7 +240,10 @@ export const MenuPage: React.FC = () => {
         }
         setSuccessMsg(`Item "${savedItem.name}" updated successfully.`);
       } else {
-        const res = await apiClient.post("/menu/items/", payload);
+        const res = await apiClient.post("/menu/items/", {
+          ...payload,
+          ...(activeBranchId ? { branch_id: activeBranchId } : {}),
+        });
         savedItem = res.data;
         if (payload.group_ids && payload.group_ids.length > 0) {
           await apiClient.put(`/menu/items/${savedItem.id}/option-groups/`, {
@@ -293,6 +298,7 @@ export const MenuPage: React.FC = () => {
     try {
       const res = await apiClient.post("/menu/items/bulk-create/", {
         items: bulkItems,
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
       });
       setSuccessMsg(
         `Successfully imported ${res.data?.created_count || bulkItems.length} menu items!`
@@ -1006,6 +1012,7 @@ export const MenuPage: React.FC = () => {
       <FoodCatalogModal
         open={catalogOpen}
         onOpenChange={setCatalogOpen}
+        branchId={activeBranchId}
         existingItemNames={items.map((it: any) => String(it.name || ""))}
         onAdded={fetchData}
       />

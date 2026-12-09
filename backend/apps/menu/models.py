@@ -20,6 +20,13 @@ class MenuCategory(models.Model):
         on_delete=models.CASCADE,
         related_name="menu_categories",
     )
+    branch = models.ForeignKey(
+        "tenants.Branch",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="menu_categories",
+    )
     name = models.CharField(max_length=100)
     name_ta = models.CharField(max_length=100, blank=True, default="")
     meal_time = models.CharField(
@@ -43,8 +50,14 @@ class MenuCategory(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["tenant", "name"],
-                name="unique_tenant_category_name",
-            )
+                condition=models.Q(branch__isnull=True),
+                name="unique_tenant_category_name_shared",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "branch", "name"],
+                condition=models.Q(branch__isnull=False),
+                name="unique_tenant_branch_category_name",
+            ),
         ]
 
     def __str__(self) -> str:
@@ -56,6 +69,13 @@ class MenuItem(models.Model):
     tenant = models.ForeignKey(
         "tenants.Tenant",
         on_delete=models.CASCADE,
+        related_name="menu_items",
+    )
+    branch = models.ForeignKey(
+        "tenants.Branch",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
         related_name="menu_items",
     )
     category = models.ForeignKey(
@@ -107,8 +127,14 @@ class MenuItem(models.Model):
         constraints = [
             models.UniqueConstraint(
                 fields=["tenant", "category", "name"],
-                name="unique_tenant_category_item_name",
-            )
+                condition=models.Q(branch__isnull=True),
+                name="unique_tenant_category_item_name_shared",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "branch", "category", "name"],
+                condition=models.Q(branch__isnull=False),
+                name="unique_tenant_branch_category_item_name",
+            ),
         ]
 
     def __str__(self) -> str:

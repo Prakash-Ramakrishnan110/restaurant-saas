@@ -22,6 +22,7 @@ class MenuCategorySerializer(serializers.ModelSerializer):
         model = MenuCategory
         fields = [
             "id",
+            "branch_id",
             "name",
             "name_ta",
             "meal_time",
@@ -36,7 +37,7 @@ class MenuCategorySerializer(serializers.ModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at", "items_count"]
+        read_only_fields = ["id", "branch_id", "created_at", "updated_at", "items_count"]
 
     def get_items_count(self, obj: MenuCategory) -> int:
         return obj.items.count()
@@ -47,6 +48,7 @@ class ItemVariantSerializer(serializers.ModelSerializer):
         model = ItemVariant
         fields = [
             "id",
+            "branch_id",
             "name",
             "name_ta",
             "price_paise",
@@ -61,6 +63,7 @@ class OptionSerializer(serializers.ModelSerializer):
         model = Option
         fields = [
             "id",
+            "branch_id",
             "name",
             "name_ta",
             "price_delta_paise",
@@ -78,6 +81,7 @@ class OptionGroupSerializer(serializers.ModelSerializer):
         model = OptionGroup
         fields = [
             "id",
+            "branch_id",
             "name",
             "name_ta",
             "min_select",
@@ -186,6 +190,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
         model = MenuItem
         fields = [
             "id",
+            "branch_id",
             "category",
             "category_name",
             "name",
@@ -227,6 +232,7 @@ class MenuItemSerializer(serializers.ModelSerializer):
         ]
         read_only_fields = [
             "id",
+            "branch_id",
             "image_original",
             "image_card",
             "image_thumb",

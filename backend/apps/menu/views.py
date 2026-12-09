@@ -68,6 +68,26 @@ from apps.subscriptions.services import enforce_limit
 from apps.tenants.models import Branch
 
 
+def _resolve_tenant_branch_id(request: Any, tenant: Any) -> uuid.UUID | None:
+    raw = (
+        request.data.get("branch_id")
+        or request.data.get("branch")
+        or request.query_params.get("branch_id")
+        or request.query_params.get("branch")
+    )
+    if not raw:
+        return None
+    try:
+        parsed = uuid.UUID(str(raw))
+    except (ValueError, TypeError):
+        raise BusinessRuleError("INVALID_BRANCH", "Invalid branch_id.", status_code=400) from None
+    if not Branch.unscoped.filter(id=parsed, tenant=tenant).exists():
+        raise BusinessRuleError(
+            "INVALID_BRANCH", "Branch does not belong to this tenant.", status_code=400
+        )
+    return parsed
+
+
 class MenuCategoryViewSet(viewsets.ModelViewSet):
     serializer_class = MenuCategorySerializer
     permission_classes = [IsAuthenticated, ActionPermission]
@@ -85,11 +105,22 @@ class MenuCategoryViewSet(viewsets.ModelViewSet):
         tenant = getattr(self.request, "tenant", None)
         if not tenant:
             return MenuCategory.objects.none()
-        return MenuCategory.objects.filter(tenant=tenant).prefetch_related("items")
+        qs = MenuCategory.objects.filter(tenant=tenant).prefetch_related("items")
+        branch_id = self.request.query_params.get("branch_id") or self.request.query_params.get(
+            "branch"
+        )
+        if branch_id:
+            try:
+                bid = uuid.UUID(branch_id)
+                qs = qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+            except (ValueError, TypeError):
+                pass
+        return qs
 
     def perform_create(self, serializer):
         tenant = self.request.tenant
-        cat = serializer.save(tenant=tenant)
+        branch_id = _resolve_tenant_branch_id(self.request, tenant)
+        cat = serializer.save(tenant=tenant, branch_id=branch_id)
         log_audit_event(
             action="menu.category.create",
             entity_type="MenuCategory",
@@ -196,6 +227,16 @@ class MenuItemViewSet(viewsets.ModelViewSet):
             except (ValueError, TypeError):
                 pass
 
+        branch_id = self.request.query_params.get("branch_id") or self.request.query_params.get(
+            "branch"
+        )
+        if branch_id:
+            try:
+                bid = uuid.UUID(branch_id)
+                qs = qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+            except (ValueError, TypeError):
+                pass
+
         food_type = self.request.query_params.get("food_type")
         if food_type:
             qs = qs.filter(food_type=food_type)
@@ -232,7 +273,10 @@ class MenuItemViewSet(viewsets.ModelViewSet):
         current_count = MenuItem.objects.filter(tenant=tenant).count()
         enforce_limit(tenant, "max_menu_items", current_count)
 
-        item = serializer.save(tenant=tenant)
+        branch_id = _resolve_tenant_branch_id(self.request, tenant) or (
+            category.branch_id if category else None
+        )
+        item = serializer.save(tenant=tenant, branch_id=branch_id)
         if not item.is_combo:
             apply_catalog_photo_if_missing(item)
         log_audit_event(
@@ -629,20 +673,29 @@ class FullMenuView(APIView):
         if not tenant:
             return Response({"categories": []})
 
-        branch_id = request.query_params.get("branch")
+        branch_id = request.query_params.get("branch") or request.query_params.get("branch_id")
 
         # 1. Fetch categories
-        categories = list(
-            MenuCategory.objects.filter(tenant=tenant, is_active=True).order_by(
-                "sort_order", "name"
-            )
-        )
+        cat_qs = MenuCategory.objects.filter(tenant=tenant, is_active=True)
+        if branch_id:
+            try:
+                bid = uuid.UUID(branch_id)
+                cat_qs = cat_qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+            except (ValueError, TypeError):
+                pass
+        categories = list(cat_qs.order_by("sort_order", "name"))
         cat_ids = [c.id for c in categories]
 
         # 2. Fetch items with variants & option groups in constant queries
+        item_qs = MenuItem.objects.filter(tenant=tenant, category_id__in=cat_ids, is_active=True)
+        if branch_id:
+            try:
+                bid = uuid.UUID(branch_id)
+                item_qs = item_qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+            except (ValueError, TypeError):
+                pass
         items = list(
-            MenuItem.objects.filter(tenant=tenant, category_id__in=cat_ids, is_active=True)
-            .select_related("category")
+            item_qs.select_related("category")
             .prefetch_related(
                 "variants",
                 "item_option_groups__group__options",
@@ -1143,6 +1196,7 @@ class FoodCatalogAddToMenuView(APIView):
             raise BusinessRuleError("NOT_FOUND", "Catalog item not found.", status_code=404)
 
         tenant = request.tenant
+        branch_id = _resolve_tenant_branch_id(request, tenant)
         category_id = request.data.get("category_id")
         if category_id:
             category = MenuCategory.objects.filter(tenant=tenant, id=category_id).first()
@@ -1150,16 +1204,24 @@ class FoodCatalogAddToMenuView(APIView):
                 raise BusinessRuleError(
                     "INVALID_REFERENCE", "Menu category not found.", status_code=400
                 )
+            if branch_id is None and category.branch_id:
+                branch_id = category.branch_id
         else:
             category, _ = MenuCategory.objects.get_or_create(
                 tenant=tenant,
+                branch_id=branch_id,
                 name=catalog_item.main_category[:100],
                 defaults={"is_active": True},
             )
 
-        existing = MenuItem.objects.filter(
+        existing_qs = MenuItem.objects.filter(
             tenant=tenant, category=category, name__iexact=catalog_item.name
-        ).first()
+        )
+        existing = (
+            existing_qs.filter(branch_id=branch_id).first()
+            if branch_id is not None
+            else existing_qs.filter(branch__isnull=True).first()
+        )
         if existing:
             return Response(
                 MenuItemSerializer(existing).data,
@@ -1183,6 +1245,7 @@ class FoodCatalogAddToMenuView(APIView):
 
         item = MenuItem.objects.create(
             tenant=tenant,
+            branch_id=branch_id,
             category=category,
             name=catalog_item.name,
             name_ta=catalog_item.name_ta,

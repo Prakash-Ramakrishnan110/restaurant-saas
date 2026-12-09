@@ -47,7 +47,9 @@ export const MenuAvailabilityPage: React.FC = () => {
       const outletsEndpoint = can("branch.view") ? "/branches/" : "/menu/availability/outlets/";
       const [branchRes, catRes] = await Promise.all([
         apiClient.get<any>(outletsEndpoint),
-        apiClient.get<any>("/menu/categories/"),
+        apiClient.get<any>("/menu/categories/", {
+          params: activeBranchId ? { branch_id: activeBranchId } : undefined,
+        }),
       ]);
       const branchList = branchRes.data.results || branchRes.data || [];
       setBranches(branchList);
@@ -112,7 +114,7 @@ export const MenuAvailabilityPage: React.FC = () => {
   useEffect(() => {
     loadData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id]);
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   const handleBranchChange = async (bId: string) => {
     setSelectedBranchId(bId);

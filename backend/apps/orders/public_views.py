@@ -8,7 +8,7 @@ from typing import Any
 from django.conf import settings
 from django.core.signing import BadSignature, SignatureExpired, TimestampSigner
 from django.db import IntegrityError, transaction
-from django.db.models import Prefetch
+from django.db.models import Prefetch, Q
 from django.http import Http404
 from django.utils import timezone
 from drf_spectacular.utils import OpenApiResponse, extend_schema, inline_serializer
@@ -224,12 +224,13 @@ class PublicQRMenuView(APIView):
                 published_map = get_published_translations_map(tenant, requested_lang)
 
                 categories = list(
-                    MenuCategory.objects.filter(tenant=tenant, is_active=True).order_by(
-                        "sort_order", "name"
-                    )
+                    MenuCategory.objects.filter(tenant=tenant, is_active=True)
+                    .filter(Q(branch=qr.branch) | Q(branch__isnull=True))
+                    .order_by("sort_order", "name")
                 )
                 items = list(
                     MenuItem.objects.filter(tenant=tenant, is_active=True, category__is_active=True)
+                    .filter(Q(branch=qr.branch) | Q(branch__isnull=True))
                     .select_related("category")
                     .prefetch_related(
                         "variants",

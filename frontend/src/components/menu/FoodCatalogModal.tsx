@@ -23,6 +23,7 @@ interface CatalogItem {
 export interface FoodCatalogModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  branchId?: string | null;
   existingItemNames: string[];
   onAdded: () => Promise<void> | void;
 }
@@ -32,6 +33,7 @@ const PAGE_SIZE = 24;
 export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
   open,
   onOpenChange,
+  branchId,
   existingItemNames,
   onAdded,
 }) => {
@@ -123,6 +125,7 @@ export const FoodCatalogModal: React.FC<FoodCatalogModalProps> = ({
     try {
       await apiClient.post(`/menu/catalog/${item.id}/add-to-menu/`, {
         base_price_paise: Math.round(numericPrice * 100),
+        ...(branchId ? { branch_id: branchId } : {}),
       });
       setJustAddedIds((prev) => ({ ...prev, [item.id]: true }));
       await onAdded();
