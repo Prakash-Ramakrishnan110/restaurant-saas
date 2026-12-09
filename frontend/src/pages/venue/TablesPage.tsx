@@ -88,7 +88,7 @@ export interface DiningTableItem {
 export const TablesPage: React.FC = () => {
   const { t } = useTranslation();
   const navigate = useNavigate();
-  const { can, activeTenant } = useAuth();
+  const { can, activeTenant, activeBranchId } = useAuth();
   const canManage = can("table.manage");
   const canUpdateStatus = can("table.status_update");
   const canMerge = can("table.merge");
@@ -155,11 +155,13 @@ export const TablesPage: React.FC = () => {
       const queryParams: Record<string, string> = {};
       if (selectedStatus) queryParams.status = selectedStatus;
       if (searchQuery.trim()) queryParams.search = searchQuery.trim();
+      if (activeBranchId) queryParams.branch_id = activeBranchId;
+      const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
 
       const [tblRes, secRes, areaRes, entRes, bizRes] = await Promise.all([
         apiClient.get<any>("/tables/", { params: queryParams }),
-        apiClient.get<any>("/sections/"),
-        apiClient.get<any>("/service-areas/"),
+        apiClient.get<any>("/sections/", { params: branchQuery }),
+        apiClient.get<any>("/service-areas/", { params: branchQuery }),
         apiClient
           .get<any>("/entitlements/")
           .catch(() => ({ data: { entitlements: { max_tables: 50 } } })),
@@ -197,7 +199,7 @@ export const TablesPage: React.FC = () => {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedStatus, searchQuery, activeTenant?.tenant_id]);
+  }, [selectedStatus, searchQuery, activeTenant?.tenant_id, activeBranchId]);
 
   const displayedTables = selectedLocation
     ? tables.filter((tbl) =>

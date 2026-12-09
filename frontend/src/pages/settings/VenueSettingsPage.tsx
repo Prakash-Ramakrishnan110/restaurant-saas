@@ -29,7 +29,7 @@ export interface CapabilitiesState {
 
 export const VenueSettingsPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can, activeTenant, activeRole } = useAuth();
+  const { can, activeTenant, activeRole, activeBranchId } = useAuth();
   const canEdit = can("business.manage") && activeRole === "OWNER";
 
   const [branchId, setBranchId] = useState<string>("");
@@ -70,7 +70,7 @@ export const VenueSettingsPage: React.FC = () => {
       ]);
 
       const branches = branchRes.data?.results || branchRes.data || [];
-      const primaryBranch = branches[0];
+      const primaryBranch = branches.find((b: any) => b.id === activeBranchId) || branches[0];
       if (primaryBranch) {
         setBranchId(primaryBranch.id);
         setVenueProfile(primaryBranch.venue_profile || "CASUAL_DINING");
@@ -89,7 +89,8 @@ export const VenueSettingsPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [activeTenant?.tenant_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   const handleToggle = (key: keyof CapabilitiesState, value: any) => {
     if (!canEdit) return;

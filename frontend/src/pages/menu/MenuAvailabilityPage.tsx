@@ -20,7 +20,7 @@ interface ItemAvailabilityRecord {
 }
 
 export const MenuAvailabilityPage: React.FC = () => {
-  const { activeTenant, can } = useAuth();
+  const { activeTenant, activeBranchId, can } = useAuth();
 
   const [branches, setBranches] = useState<any[]>([]);
   const [selectedBranchId, setSelectedBranchId] = useState<string>("");
@@ -53,8 +53,14 @@ export const MenuAvailabilityPage: React.FC = () => {
       setBranches(branchList);
       setCategories(catRes.data.results || catRes.data || []);
 
-      const branchId = selectedBranchId || branchList[0]?.id || "";
-      if (!selectedBranchId && branchId) {
+      const branchId =
+        (activeBranchId && branchList.some((b: any) => b.id === activeBranchId)
+          ? activeBranchId
+          : "") ||
+        selectedBranchId ||
+        branchList[0]?.id ||
+        "";
+      if (branchId && branchId !== selectedBranchId) {
         setSelectedBranchId(branchId);
       }
 

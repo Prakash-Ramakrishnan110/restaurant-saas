@@ -106,10 +106,13 @@ interface CartItem extends OrderItemPayload {
 export const FloorPOSPage: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { activeTenant, user, activeRole } = useAuth();
+  const { activeTenant, user, activeRole, activeBranchId, activeBranch } = useAuth();
   const isWaiter = activeRole === "WAITER";
 
   const profileUsesTables = useMemo(() => {
+    if (activeBranch?.venue_profile) {
+      return activeBranch.venue_profile !== "QUICK_SERVICE";
+    }
     const tenant = activeTenant as
       | (typeof activeTenant & {
           uses_tables?: boolean;
@@ -124,7 +127,7 @@ export const FloorPOSPage: React.FC = () => {
       tenant.venue_profile === "QUICK_SERVICE" ||
       tenant.business_type === "FOOD_COURT"
     );
-  }, [activeTenant]);
+  }, [activeTenant, activeBranch?.venue_profile]);
 
   // Data states
   const [tables, setTables] = useState<DiningTableItem[]>([]);
@@ -320,8 +323,10 @@ export const FloorPOSPage: React.FC = () => {
   const fetchData = async () => {
     if (!activeTenant) return;
     try {
+      const branchFilterId = activeBranchId || activeTenant.branch_ids?.[0];
+      const branchQuery = branchFilterId ? { branch_id: branchFilterId } : undefined;
       const tblPromise = apiClient
-        .get<any>("/tables/")
+        .get<any>("/tables/", { params: branchQuery })
         .then((res) => {
           const data = res.data?.results || res.data || [];
           setTables(data);
@@ -329,13 +334,12 @@ export const FloorPOSPage: React.FC = () => {
         })
         .catch(() => []);
 
-      const branchFilterId = activeTenant.branch_ids?.[0];
       const [tblData, catRes, itemRes, sessRes, srvRes, availRes, ordRes, assignRes] =
         await Promise.all([
           tblPromise,
           apiClient.get<any>("/menu/categories/"),
           apiClient.get<any>("/menu/items/"),
-          apiClient.get<any>("/sessions/").catch(() => ({ data: [] })),
+          apiClient.get<any>("/sessions/", { params: branchQuery }).catch(() => ({ data: [] })),
           ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
           apiClient
             .get<any>("/menu/availability/", {
@@ -345,7 +349,7 @@ export const FloorPOSPage: React.FC = () => {
               },
             })
             .catch(() => ({ data: [] })),
-          ordersApi.getOrders().catch(() => ({ data: [] })),
+          ordersApi.getOrders(branchQuery).catch(() => ({ data: [] })),
           apiClient.get<any>("/staff-assignments/").catch(() => ({ data: [] })),
         ]);
       const assigns = assignRes.data?.results || assignRes.data || [];
@@ -388,7 +392,7 @@ export const FloorPOSPage: React.FC = () => {
         ordData.filter((o: any) => o.order_workflow === "COUNTER_TOKEN").slice(0, 30)
       );
       void ordersApi
-        .getTopMenuItems(activeTenant.branch_ids?.[0])
+        .getTopMenuItems(activeBranchId || activeTenant.branch_ids?.[0])
         .then((topRes) => {
           setTopItemIds((topRes.data?.items || []).map((t) => t.menu_item_id));
         })
@@ -440,11 +444,15 @@ export const FloorPOSPage: React.FC = () => {
   const fetchLiveFloor = async () => {
     if (!activeTenant) return;
     try {
+      const branchFilterId = activeBranchId || activeTenant.branch_ids?.[0];
+      const branchQuery = branchFilterId ? { branch_id: branchFilterId } : undefined;
       const [tblRes, sessRes, srvRes, ordRes] = await Promise.all([
-        usesTables ? apiClient.get<any>("/tables/").catch(() => null) : Promise.resolve(null),
-        apiClient.get<any>("/sessions/").catch(() => null),
+        usesTables
+          ? apiClient.get<any>("/tables/", { params: branchQuery }).catch(() => null)
+          : Promise.resolve(null),
+        apiClient.get<any>("/sessions/", { params: branchQuery }).catch(() => null),
         ordersApi.getServiceRequests("PENDING").catch(() => null),
-        ordersApi.getOrders().catch(() => null),
+        ordersApi.getOrders(branchQuery).catch(() => null),
       ]);
       if (tblRes) {
         const tblData = tblRes.data?.results || tblRes.data || [];
@@ -510,7 +518,7 @@ export const FloorPOSPage: React.FC = () => {
     }, 4000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id, usesTables]);
+  }, [activeTenant?.tenant_id, activeBranchId, usesTables]);
 
   useLiveSync(() => {
     void fetchLiveFloor();

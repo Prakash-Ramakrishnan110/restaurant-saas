@@ -317,7 +317,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
     let cancelled = false;
     const loadCapabilities = async () => {
       try {
-        let branchId = auth?.activeTenant?.branch_ids?.[0] || null;
+        let branchId = auth?.activeBranchId || auth?.activeTenant?.branch_ids?.[0] || null;
         if (!branchId) {
           const branchRes = await apiClient.get<
             { results?: Array<{ id: string }> } | Array<{ id: string }>
@@ -353,7 +353,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
     return () => {
       cancelled = true;
     };
-  }, [auth?.activeTenant?.branch_ids]);
+  }, [auth?.activeTenant?.branch_ids, auth?.activeBranchId]);
 
   const handleToggleQrKillSwitch = async () => {
     if (!activeBranchId || qrKillSwitchLoading) return;

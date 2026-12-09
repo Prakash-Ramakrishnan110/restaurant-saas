@@ -71,11 +71,11 @@ function getLocalDateString(offsetDays = 0): string {
 
 export const LiveOrdersPage: React.FC = () => {
   const navigate = useNavigate();
-  const { activeRole, activeTenant, can } = useAuth();
+  const { activeRole, activeTenant, activeBranchId, can } = useAuth();
   const isWaiter = activeRole === "WAITER";
   const canManageAutoApprove = can("branch.manage");
   const [branchId, setBranchId] = useState<string | null>(
-    () => activeTenant?.branch_ids?.[0] || null
+    () => activeBranchId || activeTenant?.branch_ids?.[0] || null
   );
   const [orders, setOrders] = useState<Order[]>([]);
   const [slipOrder, setSlipOrder] = useState<Order | null>(null);
@@ -113,9 +113,9 @@ export const LiveOrdersPage: React.FC = () => {
     autoApproveRef.current = autoApprove;
   }, [autoApprove]);
 
-  // Reset per-tenant state when switching businesses
+  // Reset per-tenant/branch state when switching businesses or branches
   useEffect(() => {
-    setBranchId(activeTenant?.branch_ids?.[0] || null);
+    setBranchId(activeBranchId || activeTenant?.branch_ids?.[0] || null);
     autoApprovedIdsRef.current.clear();
     try {
       const stored =
@@ -127,7 +127,7 @@ export const LiveOrdersPage: React.FC = () => {
       setAutoApprove(false);
       autoApproveRef.current = false;
     }
-  }, [activeTenant?.tenant_id, activeTenant?.branch_ids, autoApproveStorageKey]);
+  }, [activeTenant?.tenant_id, activeTenant?.branch_ids, activeBranchId, autoApproveStorageKey]);
 
   // Sync Auto-Approve toggle with server-side branch qr_ordering_mode capability
   useEffect(() => {
@@ -135,7 +135,7 @@ export const LiveOrdersPage: React.FC = () => {
     let cancelled = false;
     const loadBranchCap = async () => {
       try {
-        let resolvedBranchId = activeTenant?.branch_ids?.[0] || null;
+        let resolvedBranchId = activeBranchId || activeTenant?.branch_ids?.[0] || null;
         if (!resolvedBranchId && (can("branch.view") || can("branch.manage"))) {
           const bRes = await apiClient.get<any>("/branches/");
           const bList = unwrapList<any>(bRes.data);
@@ -167,7 +167,7 @@ export const LiveOrdersPage: React.FC = () => {
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id, activeRole]);
+  }, [activeTenant?.tenant_id, activeBranchId, activeRole]);
 
   const approvePendingBatch = async (pendingList: Order[]) => {
     const toApprove = pendingList.filter((o) => !autoApprovedIdsRef.current.has(o.id));
@@ -200,7 +200,7 @@ export const LiveOrdersPage: React.FC = () => {
 
     setAutoApproveSaving(true);
     try {
-      let resolvedBranchId = branchId || activeTenant?.branch_ids?.[0] || null;
+      let resolvedBranchId = activeBranchId || branchId || activeTenant?.branch_ids?.[0] || null;
       if (!resolvedBranchId) {
         const bRes = await apiClient.get<any>("/branches/");
         const bList = unwrapList<any>(bRes.data);
@@ -271,7 +271,7 @@ export const LiveOrdersPage: React.FC = () => {
     const interval = setInterval(fetchOrders, 15000);
     return () => clearInterval(interval);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedDate]);
+  }, [selectedDate, activeBranchId]);
 
   useLiveSync(() => {
     void fetchOrders();

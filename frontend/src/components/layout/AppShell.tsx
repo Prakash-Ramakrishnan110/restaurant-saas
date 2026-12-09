@@ -61,7 +61,18 @@ declare const __APP_VERSION__: string;
 declare const __GIT_HASH__: string;
 
 export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const { user, memberships, activeTenant, activeRole, selectTenant, logout, can } = useAuth();
+  const {
+    user,
+    memberships,
+    activeTenant,
+    activeRole,
+    branches = [],
+    activeBranchId,
+    selectTenant,
+    selectBranch,
+    logout,
+    can,
+  } = useAuth();
   const { theme, setTheme } = useTheme();
   const { i18n } = useTranslation();
   const nativeApp = isNativeApp();
@@ -470,10 +481,26 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => clearInterval(timer);
   }, [user]);
 
+  // Sync sidebar capabilities with the selected branch whenever activeBranchId changes
+  useEffect(() => {
+    if (!user || user.is_platform_admin || !activeBranchId) return;
+    apiClient
+      .get<any>(`/branches/${activeBranchId}/capabilities/`)
+      .then((res) => {
+        if (typeof res.data?.uses_tables === "boolean") {
+          setUsesTables(res.data.uses_tables);
+        }
+        if (typeof res.data?.allows_room_service === "boolean") {
+          setAllowsRoomService(res.data.allows_room_service);
+        }
+      })
+      .catch(() => undefined);
+  }, [user, activeBranchId]);
+
   useEffect(() => {
     if (!user || user.is_platform_admin) return;
     let cleanup: (() => void) | undefined;
-    const branchId = activeTenant?.branch_ids?.[0];
+    const branchId = activeBranchId || activeTenant?.branch_ids?.[0];
     if (branchId) {
       cleanup = connectBranchLiveSync(branchId);
     } else if (can("branch.view")) {
@@ -490,7 +517,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
     return () => {
       if (cleanup) cleanup();
     };
-  }, [user, activeTenant?.tenant_id]);
+  }, [user, activeTenant?.tenant_id, activeBranchId]);
 
   useLiveSync(() => {
     if (!user || user.is_platform_admin) return;
@@ -873,6 +900,35 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                   </option>
                 ))}
               </select>
+            </div>
+          )}
+
+          {/* Active Branch Switcher */}
+          {branches.length > 0 && !user?.is_platform_admin && (
+            <div className="hidden md:flex items-center gap-1.5 border-l border-border pl-3 min-w-0">
+              <span className="hidden xl:inline text-xs font-semibold text-muted-foreground uppercase shrink-0">
+                {isTa ? "கிளை:" : "Branch:"}
+              </span>
+              {branches.length > 1 ? (
+                <select
+                  aria-label="Select active branch"
+                  data-testid="branch-switcher"
+                  value={activeBranchId || ""}
+                  onChange={(e) => selectBranch?.(e.target.value)}
+                  className="text-xs font-semibold bg-background border border-input rounded-md px-2 py-1.5 focus:ring-2 focus:ring-[#FF6A00] outline-none min-h-[36px] max-w-[165px] truncate"
+                >
+                  {branches.map((b) => (
+                    <option key={b.id} value={b.id}>
+                      {b.name}
+                      {!b.is_active ? " (Inactive)" : ""}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <span className="text-xs font-semibold text-foreground px-2 py-1 rounded-md bg-muted/60 max-w-[150px] truncate">
+                  {branches[0]?.name}
+                </span>
+              )}
             </div>
           )}
         </div>

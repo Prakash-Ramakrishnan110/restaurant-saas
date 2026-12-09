@@ -41,7 +41,7 @@ export interface ServiceAreaItem {
 
 export const AreasPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can, activeTenant } = useAuth();
+  const { can, activeTenant, activeBranchId: globalBranchId } = useAuth();
   const canManage = can("area.manage");
 
   const [areas, setAreas] = useState<ServiceAreaItem[]>([]);
@@ -85,14 +85,16 @@ export const AreasPage: React.FC = () => {
     setLoading(true);
     setErrorMessage(null);
     try {
+      const branchQuery = globalBranchId ? { branch_id: globalBranchId } : undefined;
       const [branchRes, areaRes, secRes] = await Promise.all([
         apiClient.get<any>("/branches/"),
-        apiClient.get<any>("/service-areas/"),
-        apiClient.get<any>("/sections/"),
+        apiClient.get<any>("/service-areas/", { params: branchQuery }),
+        apiClient.get<any>("/sections/", { params: branchQuery }),
       ]);
 
       const branches = branchRes.data?.results || branchRes.data || [];
-      const branchId = branches[0]?.id || "";
+      const branchId =
+        branches.find((b: any) => b.id === globalBranchId)?.id || branches[0]?.id || "";
       setActiveBranchId(branchId);
 
       const allAreas: ServiceAreaItem[] = areaRes.data?.results || areaRes.data || [];
@@ -109,7 +111,8 @@ export const AreasPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [activeTenant?.tenant_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenant?.tenant_id, globalBranchId]);
 
   const handleOpenAddArea = () => {
     setAreaForm({ name: "", area_type: "DINING", service_charge_bps: 0 });

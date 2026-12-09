@@ -21,6 +21,13 @@ export interface UserProfile {
   is_platform_admin: boolean;
 }
 
+export interface BranchSummary {
+  id: string;
+  name: string;
+  venue_profile?: string;
+  is_active: boolean;
+}
+
 export interface TenantMembership {
   tenant_id: string;
   tenant_name: string;
@@ -40,6 +47,9 @@ export interface AuthContextType {
   memberships: TenantMembership[];
   activeTenant: TenantMembership | null;
   activeRole: string | null;
+  branches?: BranchSummary[];
+  activeBranch?: BranchSummary | null;
+  activeBranchId?: string | null;
   permissions: string[];
   mustChangePassword: boolean;
   isLoading: boolean;
@@ -50,6 +60,8 @@ export interface AuthContextType {
   logout: () => Promise<void>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
   selectTenant: (tenantId: string) => void;
+  selectBranch?: (branchId: string) => void;
+  refreshBranches?: () => Promise<void>;
   can: (permission: string) => boolean;
 }
 
@@ -60,6 +72,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [memberships, setMemberships] = useState<TenantMembership[]>([]);
   const [activeTenant, setActiveTenant] = useState<TenantMembership | null>(null);
   const [activeRole, setActiveRole] = useState<string | null>(null);
+  const [branches, setBranches] = useState<BranchSummary[]>([]);
+  const [activeBranchId, setActiveBranchId] = useState<string | null>(null);
   const [permissions, setPermissions] = useState<string[]>([]);
   const [mustChangePassword, setMustChangePassword] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(true);
@@ -123,6 +137,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMemberships([]);
       setActiveTenant(null);
       setActiveRole(null);
+      setBranches([]);
+      setActiveBranchId(null);
       setPermissions([]);
       setActiveTenantId(null);
       return null;
@@ -282,6 +298,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       setMemberships([]);
       setActiveTenant(null);
       setActiveRole(null);
+      setBranches([]);
+      setActiveBranchId(null);
       setPermissions([]);
       setActiveTenantId(null);
       localStorage.removeItem("servemyfood_tenant_id");
@@ -300,6 +318,40 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchProfile();
   };
 
+  const refreshBranches = useCallback(async () => {
+    if (!activeTenant?.tenant_id || user?.is_platform_admin) {
+      setBranches([]);
+      setActiveBranchId(null);
+      return;
+    }
+    try {
+      const res = await apiClient.get<{ results?: BranchSummary[] } | BranchSummary[]>(
+        "/branches/",
+        { headers: { "X-Tenant-ID": activeTenant.tenant_id } }
+      );
+      const raw = res.data;
+      const list: BranchSummary[] = Array.isArray(raw) ? raw : raw?.results || [];
+      setBranches(list);
+      const storageKey = `servemyfood_branch_id:${activeTenant.tenant_id}`;
+      const savedId = localStorage.getItem(storageKey);
+      const matched = list.find((b) => b.id === savedId && b.is_active);
+      const fallback = list.find((b) => b.is_active) || list[0] || null;
+      const chosen = matched || fallback;
+      setActiveBranchId(chosen ? chosen.id : activeTenant.branch_ids?.[0] || null);
+      if (chosen) {
+        localStorage.setItem(storageKey, chosen.id);
+      }
+    } catch {
+      const fallbackId = activeTenant.branch_ids?.[0] || null;
+      setBranches([]);
+      setActiveBranchId(fallbackId);
+    }
+  }, [activeTenant, user?.is_platform_admin]);
+
+  useEffect(() => {
+    void refreshBranches();
+  }, [refreshBranches]);
+
   const selectTenant = (tenantId: string) => {
     const target = memberships.find((m) => m.tenant_id === tenantId);
     if (target) {
@@ -308,6 +360,18 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       localStorage.setItem("servemyfood_tenant_id", target.tenant_id);
     }
   };
+
+  const selectBranch = useCallback(
+    (branchId: string) => {
+      setActiveBranchId(branchId);
+      if (activeTenant?.tenant_id) {
+        localStorage.setItem(`servemyfood_branch_id:${activeTenant.tenant_id}`, branchId);
+      }
+    },
+    [activeTenant]
+  );
+
+  const activeBranch = branches.find((b) => b.id === activeBranchId) || null;
 
   const can = useCallback(
     (permission: string) => {
@@ -324,6 +388,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         memberships,
         activeTenant,
         activeRole,
+        branches,
+        activeBranch,
+        activeBranchId,
         permissions,
         mustChangePassword,
         isLoading,
@@ -331,6 +398,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         logout,
         changePassword,
         selectTenant,
+        selectBranch,
+        refreshBranches,
         can,
       }}
     >

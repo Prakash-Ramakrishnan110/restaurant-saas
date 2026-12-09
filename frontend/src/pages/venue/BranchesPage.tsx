@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   GitBranch,
   Plus,
@@ -39,7 +40,8 @@ export interface BranchItem {
 
 export const BranchesPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can, activeTenant } = useAuth();
+  const navigate = useNavigate();
+  const { can, activeTenant, activeBranchId, selectBranch, refreshBranches } = useAuth();
   const canManage = can("branch.manage");
 
   const [branches, setBranches] = useState<BranchItem[]>([]);
@@ -137,6 +139,7 @@ export const BranchesPage: React.FC = () => {
       setIsAddOpen(false);
       setIsFormDirty(false);
       await fetchBranches();
+      await refreshBranches?.();
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {
@@ -155,6 +158,7 @@ export const BranchesPage: React.FC = () => {
       setEditTarget(null);
       setIsFormDirty(false);
       await fetchBranches();
+      await refreshBranches?.();
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {
@@ -172,6 +176,7 @@ export const BranchesPage: React.FC = () => {
       });
       setDeactivateTarget(null);
       await fetchBranches();
+      await refreshBranches?.();
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {
@@ -187,6 +192,7 @@ export const BranchesPage: React.FC = () => {
       await apiClient.delete(`/branches/${deleteTarget.id}/?permanent=true`);
       setDeleteTarget(null);
       await fetchBranches();
+      await refreshBranches?.();
     } catch (err: any) {
       setErrorMessage(err?.response?.data?.detail || mapBackendErrorCode(err));
       setDeleteTarget(null);
@@ -312,38 +318,56 @@ export const BranchesPage: React.FC = () => {
                 )}
               </CardContent>
               {canManage && (
-                <div className="p-4 pt-2 border-t border-border/60 flex items-center justify-end gap-2">
+                <div className="p-4 pt-2 border-t border-border/60 flex flex-wrap items-center justify-between gap-2">
                   <Button
-                    variant="outline"
+                    variant={activeBranchId === branch.id ? "secondary" : "default"}
                     size="sm"
-                    onClick={() => handleOpenEdit(branch)}
-                    className="min-h-[44px] text-xs font-semibold"
+                    disabled={!branch.is_active}
+                    onClick={() => {
+                      selectBranch?.(branch.id);
+                      navigate("/dashboard");
+                    }}
+                    className={
+                      activeBranchId === branch.id
+                        ? "min-h-[44px] text-xs font-semibold"
+                        : "min-h-[44px] text-xs font-semibold bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B]"
+                    }
                   >
-                    <Edit2 className="w-3.5 h-3.5 mr-1.5" />
-                    {t("branches.editBranch")}
+                    {activeBranchId === branch.id ? "Active Branch" : "Open Branch"}
                   </Button>
-                  <Button
-                    variant={branch.is_active ? "ghost" : "outline"}
-                    size="sm"
-                    onClick={() => setDeactivateTarget(branch)}
-                    className={`min-h-[44px] text-xs font-semibold ${
-                      branch.is_active ? "text-amber-600 hover:bg-amber-50" : "text-emerald-600"
-                    }`}
-                  >
-                    <Power className="w-3.5 h-3.5 mr-1.5" />
-                    {branch.is_active ? t("branches.deactivateBranch") : "Activate"}
-                  </Button>
-                  {branches.length > 1 && (
+                  <div className="flex items-center gap-2">
                     <Button
-                      variant="ghost"
+                      variant="outline"
                       size="sm"
-                      onClick={() => setDeleteTarget(branch)}
-                      className="min-h-[44px] text-xs font-semibold text-destructive hover:bg-destructive/10"
-                      title="Delete Branch"
+                      onClick={() => handleOpenEdit(branch)}
+                      className="min-h-[44px] text-xs font-semibold"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Edit2 className="w-3.5 h-3.5 mr-1.5" />
+                      {t("branches.editBranch")}
                     </Button>
-                  )}
+                    <Button
+                      variant={branch.is_active ? "ghost" : "outline"}
+                      size="sm"
+                      onClick={() => setDeactivateTarget(branch)}
+                      className={`min-h-[44px] text-xs font-semibold ${
+                        branch.is_active ? "text-amber-600 hover:bg-amber-50" : "text-emerald-600"
+                      }`}
+                    >
+                      <Power className="w-3.5 h-3.5 mr-1.5" />
+                      {branch.is_active ? t("branches.deactivateBranch") : "Activate"}
+                    </Button>
+                    {branches.length > 1 && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setDeleteTarget(branch)}
+                        className="min-h-[44px] text-xs font-semibold text-destructive hover:bg-destructive/10"
+                        title="Delete Branch"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </Button>
+                    )}
+                  </div>
                 </div>
               )}
             </Card>

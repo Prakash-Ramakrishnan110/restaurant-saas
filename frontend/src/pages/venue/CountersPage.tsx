@@ -46,7 +46,7 @@ export interface LiveTokenItem {
 
 export const CountersPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can, activeTenant } = useAuth();
+  const { can, activeTenant, activeBranchId: globalBranchId } = useAuth();
   const canManage = can("area.manage");
 
   const [counters, setCounters] = useState<CounterItem[]>([]);
@@ -73,15 +73,19 @@ export const CountersPage: React.FC = () => {
     setLoading(true);
     setErrorMessage(null);
     try {
+      const branchQuery = globalBranchId ? { branch_id: globalBranchId } : undefined;
       const [branchRes, areaRes, ordRes, qrRes] = await Promise.all([
         apiClient.get<any>("/branches/"),
-        apiClient.get<any>("/service-areas/"),
-        ordersApi.getOrders().catch(() => ({ data: [] })),
-        apiClient.get<any>("/qr-codes/").catch(() => ({ data: { results: [] } })),
+        apiClient.get<any>("/service-areas/", { params: branchQuery }),
+        ordersApi.getOrders(branchQuery).catch(() => ({ data: [] })),
+        apiClient
+          .get<any>("/qr-codes/", { params: branchQuery })
+          .catch(() => ({ data: { results: [] } })),
       ]);
 
       const branches = branchRes.data?.results || branchRes.data || [];
-      const branchId = branches[0]?.id || "";
+      const branchId =
+        branches.find((b: any) => b.id === globalBranchId)?.id || branches[0]?.id || "";
       setActiveBranchId(branchId);
 
       const items: CounterItem[] = areaRes.data?.results || areaRes.data || [];
@@ -109,7 +113,8 @@ export const CountersPage: React.FC = () => {
 
   useEffect(() => {
     fetchData();
-  }, [activeTenant?.tenant_id]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTenant?.tenant_id, globalBranchId]);
 
   const handleOpenAdd = () => {
     setCounterName("");
