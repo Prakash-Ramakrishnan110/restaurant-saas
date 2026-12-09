@@ -269,6 +269,50 @@ class TenantViewSet(ViewSet):
                         [tenant_id_str],
                     )
 
+                # Clean up any orphaned legacy DB tables (removed apps like messaging_branchwhatsappconfig)
+                # that still hold FK constraints to tenants_tenant or tenants_branch.
+                if connection.vendor == "postgresql":
+                    known_tables = {m._meta.db_table for m in django_apps.get_models()}
+                    branch_ids = [
+                        str(bid)
+                        for bid in Branch.unscoped.filter(tenant=tenant).values_list(
+                            "id", flat=True
+                        )
+                    ]
+                    with connection.cursor() as cursor:
+                        cursor.execute(
+                            """
+                            SELECT DISTINCT tc.table_name, kcu.column_name, ccu.table_name AS ref_table
+                            FROM information_schema.table_constraints AS tc
+                            JOIN information_schema.key_column_usage AS kcu
+                              ON tc.constraint_name = kcu.constraint_name
+                              AND tc.table_schema = kcu.table_schema
+                            JOIN information_schema.constraint_column_usage AS ccu
+                              ON ccu.constraint_name = tc.constraint_name
+                              AND ccu.table_schema = tc.table_schema
+                            WHERE tc.constraint_type = 'FOREIGN KEY'
+                              AND tc.table_schema = 'public'
+                              AND ccu.table_name IN ('tenants_tenant', 'tenants_branch')
+                            """
+                        )
+                        orphaned_fks = [
+                            (tbl, col, ref_tbl)
+                            for tbl, col, ref_tbl in cursor.fetchall()
+                            if tbl not in known_tables
+                        ]
+                        for tbl, col, ref_tbl in orphaned_fks:
+                            if ref_tbl == "tenants_tenant":
+                                cursor.execute(
+                                    f'DELETE FROM "{tbl}" WHERE "{col}" = %s',
+                                    [tenant_id_str],
+                                )
+                            elif ref_tbl == "tenants_branch" and branch_ids:
+                                placeholders = ", ".join(["%s"] * len(branch_ids))
+                                cursor.execute(
+                                    f'DELETE FROM "{tbl}" WHERE "{col}" IN ({placeholders})',
+                                    branch_ids,
+                                )
+
                 # Bottom-up cleanup of all tenant-owned models so deep PROTECT chains never exhaust passes.
                 tenant_models = [
                     m
