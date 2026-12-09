@@ -48,7 +48,6 @@ class ItemVariantSerializer(serializers.ModelSerializer):
         model = ItemVariant
         fields = [
             "id",
-            "branch_id",
             "name",
             "name_ta",
             "price_paise",
@@ -63,7 +62,6 @@ class OptionSerializer(serializers.ModelSerializer):
         model = Option
         fields = [
             "id",
-            "branch_id",
             "name",
             "name_ta",
             "price_delta_paise",
@@ -81,7 +79,6 @@ class OptionGroupSerializer(serializers.ModelSerializer):
         model = OptionGroup
         fields = [
             "id",
-            "branch_id",
             "name",
             "name_ta",
             "min_select",
