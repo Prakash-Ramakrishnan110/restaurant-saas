@@ -79,7 +79,7 @@ export const VenueSettingsPage: React.FC = () => {
         setCapabilities(capRes.data);
       }
 
-      setEntitlements(entRes.data?.entitlements || {});
+      setEntitlements(entRes.data?.features || entRes.data?.entitlements || {});
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {

@@ -169,7 +169,13 @@ export const TablesPage: React.FC = () => {
       setTables(tblRes.data?.results || tblRes.data || []);
       setSections(secRes.data?.results || secRes.data || []);
       setAreas(areaRes.data?.results || areaRes.data || []);
-      setMaxTables(entRes.data?.entitlements?.max_tables ?? 50);
+      const rawTableLimit =
+        entRes.data?.limits?.max_tables?.limit !== undefined
+          ? entRes.data.limits.max_tables.limit
+          : entRes.data?.entitlements?.max_tables;
+      setMaxTables(
+        rawTableLimit === null ? 999 : typeof rawTableLimit === "number" ? rawTableLimit : 50
+      );
 
       const biz = bizRes.data;
       if (
