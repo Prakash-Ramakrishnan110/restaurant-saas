@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { Users, Receipt, TrendingUp, RefreshCw, Award } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
+import { BranchScopeToggle } from "../../components/app/BranchScopeToggle";
 import { formatRupees } from "../../utils/currency";
 import { Button } from "../../components/ui/button";
 
@@ -20,6 +22,9 @@ interface StaffReportData {
 }
 
 export const StaffReportPage: React.FC = () => {
+  const { activeBranchId, activeBranch, branches = [] } = useAuth();
+  const [branchScope, setBranchScope] = useState<"branch" | "all">("all");
+  const isAllBranches = branches.length > 1 && branchScope === "all";
   const [data, setData] = useState<StaffReportData | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -40,7 +45,11 @@ export const StaffReportPage: React.FC = () => {
 
     try {
       const res = await apiClient.get<StaffReportData>("/reports/staff/", {
-        params: { start_date: startStr, end_date: endStr },
+        params: {
+          start_date: startStr,
+          end_date: endStr,
+          ...(!isAllBranches && activeBranchId ? { branch_id: activeBranchId } : {}),
+        },
       });
       setData(res.data);
     } catch {
@@ -48,7 +57,7 @@ export const StaffReportPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [datePreset]);
+  }, [datePreset, activeBranchId, isAllBranches]);
 
   useEffect(() => {
     fetchStaffReport();
@@ -93,20 +102,28 @@ export const StaffReportPage: React.FC = () => {
       )}
 
       {/* Date Preset Selector */}
-      <div className="flex items-center gap-2">
-        {(["TODAY", "7D", "30D"] as const).map((p) => (
-          <button
-            key={p}
-            onClick={() => setDatePreset(p)}
-            className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
-              datePreset === p
-                ? "bg-[#0B1F3B] text-white border-[#0B1F3B] dark:bg-white dark:text-[#0B1F3B]"
-                : "bg-background text-muted-foreground border-border hover:bg-muted"
-            }`}
-          >
-            {p === "TODAY" ? "Today" : p === "7D" ? "Last 7 Days" : "Last 30 Days"}
-          </button>
-        ))}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          {(["TODAY", "7D", "30D"] as const).map((p) => (
+            <button
+              key={p}
+              onClick={() => setDatePreset(p)}
+              className={`px-3 py-1.5 text-xs font-semibold rounded-lg border transition-colors ${
+                datePreset === p
+                  ? "bg-[#0B1F3B] text-white border-[#0B1F3B] dark:bg-white dark:text-[#0B1F3B]"
+                  : "bg-background text-muted-foreground border-border hover:bg-muted"
+              }`}
+            >
+              {p === "TODAY" ? "Today" : p === "7D" ? "Last 7 Days" : "Last 30 Days"}
+            </button>
+          ))}
+        </div>
+        <BranchScopeToggle
+          branchScope={branchScope}
+          onChange={setBranchScope}
+          branchName={activeBranch?.name}
+          branchCount={branches.length}
+        />
       </div>
 
       {/* KPI Cards */}

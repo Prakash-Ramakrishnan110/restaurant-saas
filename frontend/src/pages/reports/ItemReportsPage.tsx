@@ -11,9 +11,14 @@ import {
 } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ordersApi, RangeReportResponse } from "../../api/orders";
+import { useAuth } from "../../context/AuthContext";
+import { BranchScopeToggle } from "../../components/app/BranchScopeToggle";
 import { formatRupees } from "../../utils/currency";
 
 export const ItemReportsPage: React.FC = () => {
+  const { activeBranchId, activeBranch, branches = [] } = useAuth();
+  const [branchScope, setBranchScope] = useState<"branch" | "all">("all");
+  const isAllBranches = branches.length > 1 && branchScope === "all";
   const [rangePreset, setRangePreset] = useState<"today" | "7d" | "30d" | "custom">("7d");
   const [startDate, setStartDate] = useState<string>(() => {
     const d = new Date();
@@ -29,7 +34,11 @@ export const ItemReportsPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await ordersApi.getRangeReport({ start_date: start, end_date: end });
+      const res = await ordersApi.getRangeReport({
+        start_date: start,
+        end_date: end,
+        branch_id: !isAllBranches && activeBranchId ? activeBranchId : undefined,
+      });
       setReport(res.data);
     } catch {
       setError("Failed to load item report data. Please check your connection.");
@@ -60,8 +69,10 @@ export const ItemReportsPage: React.FC = () => {
       setStartDate(pastStr);
       setEndDate(todayStr);
       fetchReport(pastStr, todayStr);
+    } else if (rangePreset === "custom" && startDate && endDate) {
+      fetchReport(startDate, endDate);
     }
-  }, [rangePreset]);
+  }, [rangePreset, activeBranchId, isAllBranches]);
 
   const handleCustomApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -148,6 +159,13 @@ export const ItemReportsPage: React.FC = () => {
                 Custom
               </Button>
             </div>
+            <BranchScopeToggle
+              branchScope={branchScope}
+              onChange={setBranchScope}
+              branchName={activeBranch?.name}
+              branchCount={branches.length}
+              className="ml-2"
+            />
           </div>
 
           {rangePreset === "custom" && (

@@ -19,6 +19,7 @@ import { Card } from "../../components/ui/card";
 import { Input } from "../../components/ui/input";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { useAuth } from "../../context/AuthContext";
+import { BranchScopeToggle } from "../../components/app/BranchScopeToggle";
 import { dispatchThermalPrint } from "../../utils/thermalPrint";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 import { resolveMediaUrl } from "../../native/bridge";
@@ -41,7 +42,9 @@ function getLocalDateString(offsetDays = 0): string {
 }
 
 export const InvoicesHistoryPage: React.FC = () => {
-  const { activeTenant, activeBranchId } = useAuth();
+  const { activeTenant, activeBranchId, activeBranch, branches = [] } = useAuth();
+  const [branchScope, setBranchScope] = useState<"branch" | "all">("branch");
+  const isAllBranches = branches.length > 1 && branchScope === "all";
   const [invoices, setInvoices] = useState<BillInvoice[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [searchQuery, setSearchQuery] = useState<string>("");
@@ -64,7 +67,7 @@ export const InvoicesHistoryPage: React.FC = () => {
     try {
       setLoading(true);
       const res = await ordersApi.getInvoices(
-        activeBranchId ? { branch_id: activeBranchId } : undefined
+        !isAllBranches && activeBranchId ? { branch_id: activeBranchId } : undefined
       );
       setInvoices(unwrapList<BillInvoice>(res.data));
     } catch (err) {
@@ -77,7 +80,7 @@ export const InvoicesHistoryPage: React.FC = () => {
   useEffect(() => {
     fetchInvoices();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id, activeBranchId]);
+  }, [activeTenant?.tenant_id, activeBranchId, isAllBranches]);
 
   const openRefundDialog = (inv: BillInvoice) => {
     const remainingPaise = Math.max(0, inv.total_paise - (inv.refunded_paise || 0));
@@ -173,16 +176,24 @@ export const InvoicesHistoryPage: React.FC = () => {
           </p>
         </div>
 
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={fetchInvoices}
-          disabled={loading}
-          className="min-h-[40px] text-xs font-semibold self-start sm:self-auto"
-        >
-          <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
-          Refresh Bills
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          <BranchScopeToggle
+            branchScope={branchScope}
+            onChange={setBranchScope}
+            branchName={activeBranch?.name}
+            branchCount={branches.length}
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={fetchInvoices}
+            disabled={loading}
+            className="min-h-[40px] text-xs font-semibold self-start sm:self-auto"
+          >
+            <RefreshCw className={`h-4 w-4 mr-1.5 ${loading ? "animate-spin" : ""}`} />
+            Refresh Bills
+          </Button>
+        </div>
       </div>
 
       {/* Filters */}
