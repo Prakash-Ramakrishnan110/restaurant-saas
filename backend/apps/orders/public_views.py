@@ -756,7 +756,7 @@ class PublicQROrderCreateView(APIView):
                         "Too many orders placed recently. Please wait a few minutes.",
                         status_code=429,
                     )
-                token_number = next_token(qr.branch, qr.service_area)
+                token_number = next_token(qr.branch)
 
             if ordering_mode == QROrderingMode.ORDER_WITH_APPROVAL:
                 initial_status = OrderStatus.PENDING_APPROVAL

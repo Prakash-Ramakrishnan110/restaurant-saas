@@ -561,8 +561,16 @@ export const LiveOrdersPage: React.FC = () => {
                       <div className="text-xs text-muted-foreground flex items-center gap-1.5 mt-0.5">
                         {getOrderTableLabel(ord) ? (
                           <span className="font-semibold text-foreground flex items-center gap-1">
-                            <Utensils className="h-3 w-3 text-[#FF6A00]" /> Table{" "}
-                            {getOrderTableLabel(ord)}
+                            {String(getOrderTableLabel(ord)).startsWith("Token") ? (
+                              <>
+                                <Zap className="h-3 w-3 text-[#FF6A00]" /> {getOrderTableLabel(ord)}
+                              </>
+                            ) : (
+                              <>
+                                <Utensils className="h-3 w-3 text-[#FF6A00]" /> Table{" "}
+                                {getOrderTableLabel(ord)}
+                              </>
+                            )}
                           </span>
                         ) : ord.daily_token ? (
                           <span className="font-semibold text-foreground flex items-center gap-1">
@@ -672,7 +680,9 @@ export const LiveOrdersPage: React.FC = () => {
                 </h3>
                 <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
                   {getOrderTableLabel(selectedOrder) &&
-                    `Table ${getOrderTableLabel(selectedOrder)} • `}
+                    (String(getOrderTableLabel(selectedOrder)).startsWith("Token")
+                      ? `${getOrderTableLabel(selectedOrder)} • `
+                      : `Table ${getOrderTableLabel(selectedOrder)} • `)}
                   {selectedOrder.daily_token && `Token #${selectedOrder.daily_token} • `}
                   {selectedOrder.order_type}
                 </div>
