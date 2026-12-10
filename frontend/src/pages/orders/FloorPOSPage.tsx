@@ -131,7 +131,19 @@ export const FloorPOSPage: React.FC = () => {
 
   // Data states
   const [tables, setTables] = useState<DiningTableItem[]>([]);
-  const usesTables = profileUsesTables || tables.length > 0;
+  const [posOrderMode, setPosOrderMode] = useState<"auto" | "tables" | "token">("auto");
+  const hasTablesConfigured = tables.length > 0;
+  const defaultUsesTables = profileUsesTables ? hasTablesConfigured : false;
+  const usesTables =
+    posOrderMode === "tables"
+      ? true
+      : posOrderMode === "token"
+      ? false
+      : defaultUsesTables;
+
+  useEffect(() => {
+    setPosOrderMode("auto");
+  }, [activeBranchId]);
   const [mySectionIds, setMySectionIds] = useState<string[]>([]);
   const [myShiftLabel, setMyShiftLabel] = useState<string>("");
   const [tableScope, setTableScope] = useState<"MINE" | "ALL">("MINE");
@@ -2011,16 +2023,49 @@ export const FloorPOSPage: React.FC = () => {
                   )}
                   {usesTables ? "Floor Tables" : "Counter Orders"}
                 </h2>
-                {usesTables && selectedSessionId && (
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    className="min-h-[36px] text-xs gap-1"
-                    onClick={() => setTransferModalOpen(true)}
-                  >
-                    <ArrowRightLeft className="h-3.5 w-3.5" /> Transfer
-                  </Button>
-                )}
+                <div className="flex items-center gap-1.5">
+                  {hasTablesConfigured && (
+                    <div
+                      className="inline-flex items-center rounded-md bg-muted p-0.5 border border-border"
+                      role="group"
+                      aria-label="POS order mode"
+                      data-testid="pos-mode-toggle"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setPosOrderMode("tables")}
+                        className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
+                          usesTables
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Tables
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPosOrderMode("token")}
+                        className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
+                          !usesTables
+                            ? "bg-[#FF6A00] text-white shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Token #
+                      </button>
+                    </div>
+                  )}
+                  {usesTables && selectedSessionId && (
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="min-h-[36px] text-xs gap-1"
+                      onClick={() => setTransferModalOpen(true)}
+                    >
+                      <ArrowRightLeft className="h-3.5 w-3.5" /> Transfer
+                    </Button>
+                  )}
+                </div>
               </div>
               {myShiftLabel && (
                 <div className="px-2.5 py-1 rounded bg-[#FF6A00]/10 border border-[#FF6A00]/30 text-xs font-semibold text-[#0B1F3B] dark:text-amber-200 w-fit">

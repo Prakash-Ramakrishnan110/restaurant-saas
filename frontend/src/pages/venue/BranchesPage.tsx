@@ -423,12 +423,12 @@ export const BranchesPage: React.FC = () => {
                       }}
                       className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                     >
-                      <option value="QUICK_SERVICE">Quick Service / Tea Shop / Bakery</option>
-                      <option value="CAFE">Café</option>
-                      <option value="CASUAL_DINING">Casual Dining Restaurant</option>
-                      <option value="FINE_DINING">Fine Dining</option>
-                      <option value="HOTEL_RESTAURANT">Hotel Restaurant</option>
-                      <option value="FOOD_COURT">Food Court Counter</option>
+                      <option value="QUICK_SERVICE">Quick Service / Tea Shop / Bakery (Token #)</option>
+                      <option value="CAFE">Café (Tables + Token #)</option>
+                      <option value="CASUAL_DINING">Casual Dining Restaurant (Tables + Token #)</option>
+                      <option value="FINE_DINING">Fine Dining (Tables + Token #)</option>
+                      <option value="HOTEL_RESTAURANT">Hotel Restaurant (Rooms + Tables)</option>
+                      <option value="FOOD_COURT">Food Court Counter (Token #)</option>
                     </select>
                   </div>
                   <div>
@@ -522,12 +522,12 @@ export const BranchesPage: React.FC = () => {
                   }}
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 >
-                  <option value="QUICK_SERVICE">Quick Service / Tea Shop / Bakery</option>
-                  <option value="CAFE">Café</option>
-                  <option value="CASUAL_DINING">Casual Dining Restaurant</option>
-                  <option value="FINE_DINING">Fine Dining</option>
-                  <option value="HOTEL_RESTAURANT">Hotel Restaurant</option>
-                  <option value="FOOD_COURT">Food Court Counter</option>
+                  <option value="QUICK_SERVICE">Quick Service / Tea Shop / Bakery (Token #)</option>
+                  <option value="CAFE">Café (Tables + Token #)</option>
+                  <option value="CASUAL_DINING">Casual Dining Restaurant (Tables + Token #)</option>
+                  <option value="FINE_DINING">Fine Dining (Tables + Token #)</option>
+                  <option value="HOTEL_RESTAURANT">Hotel Restaurant (Rooms + Tables)</option>
+                  <option value="FOOD_COURT">Food Court Counter (Token #)</option>
                 </select>
               </div>
               <div>
