@@ -101,9 +101,7 @@ export const CountersPage: React.FC = () => {
         ? qrs.find((q: any) => q.is_active && (q.target_type === "COUNTER" || !q.target_type)) ||
           qrs.find((q: any) => q.is_active)
         : null;
-      if (activeQr?.public_token) {
-        setTvQrToken(String(activeQr.public_token));
-      }
+      setTvQrToken(activeQr?.public_token ? String(activeQr.public_token) : "");
     } catch (err: any) {
       setErrorMessage(mapBackendErrorCode(err));
     } finally {

@@ -1754,6 +1754,7 @@ class PublicTokenTVView(APIView):
             showcase_qs = (
                 MenuItem.objects.filter(
                     tenant=tenant,
+                    branch=qr.branch,
                     is_active=True,
                     category__is_active=True,
                 )
