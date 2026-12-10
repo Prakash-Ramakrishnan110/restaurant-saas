@@ -60,8 +60,11 @@ export const LoginPage: React.FC = () => {
           if (res?.isPlatformAdmin) {
             return !path.startsWith("/admin");
           }
+          if (path.startsWith("/admin")) {
+            return true;
+          }
           if (res?.role === "WAITER" || res?.role === "CASHIER" || res?.role === "KITCHEN") {
-            if (path.startsWith("/dashboard") || path.startsWith("/admin")) return true;
+            if (path.startsWith("/dashboard")) return true;
           }
           return false;
         };
