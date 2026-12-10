@@ -243,7 +243,12 @@ export const LiveOrdersPage: React.FC = () => {
   const fetchOrders = async () => {
     try {
       setLoading(true);
-      const res = await ordersApi.getOrders(selectedDate ? { date: selectedDate } : undefined);
+      const queryParams: Record<string, string> = {};
+      if (selectedDate) queryParams.date = selectedDate;
+      if (activeBranchId) queryParams.branch_id = activeBranchId;
+      const res = await ordersApi.getOrders(
+        Object.keys(queryParams).length > 0 ? queryParams : undefined
+      );
       const fetched = unwrapList<Order>(res.data);
       const pendingApprovals = fetched.filter((o) => o.status === "PENDING_APPROVAL");
       const currentIds = new Set(pendingApprovals.map((o) => o.id));
@@ -252,7 +257,7 @@ export const LiveOrdersPage: React.FC = () => {
         const didApprove = await approvePendingBatch(pendingApprovals);
         if (didApprove) {
           const refreshed = await ordersApi.getOrders(
-            selectedDate ? { date: selectedDate } : undefined
+            Object.keys(queryParams).length > 0 ? queryParams : undefined
           );
           setOrders(unwrapList<Order>(refreshed.data));
           return;

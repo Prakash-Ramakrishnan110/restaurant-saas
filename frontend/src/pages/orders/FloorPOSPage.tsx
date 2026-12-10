@@ -773,7 +773,9 @@ export const FloorPOSPage: React.FC = () => {
       is_fired: !(holdMains && i.course === "MAIN"),
       notes: i.notes,
     }));
+    const resolvedBranchId = activeBranchId || activeTenant?.branch_ids?.[0];
     const orderPayload = {
+      ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
       table_session_id: usesTables ? resolvedSessionId : null,
       token_number: null,
       order_workflow: (usesTables ? "TABLE_SERVICE" : "COUNTER_TOKEN") as
