@@ -224,13 +224,13 @@ class PublicQRMenuView(APIView):
                 published_map = get_published_translations_map(tenant, requested_lang)
 
                 categories = list(
-                    MenuCategory.objects.filter(tenant=tenant, is_active=True)
-                    .filter(Q(branch=qr.branch) | Q(branch__isnull=True))
+                    MenuCategory.objects.filter(tenant=tenant, branch=qr.branch, is_active=True)
                     .order_by("sort_order", "name")
                 )
                 items = list(
-                    MenuItem.objects.filter(tenant=tenant, is_active=True, category__is_active=True)
-                    .filter(Q(branch=qr.branch) | Q(branch__isnull=True))
+                    MenuItem.objects.filter(
+                        tenant=tenant, branch=qr.branch, is_active=True, category__is_active=True
+                    )
                     .select_related("category")
                     .prefetch_related(
                         "variants",
@@ -1217,7 +1217,9 @@ class PublicQRReorderPreviewView(APIView):
                 vid = entry.get("variant_id")
                 opt_ids = [str(o) for o in (entry.get("option_ids") or [])]
 
-                item = MenuItem.objects.filter(tenant=tenant, id=mid, is_active=True).first()
+                item = MenuItem.objects.filter(
+                    tenant=tenant, branch=qr.branch, id=mid, is_active=True
+                ).first()
                 if not item or item.id in unavailable_ids:
                     has_changes = True
                     preview_lines.append(
