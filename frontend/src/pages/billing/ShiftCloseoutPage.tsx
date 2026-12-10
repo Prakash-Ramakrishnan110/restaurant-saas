@@ -495,9 +495,33 @@ export const ShiftCloseoutPage: React.FC = () => {
                 onClick={() =>
                   dispatchThermalPrint({
                     slipType: "Z_REPORT",
-                    title: "SHIFT Z-REPORT",
+                    title: `${activeTenant?.tenant_name || "ServeMyFood"} - SHIFT Z-REPORT`,
                     lines: [
+                      { left: "Date / Time", right: closeoutResult.timestamp },
                       { left: "Cashier", right: closeoutResult.cashier },
+                      { left: "---" },
+                      {
+                        left: "Opening Float",
+                        right: formatRupees(closeoutResult.opening_cash_paise),
+                      },
+                      {
+                        left: "Cash Sales",
+                        right: formatRupees(closeoutResult.cash_sales_paise),
+                      },
+                      {
+                        left: "UPI Sales",
+                        right: formatRupees(closeoutResult.upi_total_paise),
+                      },
+                      {
+                        left: "Card Sales",
+                        right: formatRupees(closeoutResult.card_total_paise),
+                      },
+                      {
+                        left: `Total Sales (${closeoutResult.invoices_count} bills)`,
+                        right: formatRupees(closeoutResult.total_shift_paise),
+                        bold: true,
+                      },
+                      { left: "---" },
                       {
                         left: "Expected Cash",
                         right: formatRupees(closeoutResult.expected_cash_paise),
@@ -512,7 +536,22 @@ export const ShiftCloseoutPage: React.FC = () => {
                         right: formatRupees(closeoutResult.variance_paise),
                         bold: true,
                       },
+                      ...(expenseSummary.total_paise > 0
+                        ? [
+                            { left: "---" },
+                            {
+                              left: "Daily Expenses",
+                              right: formatRupees(expenseSummary.total_paise),
+                            },
+                            {
+                              left: "Net Profit",
+                              right: formatRupees(expenseSummary.net_profit_paise),
+                              bold: true,
+                            },
+                          ]
+                        : []),
                     ],
+                    footer: ["Shift Closeout Summary", "Powered by ServeMyFood"],
                   })
                 }
                 className="h-7 text-xs gap-1"

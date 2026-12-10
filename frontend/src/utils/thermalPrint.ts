@@ -28,6 +28,107 @@ export function getThermalPrinterConfig(): ThermalPrinterConfig {
   };
 }
 
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function printThermalPopup(
+  payload: {
+    slipType: ThermalSlipType;
+    title: string;
+    lines: Array<{ left: string; right?: string; bold?: boolean }>;
+    footer?: string[];
+  },
+  paperWidthMm: string
+): boolean {
+  if (typeof window === "undefined" || typeof window.open !== "function") return false;
+  const win = window.open("", "_blank", "width=400,height=640");
+  if (!win) return false;
+
+  const widthCss = paperWidthMm === "58" ? "58mm" : "80mm";
+  const rowsHtml = payload.lines
+    .map((line) => {
+      if (line.left === "---") {
+        return `<div class="divider"></div>`;
+      }
+      const cls = line.bold ? "row bold" : "row";
+      const right = line.right !== undefined ? `<span>${escapeHtml(line.right)}</span>` : "";
+      return `<div class="${cls}"><span>${escapeHtml(line.left)}</span>${right}</div>`;
+    })
+    .join("");
+  const footerHtml = (payload.footer || [])
+    .map((f) => `<div class="footer-line">${escapeHtml(f)}</div>`)
+    .join("");
+
+  win.document.write(`<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>${escapeHtml(payload.title)}</title>
+  <style>
+    @page { size: ${widthCss} auto; margin: 3mm; }
+    * { box-sizing: border-box; }
+    body {
+      width: ${widthCss};
+      margin: 0 auto;
+      padding: 4mm 3mm;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      color: #000;
+      background: #fff;
+    }
+    .title {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 800;
+      margin-bottom: 6px;
+      text-transform: uppercase;
+    }
+    .divider {
+      border-top: 1px dashed #000;
+      margin: 6px 0;
+    }
+    .row {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      margin: 2px 0;
+    }
+    .row.bold {
+      font-weight: 800;
+      font-size: 12px;
+    }
+    .footer {
+      margin-top: 8px;
+      text-align: center;
+      font-size: 10px;
+    }
+    .footer-line { margin: 2px 0; }
+  </style>
+</head>
+<body>
+  <div class="title">${escapeHtml(payload.title)}</div>
+  <div class="divider"></div>
+  ${rowsHtml}
+  ${footerHtml ? `<div class="divider"></div><div class="footer">${footerHtml}</div>` : ""}
+  <script>
+    window.onload = function() {
+      window.focus();
+      window.print();
+      setTimeout(function() { window.close(); }, 300);
+    };
+  </script>
+</body>
+</html>`);
+  win.document.close();
+  return true;
+}
+
 export async function dispatchThermalPrint(payload: {
   slipType: ThermalSlipType;
   title: string;
@@ -60,14 +161,18 @@ export async function dispatchThermalPrint(payload: {
     } catch {
       clearTimeout(timer);
     }
-    if (typeof window !== "undefined" && typeof window.print === "function") {
-      window.print();
+    if (!printThermalPopup(payload, cfg.paperWidth)) {
+      if (typeof window !== "undefined" && typeof window.print === "function") {
+        window.print();
+      }
     }
     return { method: "BROWSER", fallbackUsed: true };
   }
 
-  if (typeof window !== "undefined" && typeof window.print === "function") {
-    window.print();
+  if (!printThermalPopup(payload, cfg.paperWidth)) {
+    if (typeof window !== "undefined" && typeof window.print === "function") {
+      window.print();
+    }
   }
   return { method: "BROWSER", fallbackUsed: false };
 }
