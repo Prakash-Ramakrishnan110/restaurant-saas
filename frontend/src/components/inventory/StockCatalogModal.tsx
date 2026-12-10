@@ -17,6 +17,7 @@ import {
   Wheat,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 import { Button } from "../ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Input } from "../ui/input";
@@ -77,6 +78,7 @@ export const StockCatalogModal: React.FC<StockCatalogModalProps> = ({
   existingItemNames,
   onAdded,
 }) => {
+  const { activeBranchId } = useAuth();
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
   const [business, setBusiness] = useState("");
@@ -164,6 +166,7 @@ export const StockCatalogModal: React.FC<StockCatalogModalProps> = ({
     try {
       await apiClient.post(`/inventory/catalog/${encodeURIComponent(item.code)}/add/`, {
         reorder_level: numericReorder,
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
       });
       setJustAddedCodes((prev) => ({ ...prev, [item.code]: true }));
       await onAdded();

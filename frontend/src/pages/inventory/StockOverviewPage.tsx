@@ -188,6 +188,7 @@ export const StockOverviewPage: React.FC = () => {
         category: newCategory,
         reorder_level: newReorder || "0",
         par_level: newPar || "0",
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
       });
       setShowAddModal(false);
       setNewName("");

@@ -201,7 +201,8 @@ class SupplierViewSet(CostAwareModelViewSet):
                 "NO_TENANT_CONTEXT", "Active tenant context required.", status_code=400
             )
         _check_inventory_entitlement(tenant)
-        obj = serializer.save(tenant=tenant)
+        branch = _resolve_branch(self.request)
+        obj = serializer.save(tenant=tenant, branch=branch)
         log_audit_event(
             action="inventory.supplier.create",
             entity_type="Supplier",
@@ -294,6 +295,8 @@ class InventoryItemViewSet(CostAwareModelViewSet):
                 ),
             )
         )
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
         category = self.request.query_params.get("category")
         item_type = self.request.query_params.get("item_type")
         search = self.request.query_params.get("search")
@@ -321,7 +324,8 @@ class InventoryItemViewSet(CostAwareModelViewSet):
                 "INVALID_REFERENCE", "Invalid reference identifier.", status_code=400
             )
 
-        obj = serializer.save(tenant=tenant)
+        branch = _resolve_branch(self.request)
+        obj = serializer.save(tenant=tenant, branch=branch)
         log_audit_event(
             action="inventory.item.create",
             entity_type="InventoryItem",
@@ -1300,8 +1304,11 @@ class StockCatalogAddToInventoryView(APIView):
             raise BusinessRuleError("NOT_FOUND", "Stock catalog item not found.", status_code=404)
 
         tenant = request.tenant
+        branch = _resolve_branch(request)
         name = str(entry["name"])[:200]
-        existing = InventoryItem.objects.filter(tenant=tenant, name__iexact=name).first()
+        existing = InventoryItem.objects.filter(
+            tenant=tenant, branch=branch, name__iexact=name
+        ).first()
         if existing:
             return Response(
                 InventoryItemSerializer(existing).data,
@@ -1336,6 +1343,7 @@ class StockCatalogAddToInventoryView(APIView):
 
         item = InventoryItem.objects.create(
             tenant=tenant,
+            branch=branch,
             name=name,
             name_ta=str(entry.get("name_ta") or "")[:200],
             item_type=entry["inventory_item_type"],

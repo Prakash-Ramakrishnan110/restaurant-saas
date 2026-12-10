@@ -761,6 +761,7 @@ def apply_stock_paste(
         clean_name = row["name"].lstrip("'").strip()
         item, created = InventoryItem.objects.get_or_create(
             tenant=branch.tenant,
+            branch=branch,
             name=clean_name,
             defaults={
                 "base_unit": row["base_unit"],

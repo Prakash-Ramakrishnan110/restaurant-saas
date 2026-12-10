@@ -99,13 +99,26 @@ class InventoryItem(TenantOwnedModel):
         decimal_places=3,
         default=Decimal("1.000"),
     )
+    branch = models.ForeignKey(
+        "tenants.Branch",
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="inventory_items",
+    )
 
     class Meta:
         ordering = ["name"]
         constraints = [
             models.UniqueConstraint(
                 fields=["tenant", "name"],
-                name="unique_tenant_inventory_item_name",
+                condition=Q(branch__isnull=True),
+                name="unique_tenant_inventory_item_name_shared",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant", "branch", "name"],
+                condition=Q(branch__isnull=False),
+                name="unique_tenant_branch_inventory_item_name",
             ),
             models.CheckConstraint(
                 condition=Q(reorder_level__gte=Decimal("0")),

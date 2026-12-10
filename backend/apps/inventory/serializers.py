@@ -60,6 +60,7 @@ class SupplierSerializer(CostAwareModelSerializer):
         model = Supplier
         fields = [
             "id",
+            "branch_id",
             "name",
             "contact_person",
             "phone",
@@ -70,7 +71,7 @@ class SupplierSerializer(CostAwareModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "branch_id", "created_at", "updated_at"]
 
 
 class UnitConversionSerializer(serializers.ModelSerializer):
@@ -99,6 +100,7 @@ class InventoryItemSerializer(CostAwareModelSerializer):
         model = InventoryItem
         fields = [
             "id",
+            "branch_id",
             "name",
             "name_ta",
             "item_type",
@@ -122,7 +124,7 @@ class InventoryItemSerializer(CostAwareModelSerializer):
             "created_at",
             "updated_at",
         ]
-        read_only_fields = ["id", "created_at", "updated_at"]
+        read_only_fields = ["id", "branch_id", "created_at", "updated_at"]
 
     def _qty(self, obj: InventoryItem) -> Decimal:
         annotated = getattr(obj, "annotated_quantity", None)
