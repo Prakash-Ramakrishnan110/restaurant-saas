@@ -280,6 +280,7 @@ def list_translatable_entries(
     tenant: Any,
     language: str,
     status_filter: str = "",
+    branch_id: Any = None,
 ) -> list[dict[str, Any]]:
     """Collects all translatable entities for a tenant and joins MenuTranslation rows."""
     existing_map: dict[tuple[str, str, str], MenuTranslation] = {
@@ -332,12 +333,22 @@ def list_translatable_entries(
             }
         )
 
-    for cat in MenuCategory.objects.filter(tenant=tenant).order_by("sort_order", "name"):
+    cat_qs = MenuCategory.objects.filter(tenant=tenant)
+    item_qs = MenuItem.objects.filter(tenant=tenant)
+    if branch_id:
+        try:
+            parsed_bid = uuid.UUID(str(branch_id))
+            cat_qs = cat_qs.filter(branch_id=parsed_bid)
+            item_qs = item_qs.filter(branch_id=parsed_bid)
+        except (ValueError, TypeError):
+            pass
+
+    for cat in cat_qs.order_by("sort_order", "name"):
         _append(
             MenuTranslation.EntityType.CATEGORY, cat.id, "name", cat.name, f"Category: {cat.name}"
         )
 
-    for item in MenuItem.objects.filter(tenant=tenant).order_by("sort_order", "name"):
+    for item in item_qs.order_by("sort_order", "name"):
         _append(MenuTranslation.EntityType.ITEM, item.id, "name", item.name, f"Item: {item.name}")
         _append(
             MenuTranslation.EntityType.ITEM,

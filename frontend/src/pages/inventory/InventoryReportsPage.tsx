@@ -16,7 +16,7 @@ const TABS: Array<{ id: ReportTab; label: string }> = [
 ];
 
 export const InventoryReportsPage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canSeeCosts = can("inventory.costs");
 
   const [tab, setTab] = useState<ReportTab>("stock-on-hand");
@@ -31,6 +31,7 @@ export const InventoryReportsPage: React.FC = () => {
       const params: Record<string, string> = {};
       if (dateFrom) params.date_from = dateFrom;
       if (dateTo) params.date_to = dateTo;
+      if (activeBranchId) params.branch_id = activeBranchId;
       const res = await apiClient.get<Record<string, unknown>>(`/inventory/reports/${tab}/`, {
         params,
       });
@@ -40,7 +41,7 @@ export const InventoryReportsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [tab, dateFrom, dateTo]);
+  }, [tab, dateFrom, dateTo, activeBranchId]);
 
   useEffect(() => {
     fetchReport();
@@ -50,6 +51,7 @@ export const InventoryReportsPage: React.FC = () => {
     const params: Record<string, string> = { export: "csv" };
     if (dateFrom) params.date_from = dateFrom;
     if (dateTo) params.date_to = dateTo;
+    if (activeBranchId) params.branch_id = activeBranchId;
     const res = await apiClient.get(`/inventory/reports/${tab}/`, {
       params,
       responseType: "blob",

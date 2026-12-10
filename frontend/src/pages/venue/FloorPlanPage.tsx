@@ -38,7 +38,7 @@ export interface FloorTable {
 
 export const FloorPlanPage: React.FC = () => {
   const { t } = useTranslation();
-  const { can, activeTenant } = useAuth();
+  const { can, activeTenant, activeBranchId } = useAuth();
   const canUpdateStatus = can("table.status_update");
 
   const [sections, setSections] = useState<any[]>([]);
@@ -56,16 +56,15 @@ export const FloorPlanPage: React.FC = () => {
     setLoading(true);
     setErrorMessage(null);
     try {
+      const params = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [secRes, tblRes] = await Promise.all([
-        apiClient.get<any>("/sections/"),
-        apiClient.get<any>("/tables/"),
+        apiClient.get<any>("/sections/", { params }),
+        apiClient.get<any>("/tables/", { params }),
       ]);
 
       const secList = secRes.data?.results || secRes.data || [];
       setSections(secList);
-      if (secList.length > 0 && !selectedSectionId) {
-        setSelectedSectionId(secList[0].id);
-      }
+      setSelectedSectionId(secList.length > 0 ? secList[0].id : "");
 
       const allTables: FloorTable[] = tblRes.data?.results || tblRes.data || [];
       setTables(allTables.filter((t) => t.is_active));
@@ -79,7 +78,7 @@ export const FloorPlanPage: React.FC = () => {
   useEffect(() => {
     fetchData();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeTenant?.tenant_id]);
+  }, [activeTenant?.tenant_id, activeBranchId]);
 
   const activeSectionTables = tables.filter(
     (t) => !selectedSectionId || t.section?.id === selectedSectionId

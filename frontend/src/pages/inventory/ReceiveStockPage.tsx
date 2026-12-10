@@ -27,7 +27,7 @@ interface ReceiptRow {
 }
 
 export const ReceiveStockPage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canSeeCosts = can("inventory.costs");
 
   const [items, setItems] = useState<InvItem[]>([]);
@@ -47,10 +47,11 @@ export const ReceiveStockPage: React.FC = () => {
 
   const fetchData = useCallback(async () => {
     try {
+      const branchParams = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [itRes, supRes, recRes] = await Promise.all([
-        apiClient.get<ListResponse<InvItem>>("/inventory/items/"),
+        apiClient.get<ListResponse<InvItem>>("/inventory/items/", { params: branchParams }),
         apiClient.get<ListResponse<SupplierRow>>("/inventory/suppliers/"),
-        apiClient.get<ListResponse<ReceiptRow>>("/inventory/receipts/"),
+        apiClient.get<ListResponse<ReceiptRow>>("/inventory/receipts/", { params: branchParams }),
       ]);
       const itList = unwrapList(itRes.data);
       setItems(itList);
@@ -63,7 +64,7 @@ export const ReceiveStockPage: React.FC = () => {
     } catch {
       setError("Failed to load receiving data.");
     }
-  }, [selectedItemId]);
+  }, [selectedItemId, activeBranchId]);
 
   useEffect(() => {
     fetchData();

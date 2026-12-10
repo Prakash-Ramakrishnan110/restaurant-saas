@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import { Globe, CheckCircle2, AlertCircle, Sparkles, Send } from "lucide-react";
 import { apiClient } from "../../api/client";
+import { useAuth } from "../../context/AuthContext";
 import { Button } from "../../components/ui/button";
 import { Input } from "../../components/ui/input";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
@@ -27,6 +28,7 @@ interface TranslationEntry {
 }
 
 export const MenuTranslationsPage: React.FC = () => {
+  const { activeBranchId } = useAuth();
   const [language, setLanguage] = useState<string>("ta");
   const [statusFilter, setStatusFilter] = useState<string>("ALL");
   const [languages, setLanguages] = useState<LanguageSpec[]>([]);
@@ -59,6 +61,7 @@ export const MenuTranslationsPage: React.FC = () => {
         params: {
           language,
           ...(statusFilter !== "ALL" ? { status: statusFilter } : {}),
+          ...(activeBranchId ? { branch_id: activeBranchId } : {}),
         },
       });
       const available = Boolean(res.data.provider_available);
@@ -92,7 +95,7 @@ export const MenuTranslationsPage: React.FC = () => {
             );
             const refreshed = await apiClient.get<{ entries: TranslationEntry[] }>(
               "/menu/translations/",
-              { params: { language } }
+              { params: { language, ...(activeBranchId ? { branch_id: activeBranchId } : {}) } }
             );
             list = refreshed.data.entries || list;
           }
@@ -114,7 +117,7 @@ export const MenuTranslationsPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [language, statusFilter]);
+  }, [language, statusFilter, activeBranchId]);
 
   useEffect(() => {
     void fetchTranslations();

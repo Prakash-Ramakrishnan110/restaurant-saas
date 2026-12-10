@@ -76,7 +76,16 @@ def _resolve_tenant_branch_id(request: Any, tenant: Any) -> uuid.UUID | None:
         or request.query_params.get("branch")
     )
     if not raw:
-        return None
+        return (
+            Branch.unscoped.filter(tenant=tenant, is_active=True)
+            .order_by("created_at")
+            .values_list("id", flat=True)
+            .first()
+            or Branch.unscoped.filter(tenant=tenant)
+            .order_by("created_at")
+            .values_list("id", flat=True)
+            .first()
+        )
     try:
         parsed = uuid.UUID(str(raw))
     except (ValueError, TypeError):
@@ -112,7 +121,7 @@ class MenuCategoryViewSet(viewsets.ModelViewSet):
         if branch_id:
             try:
                 bid = uuid.UUID(branch_id)
-                qs = qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+                qs = qs.filter(branch_id=bid)
             except (ValueError, TypeError):
                 pass
         return qs
@@ -233,7 +242,7 @@ class MenuItemViewSet(viewsets.ModelViewSet):
         if branch_id:
             try:
                 bid = uuid.UUID(branch_id)
-                qs = qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+                qs = qs.filter(branch_id=bid)
             except (ValueError, TypeError):
                 pass
 
@@ -680,7 +689,7 @@ class FullMenuView(APIView):
         if branch_id:
             try:
                 bid = uuid.UUID(branch_id)
-                cat_qs = cat_qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+                cat_qs = cat_qs.filter(branch_id=bid)
             except (ValueError, TypeError):
                 pass
         categories = list(cat_qs.order_by("sort_order", "name"))
@@ -691,7 +700,7 @@ class FullMenuView(APIView):
         if branch_id:
             try:
                 bid = uuid.UUID(branch_id)
-                item_qs = item_qs.filter(Q(branch_id=bid) | Q(branch__isnull=True))
+                item_qs = item_qs.filter(branch_id=bid)
             except (ValueError, TypeError):
                 pass
         items = list(
@@ -974,7 +983,12 @@ class MenuTranslationView(APIView):
                 "INVALID_LANGUAGE", f"Unsupported language '{language}'.", status_code=400
             )
 
-        entries = list_translatable_entries(request.tenant, language, status_filter=status_filter)
+        branch_id = (
+            request.query_params.get("branch_id") or request.query_params.get("branch") or None
+        )
+        entries = list_translatable_entries(
+            request.tenant, language, status_filter=status_filter, branch_id=branch_id
+        )
         provider = get_translation_provider()
         return Response(
             {

@@ -25,7 +25,7 @@ interface StockCountRow {
 }
 
 export const StockCountsPage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canApprove = can("inventory.approve");
 
   const [counts, setCounts] = useState<StockCountRow[]>([]);
@@ -38,7 +38,9 @@ export const StockCountsPage: React.FC = () => {
 
   const fetchCounts = useCallback(async () => {
     try {
-      const res = await apiClient.get<ListResponse<StockCountRow>>("/inventory/counts/");
+      const res = await apiClient.get<ListResponse<StockCountRow>>("/inventory/counts/", {
+        params: activeBranchId ? { branch_id: activeBranchId } : undefined,
+      });
       const list = unwrapList(res.data);
       setCounts(list);
       if (activeCount) {
@@ -48,7 +50,7 @@ export const StockCountsPage: React.FC = () => {
     } catch {
       setError("Failed to load stock counts.");
     }
-  }, [activeCount]);
+  }, [activeCount, activeBranchId]);
 
   useEffect(() => {
     fetchCounts();
@@ -61,6 +63,7 @@ export const StockCountsPage: React.FC = () => {
       const res = await apiClient.post<StockCountRow>("/inventory/counts/", {
         count_type: "FULL",
         is_blind: isBlind,
+        ...(activeBranchId ? { branch_id: activeBranchId } : {}),
       });
       setActiveCount(res.data);
       const initial: Record<string, string> = {};

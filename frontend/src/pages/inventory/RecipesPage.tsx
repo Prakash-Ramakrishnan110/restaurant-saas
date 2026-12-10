@@ -37,7 +37,7 @@ interface InvItemOption {
 }
 
 export const RecipesPage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canManage = can("inventory.manage");
   const canSeeCosts = can("inventory.costs");
 
@@ -54,22 +54,27 @@ export const RecipesPage: React.FC = () => {
 
   const fetchData = useCallback(async () => {
     try {
+      const branchParams = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [recRes, menuRes, invRes] = await Promise.all([
-        apiClient.get<ListResponse<RecipeRow>>("/inventory/recipes/"),
-        apiClient.get<ListResponse<MenuItemOption>>("/menu/items/"),
-        apiClient.get<ListResponse<InvItemOption>>("/inventory/items/"),
+        apiClient.get<ListResponse<RecipeRow>>("/inventory/recipes/", { params: branchParams }),
+        apiClient.get<ListResponse<MenuItemOption>>("/menu/items/", { params: branchParams }),
+        apiClient.get<ListResponse<InvItemOption>>("/inventory/items/", { params: branchParams }),
       ]);
       setRecipes(unwrapList(recRes.data));
       const mList = unwrapList(menuRes.data);
       const iList = unwrapList(invRes.data);
       setMenuItems(mList);
       setInvItems(iList);
-      if (mList.length > 0) setSelectedMenuId((prev) => prev || mList[0].id);
-      if (iList.length > 0) setSelectedIngId((prev) => prev || iList[0].id);
+      setSelectedMenuId((prev) =>
+        prev && mList.some((m) => m.id === prev) ? prev : mList[0]?.id || ""
+      );
+      setSelectedIngId((prev) =>
+        prev && iList.some((i) => i.id === prev) ? prev : iList[0]?.id || ""
+      );
     } catch {
       setError("Failed to load recipes.");
     }
-  }, []);
+  }, [activeBranchId]);
 
   useEffect(() => {
     fetchData();

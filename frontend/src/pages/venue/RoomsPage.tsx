@@ -12,6 +12,7 @@ import {
 import { useNavigate } from "react-router-dom";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
+import { useAuth } from "../../context/AuthContext";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
 import { ConfirmDialog } from "../../components/ui/confirm-dialog";
@@ -33,6 +34,7 @@ interface RoomTable {
 
 export const RoomsPage: React.FC = () => {
   const navigate = useNavigate();
+  const { activeBranchId } = useAuth();
   const [rooms, setRooms] = useState<RoomTable[]>([]);
   const [sections, setSections] = useState<Section[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -54,18 +56,17 @@ export const RoomsPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
+      const params = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [secRes, tablesRes] = await Promise.all([
-        apiClient.get<ListResponse<Section>>("/sections/"),
-        apiClient.get<ListResponse<RoomTable>>("/tables/"),
+        apiClient.get<ListResponse<Section>>("/sections/", { params }),
+        apiClient.get<ListResponse<RoomTable>>("/tables/", { params }),
       ]);
 
       const secList = unwrapList(secRes.data);
       const allTables = unwrapList(tablesRes.data);
 
       setSections(secList);
-      if (secList.length > 0 && !newRoomSection) {
-        setNewRoomSection(secList[0].id);
-      }
+      setNewRoomSection(secList.length > 0 ? secList[0].id : "");
 
       // Filter only room type tables or tables with Room prefix
       const roomTables = allTables.filter(
@@ -77,7 +78,7 @@ export const RoomsPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, [newRoomSection]);
+  }, [activeBranchId]);
 
   useEffect(() => {
     fetchData();

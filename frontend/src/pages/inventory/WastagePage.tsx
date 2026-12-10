@@ -42,7 +42,7 @@ const REASONS = [
 ];
 
 export const WastagePage: React.FC = () => {
-  const { can } = useAuth();
+  const { can, activeBranchId } = useAuth();
   const canSeeCosts = can("inventory.costs");
 
   const [items, setItems] = useState<InvItem[]>([]);
@@ -58,10 +58,13 @@ export const WastagePage: React.FC = () => {
 
   const fetchData = useCallback(async () => {
     try {
+      const branchParams = activeBranchId ? { branch_id: activeBranchId } : undefined;
       const [itRes, logRes, repRes] = await Promise.all([
-        apiClient.get<ListResponse<InvItem>>("/inventory/items/"),
-        apiClient.get<ListResponse<WasteMovement>>("/inventory/wastage/"),
-        apiClient.get<{ by_reason: WasteReasonRow[] }>("/inventory/reports/wastage/"),
+        apiClient.get<ListResponse<InvItem>>("/inventory/items/", { params: branchParams }),
+        apiClient.get<ListResponse<WasteMovement>>("/inventory/wastage/", { params: branchParams }),
+        apiClient.get<{ by_reason: WasteReasonRow[] }>("/inventory/reports/wastage/", {
+          params: branchParams,
+        }),
       ]);
       const itList = unwrapList(itRes.data);
       setItems(itList);
@@ -71,7 +74,7 @@ export const WastagePage: React.FC = () => {
     } catch {
       setError("Failed to load wastage records.");
     }
-  }, [itemId]);
+  }, [itemId, activeBranchId]);
 
   useEffect(() => {
     fetchData();
