@@ -166,7 +166,7 @@ export const FloorPOSPage: React.FC = () => {
   // Selection states
   const [selectedTable, setSelectedTable] = useState<DiningTableItem | null>(null);
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
-  const [counterToken, setCounterToken] = useState<number>(101);
+  const [counterToken, setCounterToken] = useState<number>(1);
   const [lastTokenSlipOrder, setLastTokenSlipOrder] = useState<TokenSlipOrderData | null>(null);
   const [tokenSlipOpen, setTokenSlipOpen] = useState<boolean>(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("ALL");
@@ -400,9 +400,13 @@ export const FloorPOSPage: React.FC = () => {
       setQrTableLabels(qrLabels);
       setReadyTableLabels(readyLabels);
       setAllOrdersList(ordData);
-      setCounterOrdersToday(
-        ordData.filter((o: any) => o.order_workflow === "COUNTER_TOKEN").slice(0, 30)
-      );
+      const todayCounterOrders = ordData.filter((o: any) => o.order_workflow === "COUNTER_TOKEN");
+      setCounterOrdersToday(todayCounterOrders.slice(0, 30));
+      const maxTokenToday = todayCounterOrders.reduce((max: number, o: any) => {
+        const tn = Number(o.token_number || 0);
+        return tn > max ? tn : max;
+      }, 0);
+      setCounterToken(maxTokenToday > 0 ? maxTokenToday + 1 : 1);
       void ordersApi
         .getTopMenuItems(activeBranchId || activeTenant.branch_ids?.[0])
         .then((topRes) => {
