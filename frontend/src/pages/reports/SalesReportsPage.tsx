@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { TrendingUp, Calendar, RefreshCw } from "lucide-react";
+import { TrendingUp, Calendar, RefreshCw, GitBranch } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import {
   Card,
@@ -11,9 +11,14 @@ import {
 } from "../../components/ui/card";
 import { Skeleton } from "../../components/ui/skeleton";
 import { ordersApi, RangeReportResponse } from "../../api/orders";
+import { useAuth } from "../../context/AuthContext";
 import { formatRupees } from "../../utils/currency";
 
 export const SalesReportsPage: React.FC = () => {
+  const { activeBranchId, activeBranch, branches = [] } = useAuth();
+  const hasMultipleBranches = branches.length > 1;
+  const [branchScope, setBranchScope] = useState<"branch" | "all">("all");
+  const isAllBranches = !hasMultipleBranches ? false : branchScope === "all";
   const [rangePreset, setRangePreset] = useState<"today" | "7d" | "30d" | "custom">("7d");
   const [startDate, setStartDate] = useState<string>(() => {
     const d = new Date();
@@ -29,7 +34,11 @@ export const SalesReportsPage: React.FC = () => {
     setIsLoading(true);
     setError(null);
     try {
-      const res = await ordersApi.getRangeReport({ start_date: start, end_date: end });
+      const res = await ordersApi.getRangeReport({
+        start_date: start,
+        end_date: end,
+        branch_id: !isAllBranches && activeBranchId ? activeBranchId : undefined,
+      });
       setReport(res.data);
     } catch {
       setError("Failed to load sales report data. Please check your connection.");
@@ -60,8 +69,10 @@ export const SalesReportsPage: React.FC = () => {
       setStartDate(pastStr);
       setEndDate(todayStr);
       fetchReport(pastStr, todayStr);
+    } else if (rangePreset === "custom" && startDate && endDate) {
+      fetchReport(startDate, endDate);
     }
-  }, [rangePreset]);
+  }, [rangePreset, activeBranchId, isAllBranches]);
 
   const handleCustomApply = (e: React.FormEvent) => {
     e.preventDefault();
@@ -150,6 +161,33 @@ export const SalesReportsPage: React.FC = () => {
                 Custom
               </Button>
             </div>
+            {hasMultipleBranches && (
+              <div className="inline-flex items-center rounded-lg bg-muted p-0.5 border border-border ml-auto md:ml-2">
+                <button
+                  type="button"
+                  onClick={() => setBranchScope("branch")}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors ${
+                    !isAllBranches
+                      ? "bg-background text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  {activeBranch?.name || "This Branch"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBranchScope("all")}
+                  className={`px-2.5 py-1 text-xs font-bold rounded-md transition-colors flex items-center gap-1 ${
+                    isAllBranches
+                      ? "bg-[#FF6A00] text-white shadow-sm"
+                      : "text-muted-foreground hover:text-foreground"
+                  }`}
+                >
+                  <GitBranch className="h-3 w-3" />
+                  All Branches ({branches.length})
+                </button>
+              </div>
+            )}
           </div>
 
           {rangePreset === "custom" && (

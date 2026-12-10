@@ -20,6 +20,7 @@ import {
   Tent,
   Zap,
   Boxes,
+  GitBranch,
 } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import {
@@ -125,6 +126,18 @@ interface StockHealthResponse {
   };
 }
 
+interface OutletTodayMetric {
+  branch_id: string;
+  name: string;
+  venue_profile?: string;
+  orders_count?: number;
+  invoices_count: number;
+  total_sales_paise: number;
+  gross_sales_paise?: number;
+  net_sales_paise?: number;
+  average_ticket_paise?: number;
+}
+
 export function getUsageMeterColor(
   percentage: number,
   isOverLimit?: boolean
@@ -139,9 +152,27 @@ export function getUsageMeterColor(
 }
 
 export const DashboardPage: React.FC = () => {
-  const { user, activeTenant, activeRole, activeBranchId, activeBranch } = useAuth();
+  const { user, activeTenant, activeRole, activeBranchId, activeBranch, branches = [], selectBranch } = useAuth();
   const navigate = useNavigate();
   const currentRole = activeTenant?.role || activeRole;
+  const hasMultipleBranches = branches.length > 1;
+  const [branchScope, setBranchScope] = useState<"branch" | "all">(() => {
+    try {
+      return localStorage.getItem("servemyfood_dashboard_scope") === "all" ? "all" : "branch";
+    } catch {
+      return "branch";
+    }
+  });
+  const isAllBranches = hasMultipleBranches && branchScope === "all";
+
+  const handleBranchScopeChange = (scope: "branch" | "all") => {
+    setBranchScope(scope);
+    try {
+      localStorage.setItem("servemyfood_dashboard_scope", scope);
+    } catch {
+      // ignore storage errors
+    }
+  };
 
   useEffect(() => {
     if (user?.is_platform_admin) {
@@ -228,6 +259,7 @@ export const DashboardPage: React.FC = () => {
   const [occupancy, setOccupancy] = useState<TableOccupancy | null>(null);
   const [delayedTickets, setDelayedTickets] = useState<KDSTicket[]>([]);
   const [stockHealth, setStockHealth] = useState<StockHealthResponse | null>(null);
+  const [outletBreakdown, setOutletBreakdown] = useState<OutletTodayMetric[]>([]);
   const [waiterCallActive, setWaiterCallActive] = useState<{
     id: string;
     target: string;
@@ -255,15 +287,21 @@ export const DashboardPage: React.FC = () => {
     const fetchDashboardData = async () => {
       setLoading(true);
       try {
-        const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
-        const [entRes, onbRes, reportRes, tablesRes, kdsRes, stockHealthRes] =
+        const branchQuery = !isAllBranches && activeBranchId ? { branch_id: activeBranchId } : undefined;
+        const todayStr = new Date().toISOString().split("T")[0];
+        const [entRes, onbRes, reportRes, tablesRes, kdsRes, stockHealthRes, outletsRes] =
           await Promise.allSettled([
             apiClient.get<EntitlementsResponse>("/entitlements/"),
             apiClient.get<OnboardingResponse>("/onboarding/status/"),
             ordersApi.getTodayReport(branchQuery),
             apiClient.get<any>("/tables/", { params: branchQuery }),
-            ordersApi.getKDSTickets(undefined, activeBranchId || undefined),
+            ordersApi.getKDSTickets(undefined, !isAllBranches ? activeBranchId || undefined : undefined),
             apiClient.get<StockHealthResponse>("/inventory/health/"),
+            isAllBranches
+              ? apiClient.get<{ outlets?: OutletTodayMetric[] }>("/reports/outlets/", {
+                  params: { start_date: todayStr, end_date: todayStr },
+                })
+              : Promise.resolve({ data: { outlets: [] } }),
           ]);
 
         if (isMounted) {
@@ -319,6 +357,12 @@ export const DashboardPage: React.FC = () => {
           if (stockHealthRes.status === "fulfilled") {
             setStockHealth(stockHealthRes.value.data);
           }
+
+          if (outletsRes.status === "fulfilled") {
+            setOutletBreakdown(outletsRes.value.data?.outlets || []);
+          } else {
+            setOutletBreakdown([]);
+          }
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -332,7 +376,7 @@ export const DashboardPage: React.FC = () => {
       isMounted = false;
       clearInterval(interval);
     };
-  }, [user, activeTenant?.tenant_id, activeBranchId, liveSyncTick]);
+  }, [user, activeTenant?.tenant_id, activeBranchId, isAllBranches, liveSyncTick]);
 
   const ONBOARDING_STEPS = [
     { key: "business_profile", label: "Business Profile", path: "/settings/venue" },
@@ -368,13 +412,38 @@ export const DashboardPage: React.FC = () => {
 
     return (
       <div className="space-y-4 pb-24" data-testid="native-manager-home">
-        <div className="space-y-0.5">
-          <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
-            {activeTenant?.tenant_name || "ServeMyFood"}
-          </p>
-          <h1 className="text-[20px] font-extrabold text-foreground">
-            {getTimeGreeting()}, {user?.full_name?.split(" ")[0] || "Manager"}
-          </h1>
+        <div className="flex items-start justify-between gap-2">
+          <div className="space-y-0.5">
+            <p className="text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              {activeTenant?.tenant_name || "ServeMyFood"}
+              {isAllBranches ? ` · All ${branches.length} Branches` : activeBranch?.name ? ` · ${activeBranch.name}` : ""}
+            </p>
+            <h1 className="text-[20px] font-extrabold text-foreground">
+              {getTimeGreeting()}, {user?.full_name?.split(" ")[0] || "Manager"}
+            </h1>
+          </div>
+          {hasMultipleBranches && (
+            <div className="inline-flex rounded-lg bg-muted p-0.5 border border-border shrink-0">
+              <button
+                type="button"
+                onClick={() => handleBranchScopeChange("branch")}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-colors ${
+                  !isAllBranches ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                }`}
+              >
+                This Branch
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBranchScopeChange("all")}
+                className={`px-2.5 py-1 text-[11px] font-bold rounded-md transition-colors ${
+                  isAllBranches ? "bg-background text-foreground shadow-sm" : "text-muted-foreground"
+                }`}
+              >
+                All ({branches.length})
+              </button>
+            </div>
+          )}
         </div>
 
         {!todayReport && !loading ? (
@@ -437,7 +506,11 @@ export const DashboardPage: React.FC = () => {
         <div>
           <span className="text-xs font-bold text-[#0B1F3B] dark:text-[#FF6A00] uppercase tracking-wider">
             {activeTenant?.tenant_name || "Restaurant SaaS"}
-            {activeBranch?.name ? ` · ${activeBranch.name}` : ""}
+            {isAllBranches
+              ? ` · All ${branches.length} Branches Combined`
+              : activeBranch?.name
+              ? ` · ${activeBranch.name}`
+              : ""}
           </span>
           <h1 className="text-2xl sm:text-3xl font-extrabold font-heading text-foreground mt-0.5">
             {getTimeGreeting()}, {user?.full_name?.split(" ")[0] || "Chef"}!
@@ -447,7 +520,41 @@ export const DashboardPage: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          {hasMultipleBranches && (
+            <div
+              className="inline-flex items-center rounded-lg bg-muted p-1 border border-border"
+              role="group"
+              aria-label="Dashboard branch scope"
+              data-testid="dashboard-branch-scope"
+            >
+              <button
+                type="button"
+                data-testid="scope-this-branch"
+                onClick={() => handleBranchScopeChange("branch")}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors ${
+                  !isAllBranches
+                    ? "bg-background text-foreground shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                This Branch
+              </button>
+              <button
+                type="button"
+                data-testid="scope-all-branches"
+                onClick={() => handleBranchScopeChange("all")}
+                className={`px-3 py-1.5 text-xs font-bold rounded-md transition-colors flex items-center gap-1.5 ${
+                  isAllBranches
+                    ? "bg-[#FF6A00] text-white shadow-sm"
+                    : "text-muted-foreground hover:text-foreground"
+                }`}
+              >
+                <GitBranch className="h-3.5 w-3.5" />
+                All Branches ({branches.length})
+              </button>
+            </div>
+          )}
           {/* Adaptive Venue Button */}
           {isHotel ? (
             <Button variant="outline" size="sm" onClick={() => navigate("/venue?tab=rooms")}>
@@ -841,6 +948,76 @@ export const DashboardPage: React.FC = () => {
             </CardContent>
           </Card>
         </div>
+
+        {/* Branch-by-Branch Breakdown (shown in All Branches mode) */}
+        {isAllBranches && outletBreakdown.length > 0 && (
+          <Card className="border border-border" data-testid="dashboard-branch-breakdown">
+            <CardHeader className="pb-3 flex flex-row items-center justify-between gap-2">
+              <div>
+                <CardTitle className="text-base font-heading flex items-center gap-2">
+                  <GitBranch className="h-4 w-4 text-[#FF6A00]" />
+                  Branch-by-Branch Sales Today
+                </CardTitle>
+                <CardDescription>
+                  Combined performance across all {branches.length} branches — click any branch to inspect it
+                </CardDescription>
+              </div>
+              <Link
+                to="/reports/outlets"
+                className="text-xs font-semibold text-[#C2410C] dark:text-[#FF6A00] hover:underline inline-flex items-center gap-1 shrink-0"
+              >
+                Full Outlet Report <ArrowRight className="h-3 w-3" />
+              </Link>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {outletBreakdown.map((outlet) => {
+                const salesPaise = outlet.gross_sales_paise ?? outlet.total_sales_paise ?? 0;
+                const totalAllPaise = todayReport?.sales_paise || 0;
+                const sharePct =
+                  totalAllPaise > 0 ? Math.min(100, Math.round((salesPaise / totalAllPaise) * 100)) : 0;
+                return (
+                  <button
+                    key={outlet.branch_id}
+                    type="button"
+                    onClick={() => {
+                      selectBranch?.(outlet.branch_id);
+                      handleBranchScopeChange("branch");
+                    }}
+                    className="w-full text-left p-3 rounded-lg border border-border hover:border-[#FF6A00]/60 hover:bg-muted/40 transition-colors space-y-2"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-sm text-foreground">{outlet.name}</span>
+                        {outlet.venue_profile && (
+                          <span className="text-[10px] font-semibold uppercase px-2 py-0.5 rounded-full bg-muted text-muted-foreground">
+                            {outlet.venue_profile.replace(/_/g, " ")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-4 text-xs">
+                        <span className="text-muted-foreground">
+                          <strong className="text-foreground">{outlet.orders_count ?? 0}</strong> orders
+                        </span>
+                        <span className="text-muted-foreground">
+                          <strong className="text-foreground">{outlet.invoices_count}</strong> bills
+                        </span>
+                        <span className="font-black text-sm text-foreground tabular-nums">
+                          {formatRupees(salesPaise)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="w-full bg-muted rounded-full h-1.5 overflow-hidden">
+                      <div
+                        className="bg-[#FF6A00] h-full rounded-full transition-all"
+                        style={{ width: `${sharePct}%` }}
+                      />
+                    </div>
+                  </button>
+                );
+              })}
+            </CardContent>
+          </Card>
+        )}
       </div>
 
       {/* 9. Onboarding Status Checklist Card */}
