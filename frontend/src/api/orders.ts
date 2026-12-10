@@ -456,8 +456,10 @@ export const ordersApi = {
   getRangeReport: (params?: { start_date?: string; end_date?: string; branch_id?: string }) =>
     apiClient.get<RangeReportResponse>("/reports/range/", { params }),
 
-  getServiceRequests: (status?: string) =>
-    apiClient.get<ServiceRequest[]>("/orders/service-requests/", { params: { status } }),
+  getServiceRequests: (status?: string, branchId?: string) =>
+    apiClient.get<ServiceRequest[]>("/orders/service-requests/", {
+      params: { status, ...(branchId ? { branch_id: branchId } : {}) },
+    }),
 
   requestServiceCall: (
     tableId: string,

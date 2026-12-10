@@ -94,7 +94,7 @@ export const LiveOrdersPage: React.FC = () => {
   const [soundStarted, setSoundStarted] = useState<boolean>(false);
   const prevApprovalIdsRef = useRef<Set<string>>(new Set());
   const soundStartedRef = useRef<boolean>(false);
-  const autoApproveStorageKey = `smf:autoApproveQr:${activeTenant?.tenant_id || "default"}`;
+  const autoApproveStorageKey = `smf:autoApproveQr:${activeTenant?.tenant_id || "default"}:${activeBranchId || "default"}`;
   const [autoApprove, setAutoApprove] = useState<boolean>(() => {
     try {
       return (
@@ -107,6 +107,7 @@ export const LiveOrdersPage: React.FC = () => {
   });
   const [autoApproveSaving, setAutoApproveSaving] = useState<boolean>(false);
   const autoApproveRef = useRef<boolean>(autoApprove);
+  const capLoadedForBranchRef = useRef<string | null>(null);
   const autoApprovedIdsRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
@@ -117,6 +118,7 @@ export const LiveOrdersPage: React.FC = () => {
   useEffect(() => {
     setBranchId(activeBranchId || activeTenant?.branch_ids?.[0] || null);
     autoApprovedIdsRef.current.clear();
+    capLoadedForBranchRef.current = null;
     try {
       const stored =
         typeof window !== "undefined" &&
@@ -151,6 +153,7 @@ export const LiveOrdersPage: React.FC = () => {
         const mode = capRes.data?.qr_ordering_mode;
         const allowsQr = capRes.data?.allows_qr_ordering !== false;
         const isDirect = allowsQr && mode === "ORDER_DIRECT";
+        capLoadedForBranchRef.current = resolvedBranchId;
         setAutoApprove(isDirect);
         autoApproveRef.current = isDirect;
         try {
@@ -215,6 +218,7 @@ export const LiveOrdersPage: React.FC = () => {
         qr_ordering_mode: next ? "ORDER_DIRECT" : "ORDER_WITH_APPROVAL",
         allows_qr_ordering: true,
       });
+      capLoadedForBranchRef.current = resolvedBranchId;
 
       if (next) {
         const pending = orders.filter((o) => o.status === "PENDING_APPROVAL");
@@ -253,7 +257,13 @@ export const LiveOrdersPage: React.FC = () => {
       const pendingApprovals = fetched.filter((o) => o.status === "PENDING_APPROVAL");
       const currentIds = new Set(pendingApprovals.map((o) => o.id));
       prevApprovalIdsRef.current = currentIds;
-      if (autoApproveRef.current && activeRole !== "KITCHEN" && pendingApprovals.length > 0) {
+      const resolvedBranchForApprove = activeBranchId || branchId || activeTenant?.branch_ids?.[0] || null;
+      if (
+        autoApproveRef.current &&
+        capLoadedForBranchRef.current === resolvedBranchForApprove &&
+        activeRole !== "KITCHEN" &&
+        pendingApprovals.length > 0
+      ) {
         const didApprove = await approvePendingBatch(pendingApprovals);
         if (didApprove) {
           const refreshed = await ordersApi.getOrders(

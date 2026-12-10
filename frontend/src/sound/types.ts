@@ -127,23 +127,23 @@ export const TONE_FREQUENCIES: Record<
 };
 
 export const DEFAULT_EVENT_PREFERENCES: Record<SoundEventType, EventRulePreference> = {
-  new_order: { chime: true, voice: true, repeat_seconds: 60, nag: false },
-  qr_needs_approval: { chime: true, voice: true, repeat_seconds: 90, nag: true },
-  pay_first_waiting: { chime: true, voice: true, repeat_seconds: 0, nag: false },
-  table_ready: { chime: true, voice: true, repeat_seconds: 45, nag: true, max_repeats: 3 },
-  token_ready: { chime: true, voice: true, repeat_seconds: 0, nag: false },
-  guest_request_service: { chime: true, voice: true, repeat_seconds: 90, nag: true },
-  guest_request_bill: { chime: true, voice: true, repeat_seconds: 90, nag: true },
-  ticket_late: { chime: true, voice: true, repeat_seconds: 120, nag: true },
-  payment_received: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  new_order: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  qr_needs_approval: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  pay_first_waiting: { chime: false, voice: false, repeat_seconds: 0, nag: false },
+  table_ready: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  token_ready: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  guest_request_service: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  guest_request_bill: { chime: true, voice: false, repeat_seconds: 0, nag: false },
+  ticket_late: { chime: false, voice: false, repeat_seconds: 0, nag: false },
+  payment_received: { chime: false, voice: false, repeat_seconds: 0, nag: false },
 };
 
 export function getDefaultDevicePreferences(): DeviceSoundPreferences {
   return {
     soundEnabled: true,
-    voiceEnabled: true,
-    volume: 1.0,
-    voiceLanguage: "AUTO",
+    voiceEnabled: false,
+    volume: 0.85,
+    voiceLanguage: "EN",
     dishAnnouncementLevel: "SUMMARY",
     speechRate: 1.0,
     keepScreenAwake: false,

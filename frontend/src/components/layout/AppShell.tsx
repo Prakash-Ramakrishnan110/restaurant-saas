@@ -460,7 +460,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       try {
         const [res, reqRes] = await Promise.all([
           ordersApi.getOrders(),
-          ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
+          ordersApi
+            .getServiceRequests("PENDING", activeBranchId || undefined)
+            .catch(() => ({ data: [] })),
         ]);
         const orders = unwrapList<Order>(res.data);
         const reqs = unwrapList<any>(reqRes.data);
@@ -525,7 +527,9 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
       try {
         const [res, reqRes] = await Promise.all([
           ordersApi.getOrders(),
-          ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
+          ordersApi
+            .getServiceRequests("PENDING", activeBranchId || undefined)
+            .catch(() => ({ data: [] })),
         ]);
         const list = unwrapList<Order>(res.data);
         const reqs = unwrapList<any>(reqRes.data);
@@ -1314,9 +1318,10 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
             </div>
           )}
 
-          {/* Persistent Visual Sound Alert */}
+          {/* Persistent Visual Sound Alert (only when voice announcements are enabled) */}
           {!location.pathname.startsWith("/admin") &&
             !user?.is_platform_admin &&
+            soundEngine.getPreferences().voiceEnabled &&
             latestSoundAlert && (
               <div
                 role="status"

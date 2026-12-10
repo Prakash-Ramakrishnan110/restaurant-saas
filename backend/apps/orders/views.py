@@ -183,6 +183,10 @@ class OrderViewSet(viewsets.ModelViewSet):
         if session_id:
             qs = qs.filter(table_session_id=session_id)
 
+        branch_id = self.request.query_params.get("branch_id")
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
+
         date_param = self.request.query_params.get("date")
         if date_param:
             qs = qs.filter(placed_at__date=date_param)
@@ -1017,6 +1021,10 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             .order_by("-created_at")
         )
 
+        branch_id = self.request.query_params.get("branch_id")
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
+
         date_param = self.request.query_params.get("date")
         if date_param:
             qs = qs.filter(settled_at__date=date_param)
@@ -1504,6 +1512,9 @@ class ServiceRequestViewSet(viewsets.ModelViewSet):
         if not tenant:
             return ServiceRequest.objects.none()
         qs = ServiceRequest.objects.filter(tenant=tenant).select_related("table", "table_session")
+        branch_id = self.request.query_params.get("branch_id")
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
         status_param = self.request.query_params.get("status")
         if status_param:
             qs = qs.filter(status=status_param)
@@ -1572,6 +1583,9 @@ class CustomerViewSet(viewsets.ModelViewSet):
         if not tenant:
             return Customer.objects.none()
         qs = Customer.objects.filter(tenant=tenant)
+        branch_id = self.request.query_params.get("branch_id")
+        if branch_id:
+            qs = qs.filter(orders__branch_id=branch_id).distinct()
         phone = self.request.query_params.get("phone")
         if phone:
             qs = qs.filter(phone=phone)
@@ -2198,6 +2212,9 @@ class OrderFeedbackViewSet(viewsets.ReadOnlyModelViewSet):
         if not tenant:
             return OrderFeedback.objects.none()
         qs = OrderFeedback.objects.filter(tenant=tenant).select_related("order", "branch")
+        branch_id = self.request.query_params.get("branch_id")
+        if branch_id:
+            qs = qs.filter(branch_id=branch_id)
         min_rating = self.request.query_params.get("rating")
         if min_rating:
             qs = qs.filter(food_rating=int(min_rating))

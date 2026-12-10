@@ -15,6 +15,7 @@ import {
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
+import { useAuth } from "../../context/AuthContext";
 import { formatRupees } from "../../utils/currency";
 import { Button } from "../../components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../../components/ui/dialog";
@@ -69,6 +70,7 @@ interface StampCardRow {
 }
 
 export const CustomersPage: React.FC = () => {
+  const { activeBranchId } = useAuth();
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -128,7 +130,9 @@ export const CustomersPage: React.FC = () => {
     setError(null);
     try {
       const [custRes, progRes, cardsRes] = await Promise.allSettled([
-        apiClient.get<ListResponse<Customer>>("/customers/"),
+        apiClient.get<ListResponse<Customer>>("/customers/", {
+          params: activeBranchId ? { branch_id: activeBranchId } : undefined,
+        }),
         apiClient.get<StampProgramConfig>("/orders/loyalty/program/"),
         apiClient.get<StampCardRow[]>("/orders/loyalty/cards/"),
       ]);
@@ -158,7 +162,7 @@ export const CustomersPage: React.FC = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [activeBranchId]);
 
   useEffect(() => {
     fetchCustomers();
