@@ -244,17 +244,28 @@ export const BillingPage: React.FC = () => {
     if (!activeTenant) return;
     try {
       const branchQuery = activeBranchId ? { branch_id: activeBranchId } : undefined;
-      const [sessRes, awaitRes, reqRes] = await Promise.all([
+      const [sessRes, ordersRes, reqRes] = await Promise.all([
         apiClient.get<ListResponse<TableSessionInfo> | TableSessionInfo[]>("/table-sessions/", {
           params: branchQuery,
         }),
         ordersApi
-          .getOrders({ status: "AWAITING_PAYMENT", ...(branchQuery || {}) })
+          .getOrders({ ...(branchQuery || {}) })
           .catch(() => ({ data: [] })),
-        ordersApi.getServiceRequests("PENDING").catch(() => ({ data: [] })),
+        ordersApi
+          .getServiceRequests("PENDING", activeBranchId || undefined)
+          .catch(() => ({ data: [] })),
       ]);
       const openSessions = unwrapList<TableSessionInfo>(sessRes.data).filter(
         (s) => s.status === "OPEN"
+      );
+      const allBranchOrders = unwrapList<Order>(ordersRes.data);
+      const openCounterOrAwaiting = allBranchOrders.filter(
+        (o) =>
+          o.status !== "CANCELLED" &&
+          o.status !== "BILLED" &&
+          o.payment_status !== "PAID" &&
+          (o.status === "AWAITING_PAYMENT" ||
+            (o.order_workflow === "COUNTER_TOKEN" && !o.table_session_id))
       );
       const pendingBillReqs = unwrapList<ServiceRequest>(reqRes.data).filter(
         (r) => r.request_type === "BILL"
@@ -271,7 +282,7 @@ export const BillingPage: React.FC = () => {
       prevBillReqIdsRef.current = nextReqIds;
       setBillRequests(pendingBillReqs);
       setSessions(openSessions);
-      setAwaitingPaymentOrders(unwrapList<Order>(awaitRes.data));
+      setAwaitingPaymentOrders(openCounterOrAwaiting);
 
       const targetId =
         searchParams.get("session_id") || (openSessions.length > 0 ? openSessions[0].id : null);
@@ -296,11 +307,11 @@ export const BillingPage: React.FC = () => {
         ? Math.round(((ord.total_paise || 0) * (applied.discount_percent || 0)) / 100)
         : 0;
       const finalAmt = Math.max(0, (ord.total_paise || 0) - discountAmt);
-      await ordersApi.settleOrder(ord.id, {
+      const settleRes = await ordersApi.settleOrder(ord.id, {
         payment_method: method,
         amount_tendered_paise: finalAmt,
         discount_paise: discountAmt,
-        notes: applied ? `Counter QR + Coupon ${applied.code}` : "Counter QR pay-first settlement",
+        notes: applied ? `Counter + Coupon ${applied.code}` : "Counter order settlement",
       });
       if (applied) {
         await apiClient.post("/customers/redeem-coupon/", { code: applied.code }).catch(() => null);
@@ -309,6 +320,14 @@ export const BillingPage: React.FC = () => {
           delete next[ord.id];
           return next;
         });
+      }
+      if (settleRes?.data) {
+        setSettledInvoice(settleRes.data);
+        setReceiptIssuedCoupon(null);
+        setReceiptIssuePhone("");
+        setWaPhone("");
+        setWaResult(null);
+        setReceiptModalOpen(true);
       }
       await fetchSessions();
       triggerLiveSync({ type: "table.updated" });
@@ -946,7 +965,7 @@ export const BillingPage: React.FC = () => {
         <div className="space-y-3">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Awaiting Payment — Counter / QR ({awaitingPaymentOrders.length})
+              Open Counter &amp; QR Bills ({awaitingPaymentOrders.length})
             </span>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
