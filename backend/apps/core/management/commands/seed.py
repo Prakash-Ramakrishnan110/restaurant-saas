@@ -96,17 +96,28 @@ DISH_COLORS = {
 
 class Command(BaseCommand):
     help = (
-        "Seeds database with platform admin, 4 tiered subscription plans, and 5 demo venue tenants."
+        "Seeds database with platform admin and 4 tiered subscription plans. "
+        "Pass --with-demo (or set SEED_DEMO_TENANTS=true) to also seed demo venue tenants."
     )
+
+    def add_arguments(self, parser: Any) -> None:
+        parser.add_argument(
+            "--with-demo",
+            action="store_true",
+            default=False,
+            help="Also seed demo venue tenants (Chai Corner, Artisan Bakehouse, etc.).",
+        )
 
     @transaction.atomic
     def handle(self, *args: Any, **options: Any) -> None:
+        import os
+
         self.stdout.write("Starting database seeding...")
         default_password = "Password123!"
 
         # 1. Platform Admin
         admin_email = "admin@fusionengine.in"
-        admin_user, _ = User.objects.get_or_create(
+        admin_user, admin_created = User.objects.get_or_create(
             email=admin_email,
             defaults={
                 "full_name": "Platform Administrator",
@@ -116,14 +127,13 @@ class Command(BaseCommand):
                 "is_active": True,
             },
         )
-        admin_user.set_password("AdminPassword123!")
+        if admin_created:
+            admin_user.set_password("AdminPassword123!")
         admin_user.is_platform_admin = True
         admin_user.is_staff = True
         admin_user.is_superuser = True
         admin_user.save()
-        self.stdout.write(
-            self.style.SUCCESS(f"Platform admin ready: {admin_email} / AdminPassword123!")
-        )
+        self.stdout.write(self.style.SUCCESS(f"Platform admin ready: {admin_email}"))
 
         # 2. Seed 4 Subscription Plans
         plans_data = [
@@ -209,6 +219,15 @@ class Command(BaseCommand):
                     plan_obj.entitlements = current
                     plan_obj.save(update_fields=["entitlements"])
             plans[str(p["slug"])] = plan_obj
+
+        should_seed_demo = bool(options.get("with_demo")) or (
+            os.environ.get("SEED_DEMO_TENANTS", "").lower() in ("1", "true", "yes")
+        )
+        if not should_seed_demo:
+            self.stdout.write(
+                self.style.SUCCESS("Base admin & subscription plans ready (demo tenants skipped).")
+            )
+            return
 
         # 3. Demo Tenants Specification
         # Tenant 1: Chai Corner (TEA_SHOP, Starter)
