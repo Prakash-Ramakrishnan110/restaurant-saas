@@ -135,15 +135,16 @@ export const FloorPOSPage: React.FC = () => {
 
   // Data states
   const [tables, setTables] = useState<DiningTableItem[]>([]);
-  const [posOrderMode, setPosOrderMode] = useState<"auto" | "tables" | "token">("auto");
+  const [posOrderMode, setPosOrderMode] = useState<"auto" | "tables" | "token" | "parcel">("auto");
   const hasTablesConfigured = tables.length > 0;
   const defaultUsesTables = profileUsesTables ? hasTablesConfigured : false;
   const usesTables =
     posOrderMode === "tables"
       ? true
-      : posOrderMode === "token"
+      : posOrderMode === "token" || posOrderMode === "parcel"
       ? false
       : defaultUsesTables;
+  const isParcelMode = posOrderMode === "parcel";
 
   useEffect(() => {
     setPosOrderMode("auto");
@@ -778,6 +779,12 @@ export const FloorPOSPage: React.FC = () => {
       notes: i.notes,
     }));
     const resolvedBranchId = activeBranchId || activeTenant?.branch_ids?.[0];
+    const trimmedNotes = orderNotes.trim();
+    const finalNotes = isParcelMode
+      ? trimmedNotes
+        ? `[PARCEL] ${trimmedNotes}`
+        : "[PARCEL]"
+      : orderNotes;
     return {
       ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
       table_session_id: usesTables ? resolvedSessionId : null,
@@ -785,7 +792,7 @@ export const FloorPOSPage: React.FC = () => {
       order_workflow: (usesTables ? "TABLE_SERVICE" : "COUNTER_TOKEN") as
         | "TABLE_SERVICE"
         | "COUNTER_TOKEN",
-      notes: orderNotes,
+      notes: finalNotes,
       idempotency_key: clientOrderId,
       items: itemsPayload,
     };
@@ -2124,13 +2131,13 @@ export const FloorPOSPage: React.FC = () => {
                   {usesTables ? "Floor Tables" : "Counter Orders"}
                 </h2>
                 <div className="flex items-center gap-1.5">
-                  {hasTablesConfigured && (
-                    <div
-                      className="inline-flex items-center rounded-md bg-muted p-0.5 border border-border"
-                      role="group"
-                      aria-label="POS order mode"
-                      data-testid="pos-mode-toggle"
-                    >
+                  <div
+                    className="inline-flex items-center rounded-md bg-muted p-0.5 border border-border"
+                    role="group"
+                    aria-label="POS order mode"
+                    data-testid="pos-mode-toggle"
+                  >
+                    {hasTablesConfigured && (
                       <button
                         type="button"
                         onClick={() => setPosOrderMode("tables")}
@@ -2142,19 +2149,30 @@ export const FloorPOSPage: React.FC = () => {
                       >
                         Tables
                       </button>
-                      <button
-                        type="button"
-                        onClick={() => setPosOrderMode("token")}
-                        className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
-                          !usesTables
-                            ? "bg-[#FF6A00] text-white shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
-                      >
-                        Token #
-                      </button>
-                    </div>
-                  )}
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setPosOrderMode("token")}
+                      className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
+                        !usesTables && !isParcelMode
+                          ? "bg-[#FF6A00] text-white shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Token #
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPosOrderMode("parcel")}
+                      className={`px-2 py-1 text-[11px] font-bold rounded transition-colors ${
+                        isParcelMode
+                          ? "bg-emerald-600 text-white shadow-sm"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      Parcel
+                    </button>
+                  </div>
                   {usesTables && selectedSessionId && (
                     <Button
                       variant="outline"
