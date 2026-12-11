@@ -1,1428 +1,1220 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useMemo } from "react";
 import {
   LayoutGrid,
   UtensilsCrossed,
-  Flame,
-  ReceiptIndianRupee,
-  UserCheck,
+  ClipboardList,
+  Receipt,
+  Clock,
   Search,
   Plus,
   Minus,
-  ChefHat,
-  Bell,
-  CheckCircle2,
-  Clock,
   Users,
-  Sun,
-  Moon,
-  Wifi,
-  WifiOff,
+  CheckCircle2,
+  BellRing,
+  Flame,
   QrCode,
-  CreditCard,
   Banknote,
-  ChevronRight,
-  SlidersHorizontal,
-  X,
-  Send,
-  Split,
-  Percent,
-  Coffee,
-  Award,
-  PhoneCall,
-  Check,
-  ShoppingBag,
+  CreditCard,
+  Moon,
+  Printer,
   Volume2,
-  Zap,
+  Coffee,
+  ArrowLeft,
+  Share2,
+  Sparkles,
+  Check,
+  X,
+  ChefHat,
+  Timer,
 } from "lucide-react";
 
 const INITIAL_TABLES = [
-  { id: "T-01", name: "Table 01", zone: "AC Hall", seats: 4, status: "occupied", orderType: "Dine-In", guests: 3, timerMins: 28, waiter: "Arjun K." },
-  { id: "T-02", name: "Table 02", zone: "AC Hall", seats: 2, status: "food_ready", orderType: "Dine-In", guests: 2, timerMins: 14, waiter: "Arjun K." },
-  { id: "T-03", name: "Table 03", zone: "AC Hall", seats: 6, status: "available", orderType: "Dine-In", guests: 0, timerMins: 0, waiter: "Arjun K." },
-  { id: "T-04", name: "Table 04", zone: "AC Hall", seats: 4, status: "bill_requested", orderType: "Dine-In", guests: 4, timerMins: 52, waiter: "Arjun K." },
-  { id: "T-05", name: "Table 05", zone: "Indoor Dining", seats: 4, status: "occupied", orderType: "Dine-In", guests: 2, timerMins: 19, waiter: "Arjun K." },
-  { id: "T-06", name: "Table 06", zone: "Indoor Dining", seats: 2, status: "available", orderType: "Dine-In", guests: 0, timerMins: 0, waiter: "Arjun K." },
-  { id: "T-07", name: "Table 07", zone: "Indoor Dining", seats: 8, status: "occupied", orderType: "Dine-In", guests: 6, timerMins: 41, waiter: "Arjun K." },
-  { id: "T-08", name: "Garden 01", zone: "Outdoor / Garden", seats: 4, status: "food_ready", orderType: "Dine-In", guests: 3, timerMins: 22, waiter: "Arjun K." },
-  { id: "T-09", name: "Garden 02", zone: "Outdoor / Garden", seats: 2, status: "available", orderType: "Dine-In", guests: 0, timerMins: 0, waiter: "Arjun K." },
-  { id: "TC-01", name: "Chai Token #1", zone: "Tea & Parcel Counter", seats: 2, status: "occupied", orderType: "Tea Counter Token", guests: 2, timerMins: 6, waiter: "Arjun K." },
-  { id: "TC-02", name: "Chai Token #2", zone: "Tea & Parcel Counter", seats: 2, status: "available", orderType: "Tea Counter Token", guests: 0, timerMins: 0, waiter: "Arjun K." },
-  { id: "TC-03", name: "Parcel #108", zone: "Tea & Parcel Counter", seats: 2, status: "bill_requested", orderType: "Parcel", guests: 1, timerMins: 12, waiter: "Arjun K." },
+  { id: "T-01", name: "T-01", zone: "Indoor Dining", seats: 4, guests: 0, status: "Available", timer: "--", total: 0, note: "" },
+  { id: "AC-04", name: "AC-04", zone: "AC Hall", seats: 4, guests: 3, status: "Occupied", timer: "24m", total: 490, note: "3 items • Active" },
+  { id: "T-03", name: "T-03", zone: "Indoor Dining", seats: 2, guests: 2, status: "Food Ready", timer: "18m", total: 420, note: "Ready: Irani Chai (2), Samosa (1)" },
+  { id: "C-02", name: "C-02", zone: "Tea Counter", seats: 4, guests: 4, status: "Bill Pending", timer: "45m", total: 1280, note: "Bill requested" },
+  { id: "T-02", name: "T-02", zone: "Indoor Dining", seats: 4, guests: 2, status: "Occupied", timer: "12m", total: 280, note: "2 items • Preparing" },
+  { id: "TC-01", name: "TC-01", zone: "Tea Counter", seats: 0, guests: 0, status: "Available", timer: "--", total: 0, note: "Tea Counter" },
+  { id: "AC-01", name: "AC-01", zone: "AC Hall", seats: 6, guests: 5, status: "Occupied", timer: "31m", total: 960, note: "5 items • Active" },
+  { id: "AC-02", name: "AC-02", zone: "AC Hall", seats: 4, guests: 0, status: "Available", timer: "--", total: 0, note: "" },
+  { id: "G-01", name: "G-01", zone: "Outdoor Garden", seats: 4, guests: 2, status: "Food Ready", timer: "15m", total: 340, note: "Ready: Paneer Tikka (1)" },
+  { id: "G-02", name: "G-02", zone: "Outdoor Garden", seats: 6, guests: 0, status: "Available", timer: "--", total: 0, note: "" },
+  { id: "T-08", name: "T-08", zone: "Indoor Dining", seats: 2, guests: 2, status: "Occupied", timer: "6m", total: 360, note: "3 items • Queued" },
+  { id: "TC-02", name: "TC-02", zone: "Tea Counter", seats: 0, guests: 0, status: "Available", timer: "--", total: 0, note: "Parcel Token" },
 ];
 
 const MENU_ITEMS = [
-  { id: "m1", name: "Irani Dum Chai", category: "Tea & Snacks", price: 35, veg: true, prepTime: "3m", tag: "Bestseller", isBeveragePrep: true, addOns: ["Extra Ginger (+₹5)", "Cardamom Pod", "Osmania Biscuit Pair (+₹25)"] },
-  { id: "m2", name: "Kumbakonam Filter Coffee", category: "Tea & Snacks", price: 45, veg: true, prepTime: "3m", tag: "Signature", isBeveragePrep: true, addOns: ["Strong Decoction", "Jaggery Option", "Extra Foam"] },
-  { id: "m3", name: "Osmania Biscuits (4 Pcs)", category: "Tea & Snacks", price: 40, veg: true, prepTime: "2m", tag: "Chai Pair", isBeveragePrep: false, addOns: ["Warm Oven Crisp", "Parcel Box (+₹5)"] },
-  { id: "m4", name: "Onion Pakoda & Mint Chutney", category: "Tea & Snacks", price: 95, veg: true, prepTime: "8m", tag: "Crispy", isBeveragePrep: false, addOns: ["Extra Spicy", "Extra Chutney"] },
-  { id: "m5", name: "Ghee Roast Masala Dosa", category: "South Indian / Tiffin", price: 135, veg: true, prepTime: "10m", tag: "Bestseller", isBeveragePrep: false, addOns: ["Extra Ghee (+₹20)", "Paper Crisp", "Gunpowder Podi (+₹15)", "No Onion"] },
-  { id: "m6", name: "Ghee Podi Idli (3 Pcs)", category: "South Indian / Tiffin", price: 95, veg: true, prepTime: "5m", tag: "Fast", isBeveragePrep: false, addOns: ["Extra Ghee (+₹20)", "Sambar Dip", "Extra Coconut Chutney"] },
-  { id: "m7", name: "Medu Vada (2 Pcs) & Sambar", category: "South Indian / Tiffin", price: 75, veg: true, prepTime: "5m", tag: "Hot", isBeveragePrep: false, addOns: ["Dipped in Sambar", "Extra Chutney"] },
-  { id: "m8", name: "Paneer Tikka Angara", category: "Starters", price: 245, veg: true, prepTime: "14m", tag: "Tandoor", isBeveragePrep: false, addOns: ["Extra Mint Dip", "Extra Cheese (+₹30)", "No Onion/Garlic"] },
-  { id: "m9", name: "Chicken 65 (Boneless)", category: "Starters", price: 265, veg: false, prepTime: "12m", tag: "Spicy Hit", isBeveragePrep: false, addOns: ["Extra Curry Leaves", "Lemon Wedges", "Tossed in Sauce"] },
-  { id: "m10", name: "Crispy Baby Corn Chilli", category: "Starters", price: 210, veg: true, prepTime: "11m", tag: "", isBeveragePrep: false, addOns: ["Dry", "Semi-Gravy"] },
-  { id: "m11", name: "Hyderabadi Chicken Dum Biryani", category: "Mains", price: 320, veg: false, prepTime: "15m", tag: "Chef Special", isBeveragePrep: false, addOns: ["Double Masala", "Extra Salan & Raita", "Boiled Egg (+₹20)"] },
-  { id: "m12", name: "Paneer Butter Masala", category: "Mains", price: 250, veg: true, prepTime: "13m", tag: "Rich", isBeveragePrep: false, addOns: ["Extra Butter (+₹15)", "Extra Cheese (+₹30)", "Less Sweet"] },
-  { id: "m13", name: "Chettinad Mutton Curry", category: "Mains", price: 380, veg: false, prepTime: "18m", tag: "Fiery", isBeveragePrep: false, addOns: ["Extra Pepper", "Medium Spice"] },
-  { id: "m14", name: "Butter Naan (2 Pcs)", category: "Breads & Rice", price: 90, veg: true, prepTime: "6m", tag: "Tandoor", isBeveragePrep: false, addOns: ["Extra Butter (+₹15)", "Garlic Topping (+₹15)"] },
-  { id: "m15", name: "Jeera Basmati Rice", category: "Breads & Rice", price: 140, veg: true, prepTime: "8m", tag: "", isBeveragePrep: false, addOns: ["Extra Ghee (+₹20)"] },
-  { id: "m16", name: "Nannari Sarbath with Sabja", category: "Beverages", price: 65, veg: true, prepTime: "3m", tag: "Cooling", isBeveragePrep: true, addOns: ["Less Ice", "Extra Lemon"] },
-  { id: "m17", name: "Fresh Mango Lassi", category: "Beverages", price: 110, veg: true, prepTime: "4m", tag: "Thick", isBeveragePrep: true, addOns: ["Dry Fruits Topping (+₹20)"] },
+  { id: "m1", name: "Masala Dosa", desc: "Crispy dosa with spiced potato masala, sambar & 3 chutneys", price: 95, prep: "8 min", veg: true, category: "South Indian", bestseller: true },
+  { id: "m2", name: "Ghee Podi Idli", desc: "Steamed idlis tossed in spiced gunpowder & pure ghee", price: 80, prep: "5 min", veg: true, category: "South Indian", bestseller: true },
+  { id: "m3", name: "Irani Dum Chai", desc: "Rich, slow-brewed authentic dum tea", price: 30, prep: "3 min", veg: true, category: "Tea & Snacks", bestseller: true },
+  { id: "m4", name: "Filter Coffee", desc: "Traditional South Indian frothy decoction coffee", price: 35, prep: "3 min", veg: true, category: "Tea & Snacks", bestseller: false },
+  { id: "m5", name: "Medu Vada (2 Pcs)", desc: "Crispy golden lentil doughnuts with coconut chutney", price: 70, prep: "6 min", veg: true, category: "South Indian", bestseller: false },
+  { id: "m6", name: "Poori Masala (3 Pcs)", desc: "Fluffy whole wheat pooris served with potato bhaji", price: 90, prep: "7 min", veg: true, category: "South Indian", bestseller: false },
+  { id: "m7", name: "Osmania Biscuit (Plate)", desc: "Melt-in-mouth sweet & salty bakery biscuits (4 pcs)", price: 40, prep: "2 min", veg: true, category: "Tea & Snacks", bestseller: false },
+  { id: "m8", name: "Punjabi Samosa (2 Pcs)", desc: "Crisp flaky pastry stuffed with spiced potatoes & peas", price: 50, prep: "4 min", veg: true, category: "Tea & Snacks", bestseller: true },
+  { id: "m9", name: "Paneer Tikka", desc: "Char-grilled cottage cheese marinated in spiced yogurt", price: 240, prep: "14 min", veg: true, category: "Starters", bestseller: true },
+  { id: "m10", name: "Chicken 65", desc: "Crispy Hyderabadi spiced fried chicken bites with curry leaves", price: 260, prep: "12 min", veg: false, category: "Starters", bestseller: true },
+  { id: "m11", name: "Hyderabadi Chicken Biryani", desc: "Aromatic basmati rice slow-cooked on dum with raita & salan", price: 290, prep: "15 min", veg: false, category: "Mains", bestseller: true },
+  { id: "m12", name: "Paneer Butter Masala", desc: "Rich creamy tomato gravy with soft paneer cubes & 2 naans", price: 250, prep: "12 min", veg: true, category: "Mains", bestseller: false },
+  { id: "m13", name: "Fresh Lime Soda", desc: "Chilled sparkling lime refresher (Sweet / Salted)", price: 60, prep: "3 min", veg: true, category: "Beverages", bestseller: false },
+  { id: "m14", name: "Mango Lassi", desc: "Thick churned yogurt smoothie with Alphonso mango pulp", price: 85, prep: "4 min", veg: true, category: "Beverages", bestseller: false },
 ];
 
 const INITIAL_KOTS = [
   {
-    id: "KOT-101",
-    tableId: "T-02",
-    tableName: "Table 02",
-    zone: "AC Hall",
-    waiter: "Arjun K.",
-    timeAgo: "1m ago",
-    elapsedMins: 2,
-    status: "ready",
-    items: [
-      { name: "Ghee Roast Masala Dosa", qty: 2, spice: "Medium", notes: "Paper crisp, sambar separate" },
-      { name: "Kumbakonam Filter Coffee", qty: 2, spice: "Less Sugar", notes: "Strong decoction" },
-    ],
-  },
-  {
-    id: "KOT-102",
-    tableId: "T-08",
-    tableName: "Garden 01",
-    zone: "Outdoor / Garden",
-    waiter: "Arjun K.",
-    timeAgo: "2m ago",
-    elapsedMins: 4,
-    status: "ready",
-    items: [
-      { name: "Chicken 65 (Boneless)", qty: 1, spice: "Spicy", notes: "Extra curry leaves" },
-      { name: "Nannari Sarbath with Sabja", qty: 3, spice: "Normal", notes: "Less ice" },
-    ],
-  },
-  {
-    id: "KOT-103",
-    tableId: "T-01",
-    tableName: "Table 01",
-    zone: "AC Hall",
-    waiter: "Arjun K.",
-    timeAgo: "8m ago",
-    elapsedMins: 8,
-    status: "preparing",
-    items: [
-      { name: "Hyderabadi Chicken Dum Biryani", qty: 2, spice: "Spicy", notes: "Extra raita" },
-      { name: "Paneer Tikka Angara", qty: 1, spice: "Medium", notes: "" },
-    ],
-  },
-  {
     id: "KOT-104",
-    tableId: "TC-01",
-    tableName: "Chai Token #1",
-    zone: "Tea & Parcel Counter",
-    waiter: "Arjun K.",
-    timeAgo: "Just now",
-    elapsedMins: 1,
-    status: "queued",
+    tableId: "AC-04",
+    title: "#KOT-104 • Table AC-04",
+    meta: "Dine-In • 3 Guests • Waiter: Prakash",
+    zone: "AC Hall",
+    timer: "12m",
+    status: "Ready",
     items: [
-      { name: "Irani Dum Chai", qty: 2, spice: "Strong / Kadak", notes: "Extra ginger" },
-      { name: "Osmania Biscuits (4 Pcs)", qty: 1, spice: "Normal", notes: "Warm oven crisp" },
+      { qty: 2, name: "Masala Dosa" },
+      { qty: 1, name: "Ghee Podi Idli", note: "Chef Note: Less spicy, extra chutney" },
+      { qty: 1, name: "Filter Coffee" },
+    ],
+  },
+  {
+    id: "KOT-105",
+    tableId: "C-02",
+    title: "#KOT-105 • Tea Counter C-02",
+    meta: "Counter Token • Quick Order",
+    zone: "Tea Counter",
+    timer: "4m",
+    status: "Preparing",
+    items: [
+      { qty: 2, name: "Irani Dum Chai (Kadak)" },
+      { qty: 1, name: "Osmania Biscuit (Plate of 2)" },
+    ],
+  },
+  {
+    id: "KOT-106",
+    tableId: "T-08",
+    title: "#KOT-106 • Table T-08",
+    meta: "Indoor Dining • 2 Guests",
+    zone: "Indoor Dining",
+    timer: "1m",
+    status: "Queued",
+    items: [
+      { qty: 1, name: "Paneer Tikka" },
+      { qty: 2, name: "Butter Naan" },
     ],
   },
 ];
 
-const INITIAL_ACTIVE_BILLS: Record<string, any[]> = {
-  "T-01": [
-    { uid: "b1", itemId: "m11", name: "Hyderabadi Chicken Dum Biryani", price: 320, qty: 2, spice: "Spicy", addOns: ["Extra Salan & Raita"], notes: "Extra raita" },
-    { uid: "b2", itemId: "m8", name: "Paneer Tikka Angara", price: 245, qty: 1, spice: "Medium", addOns: [], notes: "" },
+const INITIAL_BILL_ITEMS: Record<string, Array<{ id: string; name: string; sub: string; qty: number; price: number }>> = {
+  "AC-04": [
+    { id: "b1", name: "Masala Dosa", sub: "Medium Spicy", qty: 2, price: 95 },
+    { id: "b2", name: "Irani Dum Chai", sub: "Less Sugar, Strong", qty: 2, price: 30 },
+    { id: "b3", name: "Paneer Tikka", sub: "", qty: 1, price: 240 },
   ],
-  "T-02": [
-    { uid: "b3", itemId: "m5", name: "Ghee Roast Masala Dosa", price: 135, qty: 2, spice: "Medium", addOns: ["Paper Crisp"], notes: "Paper crisp" },
-    { uid: "b4", itemId: "m2", name: "Kumbakonam Filter Coffee", price: 45, qty: 2, spice: "Less Sugar", addOns: ["Strong Decoction"], notes: "" },
+  "T-03": [
+    { id: "b4", name: "Irani Dum Chai", sub: "Strong / Kadak", qty: 2, price: 30 },
+    { id: "b5", name: "Punjabi Samosa (2 Pcs)", sub: "", qty: 2, price: 50 },
+    { id: "b6", name: "Chicken 65", sub: "Extra Spicy", qty: 1, price: 260 },
   ],
-  "T-04": [
-    { uid: "b5", itemId: "m12", name: "Paneer Butter Masala", price: 250, qty: 2, spice: "Mild", addOns: ["Extra Butter (+₹15)"], notes: "" },
-    { uid: "b6", itemId: "m14", name: "Butter Naan (2 Pcs)", price: 90, qty: 2, spice: "Normal", addOns: [], notes: "" },
-    { uid: "b7", itemId: "m13", name: "Chettinad Mutton Curry", price: 380, qty: 1, spice: "Spicy", addOns: [], notes: "" },
-  ],
-  "T-05": [
-    { uid: "b8", itemId: "m6", name: "Ghee Podi Idli (3 Pcs)", price: 95, qty: 2, spice: "Medium", addOns: ["Sambar Dip"], notes: "" },
-  ],
-  "T-07": [
-    { uid: "b9", itemId: "m11", name: "Hyderabadi Chicken Dum Biryani", price: 320, qty: 4, spice: "Medium", addOns: [], notes: "" },
-    { uid: "b10", itemId: "m9", name: "Chicken 65 (Boneless)", price: 265, qty: 2, spice: "Spicy", addOns: [], notes: "" },
-  ],
-  "T-08": [
-    { uid: "b11", itemId: "m9", name: "Chicken 65 (Boneless)", price: 265, qty: 1, spice: "Spicy", addOns: ["Extra Curry Leaves"], notes: "" },
-    { uid: "b12", itemId: "m16", name: "Nannari Sarbath with Sabja", price: 65, qty: 3, spice: "Normal", addOns: ["Less Ice"], notes: "" },
-  ],
-  "TC-01": [
-    { uid: "b13", itemId: "m1", name: "Irani Dum Chai", price: 35, qty: 2, spice: "Strong / Kadak", addOns: ["Extra Ginger (+₹5)"], notes: "" },
-    { uid: "b14", itemId: "m3", name: "Osmania Biscuits (4 Pcs)", price: 40, qty: 1, spice: "Normal", addOns: [], notes: "" },
-  ],
-  "TC-03": [
-    { uid: "b15", itemId: "m2", name: "Kumbakonam Filter Coffee", price: 45, qty: 3, spice: "Normal", addOns: ["Strong Decoction"], notes: "" },
-    { uid: "b16", itemId: "m7", name: "Medu Vada (2 Pcs) & Sambar", price: 75, qty: 2, spice: "Normal", addOns: [], notes: "" },
+  "C-02": [
+    { id: "b7", name: "Hyderabadi Chicken Biryani", sub: "Medium Spicy", qty: 3, price: 290 },
+    { id: "b8", name: "Paneer Butter Masala", sub: "", qty: 1, price: 250 },
+    { id: "b9", name: "Mango Lassi", sub: "", qty: 2, price: 85 },
   ],
 };
 
 export const WaiterHandheldPOS: React.FC = () => {
-  const [darkMode, setDarkMode] = useState(true);
-  const [activeTab, setActiveTab] = useState("tables");
-  const [isOnline, setIsOnline] = useState(true);
-  const [toast, setToast] = useState<{ message: string; type: string; id: number } | null>(null);
+  const [activeTab, setActiveTab] = useState("Tables");
+  const [darkMode, setDarkMode] = useState(false);
 
   const [tables, setTables] = useState(INITIAL_TABLES);
-  const [selectedTableId, setSelectedTableId] = useState("T-01");
-  const [zoneFilter, setZoneFilter] = useState("All Zones");
-  const [statusFilter, setStatusFilter] = useState("all");
-  const [tableSearch, setTableSearch] = useState("");
-
-  const [seatingModalTable, setSeatingModalTable] = useState<any>(null);
-  const [seatingConfig, setSeatingConfig] = useState({ guests: 2, orderType: "Dine-In" });
-
-  const [searchQuery, setSearchQuery] = useState("");
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [vegOnly, setVegOnly] = useState(false);
-  const [cart, setCart] = useState<any[]>([]);
-  const [cartDrawerOpen, setCartDrawerOpen] = useState(false);
-  const [customizingItem, setCustomizingItem] = useState<any>(null);
-  const [customConfig, setCustomConfig] = useState<{
-    spice: string;
-    addOns: string[];
-    notes: string;
-    qty: number;
-  }>({ spice: "Medium", addOns: [], notes: "", qty: 1 });
-
+  const [activeTableId, setActiveTableId] = useState("AC-04");
+  const [orderMode, setOrderMode] = useState("Dine-In");
   const [kots, setKots] = useState(INITIAL_KOTS);
-  const [kotFilter, setKotFilter] = useState("all");
-  const [activeBills, setActiveBills] = useState<Record<string, any[]>>(INITIAL_ACTIVE_BILLS);
+  const [servedCount, setServedCount] = useState(14);
+  const [tableBills, setTableBills] = useState(INITIAL_BILL_ITEMS);
 
-  const [applyDiscount, setApplyDiscount] = useState(false);
-  const [splitMode, setSplitMode] = useState("none");
-  const [splitWays, setSplitWays] = useState(2);
-  const [selectedSplitUids, setSelectedSplitUids] = useState<string[]>([]);
-  const [paymentMethod, setPaymentMethod] = useState("upi");
-  const [qrModalOpen, setQrModalOpen] = useState(false);
-  const [paymentSuccessModal, setPaymentSuccessModal] = useState<{
-    tableName: string;
-    amount: number;
-    method: string;
-  } | null>(null);
+  const [tableSearch, setTableSearch] = useState("");
+  const [selectedZone, setSelectedZone] = useState("All Zones");
+  const [selectedStatus, setSelectedStatus] = useState("All");
+  const [seatModalTable, setSeatModalTable] = useState<any>(null);
+  const [modalGuests, setModalGuests] = useState(2);
+  const [modalOrderType, setModalOrderType] = useState("Dine-In");
 
-  const [fastTeaMode, setFastTeaMode] = useState(false);
+  const [menuSearch, setMenuSearch] = useState("");
+  const [pureVegOnly, setPureVegOnly] = useState(true);
+  const [selectedCategory, setSelectedCategory] = useState("South Indian");
+  const [cart, setCart] = useState<Record<string, any>>({
+    m1: { item: MENU_ITEMS[0], qty: 1, spice: "Medium", sugar: "Regular", addons: [], note: "" },
+    m2: { item: MENU_ITEMS[1], qty: 1, spice: "Medium", sugar: "Regular", addons: [], note: "" },
+    m3: { item: MENU_ITEMS[2], qty: 1, spice: "Mild", sugar: "Less Sugar", addons: [], note: "" },
+  });
+  const [customizingItem, setCustomizingItem] = useState<any>(null);
+  const [custSpice, setCustSpice] = useState("Medium");
+  const [custSugar, setCustSugar] = useState("Regular");
+  const [custAddons, setCustAddons] = useState<Array<{ name: string; price: number }>>([]);
+  const [custNote, setCustNote] = useState("");
+
+  const [kotZoneFilter, setKotZoneFilter] = useState("All Zones");
+
+  const [splitMode, setSplitMode] = useState("Full Bill");
+  const [splitGuests, setSplitGuests] = useState(2);
+  const [selectedSplitIds, setSelectedSplitIds] = useState<string[]>(["b1", "b2"]);
+  const [loyaltyDiscount, setLoyaltyDiscount] = useState(false);
+  const [paymentMethod, setPaymentMethod] = useState("UPI QR");
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+
+  const [teaFastMode, setTeaFastMode] = useState(true);
   const [soundAlerts, setSoundAlerts] = useState(true);
-  const [shiftStats, setShiftStats] = useState({
+  const [autoPrintKot, setAutoPrintKot] = useState(true);
+  const [shiftMetrics, setShiftMetrics] = useState({
     tablesServed: 18,
     totalSales: 14850,
-    tipsEarned: 920,
-    kotsFired: 42,
-    avgTurnaround: "9m 20s",
+    tipsEarned: 620,
+    avgKotTime: "8m",
   });
 
-  const showToast = (message: string, type = "success") => {
-    setToast({ message, type, id: Date.now() });
-  };
-
-  useEffect(() => {
-    if (!toast) return;
-    const t = setTimeout(() => setToast(null), 3000);
-    return () => clearTimeout(t);
-  }, [toast]);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setTables((prev) =>
-        prev.map((t) => (t.status !== "available" ? { ...t, timerMins: t.timerMins + 1 } : t))
-      );
-      setKots((prev) =>
-        prev.map((k) => (k.status !== "served" ? { ...k, elapsedMins: (k.elapsedMins || 1) + 1 } : k))
-      );
-    }, 30000);
-    return () => clearInterval(interval);
-  }, []);
-
-  const currentTable = useMemo(
-    () => tables.find((t) => t.id === selectedTableId) || tables[0],
-    [tables, selectedTableId]
+  const activeTable = useMemo(
+    () => tables.find((t) => t.id === activeTableId) || tables[1],
+    [tables, activeTableId]
   );
 
-  const readyKotsCount = useMemo(() => kots.filter((k) => k.status === "ready").length, [kots]);
-  const activeTablesCount = useMemo(
-    () => tables.filter((t) => t.status !== "available").length,
-    [tables]
-  );
-
-  const handleSelectTable = (table: any, targetScreen = "menu") => {
-    if (table.status === "available" && targetScreen === "menu") {
-      if (fastTeaMode) {
-        setSelectedTableId(table.id);
-        setTables((prev) =>
-          prev.map((t) =>
-            t.id === table.id
-              ? { ...t, status: "occupied", guests: 1, orderType: "Tea Counter Token", timerMins: 1 }
-              : t
-          )
-        );
-        setActiveTab("menu");
-        showToast(`Fast Token opened on ${table.name}`, "info");
-        return;
-      }
-      setSeatingModalTable(table);
-      setSeatingConfig({
-        guests: Math.min(2, table.seats),
-        orderType: table.zone === "Tea & Parcel Counter" ? "Tea Counter Token" : "Dine-In",
-      });
-      return;
-    }
-    setSelectedTableId(table.id);
-    setActiveTab(targetScreen);
-  };
-
-  const confirmSeatingTable = () => {
-    if (!seatingModalTable) return;
-    setSelectedTableId(seatingModalTable.id);
-    setTables((prev) =>
-      prev.map((t) =>
-        t.id === seatingModalTable.id
-          ? {
-              ...t,
-              status: "occupied",
-              guests: seatingConfig.guests,
-              orderType: seatingConfig.orderType,
-              timerMins: 1,
-            }
-          : t
-      )
-    );
-    showToast(`${seatingModalTable.name} (${seatingConfig.orderType}) opened`, "info");
-    setSeatingModalTable(null);
-    setActiveTab("menu");
-  };
-
-  const handleQuickCounterToken = () => {
-    const freeCounter =
-      tables.find((t) => t.zone === "Tea & Parcel Counter" && t.status === "available") ||
-      tables.find((t) => t.status === "available");
-
-    if (freeCounter) {
-      setSelectedTableId(freeCounter.id);
-      setTables((prev) =>
-        prev.map((t) =>
-          t.id === freeCounter.id
-            ? { ...t, status: "occupied", guests: 1, orderType: "Tea Counter Token", timerMins: 1 }
-            : t
-        )
-      );
-      setActiveTab("menu");
-      showToast(`Quick Counter Order started on ${freeCounter.name}`, "info");
-    } else {
-      const tokenNum = 109 + tables.length;
-      const newId = `PK-${tokenNum}`;
-      const newTokenTable = {
-        id: newId,
-        name: `Parcel #${tokenNum}`,
-        zone: "Tea & Parcel Counter",
-        seats: 2,
-        status: "occupied",
-        orderType: "Parcel",
-        guests: 1,
-        timerMins: 1,
-        waiter: "Arjun K.",
-      };
-      setTables((prev) => [newTokenTable, ...prev]);
-      setSelectedTableId(newId);
-      setActiveTab("menu");
-      showToast(`Created ${newTokenTable.name}`, "info");
-    }
-  };
-
-  const toggleTableOrderMode = () => {
-    const modes = ["Dine-In", "Parcel", "Tea Counter Token"];
-    setTables((prev) =>
-      prev.map((t) => {
-        if (t.id !== selectedTableId) return t;
-        const nextIdx = (modes.indexOf(t.orderType || "Dine-In") + 1) % modes.length;
-        return { ...t, orderType: modes[nextIdx] };
-      })
-    );
-  };
-
-  const quickAddToCart = (item: any) => {
-    const defaultPref = item.isBeveragePrep ? "Normal" : "Medium";
-    setCart((prev) => {
-      const existingIdx = prev.findIndex(
-        (c) => c.itemId === item.id && c.spice === defaultPref && c.addOns.length === 0 && !c.notes
-      );
-      if (existingIdx > -1) {
-        const updated = [...prev];
-        updated[existingIdx].qty += 1;
-        return updated;
-      }
-      return [
-        ...prev,
-        {
-          uid: `${item.id}-${Date.now()}`,
-          itemId: item.id,
-          name: item.name,
-          price: item.price,
-          qty: 1,
-          spice: defaultPref,
-          addOns: [],
-          notes: "",
-        },
-      ];
-    });
-    showToast(`Added ${item.name} to pending KOT`, "success");
-  };
-
-  const openCustomizeModal = (item: any) => {
-    setCustomizingItem(item);
-    setCustomConfig({
-      spice: item.isBeveragePrep ? "Normal" : "Medium",
-      addOns: [],
-      notes: "",
-      qty: 1,
-    });
-  };
-
-  const confirmCustomItem = () => {
-    if (!customizingItem) return;
-    let extraPrice = 0;
-    customConfig.addOns.forEach((addon) => {
-      const match = addon.match(/\+₹(\d+)/);
-      if (match) extraPrice += parseInt(match[1], 10);
-    });
-
-    setCart((prev) => [
-      ...prev,
-      {
-        uid: `${customizingItem.id}-${Date.now()}`,
-        itemId: customizingItem.id,
-        name: customizingItem.name,
-        price: customizingItem.price + extraPrice,
-        qty: customConfig.qty,
-        spice: customConfig.spice,
-        addOns: customConfig.addOns,
-        notes: customConfig.notes.trim(),
-      },
-    ]);
-    showToast(`Added customized ${customizingItem.name}`, "success");
-    setCustomizingItem(null);
-  };
-
-  const updateCartQty = (uid: string, delta: number) => {
-    setCart((prev) =>
-      prev
-        .map((item) => (item.uid === uid ? { ...item, qty: item.qty + delta } : item))
-        .filter((item) => item.qty > 0)
-    );
-  };
-
-  const fireKOT = () => {
-    if (cart.length === 0) return;
-    const newKotId = `KOT-${105 + kots.length}`;
-    const newKot = {
-      id: newKotId,
-      tableId: currentTable.id,
-      tableName: currentTable.name,
-      zone: currentTable.zone,
-      waiter: "Arjun K.",
-      timeAgo: "Just now",
-      elapsedMins: 0,
-      status: "queued",
-      items: cart.map((c) => ({
-        name: c.name,
-        qty: c.qty,
-        spice: c.spice,
-        notes: [c.addOns.join(", "), c.notes].filter(Boolean).join(" • "),
-      })),
-    };
-
-    setKots((prev) => [newKot, ...prev]);
-    setActiveBills((prev) => {
-      const existing = prev[currentTable.id] || [];
-      return { ...prev, [currentTable.id]: [...existing, ...cart] };
-    });
-    setTables((prev) =>
-      prev.map((t) =>
-        t.id === currentTable.id
-          ? { ...t, status: "occupied", guests: t.guests || 2, timerMins: t.timerMins || 1 }
-          : t
-      )
-    );
-    setShiftStats((prev) => ({ ...prev, kotsFired: prev.kotsFired + 1 }));
-    setCart([]);
-    setCartDrawerOpen(false);
-    showToast(`${newKotId} fired to Kitchen for ${currentTable.name}!`, "success");
-    setActiveTab("kot");
-  };
-
-  const advanceKotStatus = (kotId: string, nextStatus: string) => {
-    const targetKot = kots.find((k) => k.id === kotId);
-    setKots((prev) => prev.map((k) => (k.id === kotId ? { ...k, status: nextStatus } : k)));
-
-    if (targetKot) {
-      if (nextStatus === "ready") {
-        setTables((prev) =>
-          prev.map((t) => (t.id === targetKot.tableId ? { ...t, status: "food_ready" } : t))
-        );
-        showToast(`Order ready for pickup: ${targetKot.tableName}!`, "warning");
-      } else if (nextStatus === "served") {
-        const otherReady = kots.some(
-          (k) => k.id !== kotId && k.tableId === targetKot.tableId && k.status === "ready"
-        );
-        if (!otherReady) {
-          setTables((prev) =>
-            prev.map((t) =>
-              t.id === targetKot.tableId && t.status === "food_ready"
-                ? { ...t, status: "occupied" }
-                : t
-            )
-          );
-        }
-        showToast(`${targetKot.id} confirmed served to ${targetKot.tableName}`, "success");
-      }
-    }
-  };
-
-  const tableBillItems = activeBills[selectedTableId] || [];
-
-  const billSummary = useMemo(() => {
-    const subtotal = tableBillItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-    const discount = applyDiscount ? Math.round(subtotal * 0.1) : 0;
-    const taxable = Math.max(0, subtotal - discount);
-    const cgst = Math.round(taxable * 0.025);
-    const sgst = Math.round(taxable * 0.025);
-    const rawTotal = taxable + cgst + sgst;
-    const grandTotal = Math.round(rawTotal);
-
-    let splitAmount = grandTotal;
-    if (splitMode === "equal") {
-      splitAmount = Math.ceil(grandTotal / Math.max(2, splitWays));
-    } else if (splitMode === "item") {
-      const selectedSub = tableBillItems
-        .filter((i) => selectedSplitUids.includes(i.uid))
-        .reduce((s, i) => s + i.price * i.qty, 0);
-      const ratio = subtotal > 0 ? selectedSub / subtotal : 0;
-      splitAmount = Math.round(grandTotal * ratio);
-    }
-
-    return { subtotal, discount, cgst, sgst, grandTotal, splitAmount };
-  }, [tableBillItems, applyDiscount, splitMode, splitWays, selectedSplitUids]);
-
-  const handleRequestBillStatus = () => {
-    setTables((prev) =>
-      prev.map((t) => (t.id === selectedTableId ? { ...t, status: "bill_requested" } : t))
-    );
-    showToast(`${currentTable.name} marked Bill Pending`, "info");
-  };
-
-  const handleSettleAndFreeTable = () => {
-    if (billSummary.grandTotal === 0) return;
-    const settledTable = currentTable;
-    const paidAmount = billSummary.grandTotal;
-
-    setActiveBills((prev) => {
-      const copy = { ...prev };
-      delete copy[selectedTableId];
-      return copy;
-    });
-    setTables((prev) =>
-      prev.map((t) =>
-        t.id === selectedTableId
-          ? { ...t, status: "available", guests: 0, timerMins: 0, orderType: "Dine-In" }
-          : t
-      )
-    );
-    setShiftStats((prev) => ({
-      ...prev,
-      tablesServed: prev.tablesServed + 1,
-      totalSales: prev.totalSales + paidAmount,
-      tipsEarned: prev.tipsEarned + Math.round(paidAmount * 0.05),
-    }));
-    setApplyDiscount(false);
-    setSplitMode("none");
-    setSelectedSplitUids([]);
-    setQrModalOpen(false);
-    setPaymentSuccessModal({
-      tableName: settledTable.name,
-      amount: paidAmount,
-      method: paymentMethod.toUpperCase(),
-    });
+  const showToast = (msg: string) => {
+    setToastMessage(msg);
+    setTimeout(() => setToastMessage(null), 2600);
   };
 
   const filteredTables = useMemo(() => {
     return tables.filter((t) => {
-      const matchZone = zoneFilter === "All Zones" || t.zone === zoneFilter;
-      const matchStatus = statusFilter === "all" || t.status === statusFilter;
-      const matchSearch =
+      const matchesZone = selectedZone === "All Zones" || t.zone === selectedZone;
+      const matchesStatus = selectedStatus === "All" || t.status === selectedStatus;
+      const matchesSearch =
+        !tableSearch.trim() ||
         t.name.toLowerCase().includes(tableSearch.toLowerCase()) ||
-        t.id.toLowerCase().includes(tableSearch.toLowerCase()) ||
         t.zone.toLowerCase().includes(tableSearch.toLowerCase());
-      return matchZone && matchStatus && matchSearch;
+      return matchesZone && matchesStatus && matchesSearch;
     });
-  }, [tables, zoneFilter, statusFilter, tableSearch]);
+  }, [tables, selectedZone, selectedStatus, tableSearch]);
 
-  const filteredMenu = useMemo(() => {
-    return MENU_ITEMS.filter((item) => {
-      const matchCat = selectedCategory === "All" || item.category === selectedCategory;
-      const matchVeg = !vegOnly || item.veg;
-      const matchSearch =
-        item.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-        item.category.toLowerCase().includes(searchQuery.toLowerCase());
-      return matchCat && matchVeg && matchSearch;
-    });
-  }, [selectedCategory, vegOnly, searchQuery]);
+  const statusCounts: Record<string, number> = useMemo(() => {
+    return {
+      All: tables.length,
+      Available: tables.filter((t) => t.status === "Available").length,
+      Occupied: tables.filter((t) => t.status === "Occupied").length,
+      "Food Ready": tables.filter((t) => t.status === "Food Ready").length,
+      "Bill Pending": tables.filter((t) => t.status === "Bill Pending").length,
+    };
+  }, [tables]);
 
-  const filteredKots = useMemo(() => {
-    if (kotFilter === "all") return kots.filter((k) => k.status !== "served");
-    return kots.filter((k) => k.status === kotFilter);
-  }, [kots, kotFilter]);
-
-  const cartTotalCount = cart.reduce((sum, i) => sum + i.qty, 0);
-  const cartTotalAmount = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
-
-  const getTableStatusStyle = (status: string) => {
-    switch (status) {
-      case "available":
-        return {
-          label: "Available",
-          badge: "bg-[#0F9D58]/15 text-[#0F9D58] border-[#0F9D58]/40",
-          cardBorder: darkMode
-            ? "border-[#1E3A5F] hover:border-[#0F9D58]"
-            : "border-[#E2E8F0] hover:border-[#0F9D58]",
-          dot: "bg-[#0F9D58]",
-        };
-      case "occupied":
-        return {
-          label: "Occupied",
-          badge: "bg-[#FF6A00]/15 text-[#FF6A00] border-[#FF6A00]/40",
-          cardBorder: "border-[#FF6A00]/60",
-          dot: "bg-[#FF6A00]",
-        };
-      case "food_ready":
-        return {
-          label: "Food Ready!",
-          badge: "bg-amber-500/20 text-amber-400 border-amber-500/50 animate-pulse",
-          cardBorder: "border-amber-500 shadow-md shadow-amber-500/10",
-          dot: "bg-amber-500",
-        };
-      case "bill_requested":
-        return {
-          label: "Bill Pending",
-          badge: "bg-rose-500/15 text-rose-500 border-rose-500/40",
-          cardBorder: "border-rose-500/60",
-          dot: "bg-rose-500",
-        };
-      default:
-        return { label: status, badge: "", cardBorder: "", dot: "bg-slate-400" };
+  const handleTableTap = (table: any) => {
+    if (table.status === "Available") {
+      setSeatModalTable(table);
+      setModalGuests(table.seats > 0 ? Math.min(2, table.seats) : 1);
+      setModalOrderType(table.zone === "Tea Counter" ? "Tea Counter Token" : "Dine-In");
+    } else {
+      setActiveTableId(table.id);
+      if (table.status === "Bill Pending") {
+        setActiveTab("Bill");
+      } else {
+        setActiveTab("Order");
+      }
     }
   };
 
-  const appSurfaceClass = darkMode ? "bg-[#071426] text-slate-100" : "bg-[#F8FAFC] text-[#0B1F3B]";
-  const cardSurfaceClass = darkMode
+  const confirmSeatTable = () => {
+    if (!seatModalTable) return;
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === seatModalTable.id
+          ? {
+              ...t,
+              status: "Occupied",
+              guests: modalGuests,
+              timer: "1m",
+              note: `${modalOrderType} • Active`,
+            }
+          : t
+      )
+    );
+    setActiveTableId(seatModalTable.id);
+    setOrderMode(modalOrderType === "Parcel" ? "Parcel" : "Dine-In");
+    setSeatModalTable(null);
+    setActiveTab("Order");
+  };
+
+  const handleQuickTeaToken = () => {
+    const tokenNum = Math.floor(10 + Math.random() * 89);
+    const tokenId = `TK-${tokenNum}`;
+    const newTokenTable = {
+      id: tokenId,
+      name: tokenId,
+      zone: "Tea Counter",
+      seats: 0,
+      guests: 1,
+      status: "Occupied",
+      timer: "1m",
+      total: 0,
+      note: "Tea / Parcel Token",
+    };
+    setTables((prev) => [newTokenTable, ...prev]);
+    setActiveTableId(tokenId);
+    setOrderMode("Parcel");
+    setSelectedCategory("Tea & Snacks");
+    setActiveTab("Order");
+    showToast(`Created Quick Token ${tokenId}`);
+  };
+
+  const filteredMenu = useMemo(() => {
+    return MENU_ITEMS.filter((item) => {
+      const matchesVeg = !pureVegOnly || item.veg;
+      const matchesCat = selectedCategory === "All" || item.category === selectedCategory;
+      const matchesQuery =
+        !menuSearch.trim() ||
+        item.name.toLowerCase().includes(menuSearch.toLowerCase()) ||
+        item.desc.toLowerCase().includes(menuSearch.toLowerCase());
+      return matchesVeg && matchesCat && matchesQuery;
+    });
+  }, [pureVegOnly, selectedCategory, menuSearch]);
+
+  const addToCart = (item: any) => {
+    setCart((prev) => {
+      const existing = prev[item.id];
+      return {
+        ...prev,
+        [item.id]: existing
+          ? { ...existing, qty: existing.qty + 1 }
+          : { item, qty: 1, spice: "Medium", sugar: "Regular", addons: [], note: "" },
+      };
+    });
+  };
+
+  const updateCartQty = (itemId: string, delta: number) => {
+    setCart((prev) => {
+      const existing = prev[itemId];
+      if (!existing) return prev;
+      const nextQty = existing.qty + delta;
+      if (nextQty <= 0) {
+        const copy = { ...prev };
+        delete copy[itemId];
+        return copy;
+      }
+      return { ...prev, [itemId]: { ...existing, qty: nextQty } };
+    });
+  };
+
+  const openCustomization = (item: any) => {
+    const existing = cart[item.id];
+    setCustomizingItem(item);
+    setCustSpice(existing?.spice || "Medium");
+    setCustSugar(existing?.sugar || "Regular");
+    setCustAddons(existing?.addons || []);
+    setCustNote(existing?.note || "");
+  };
+
+  const saveCustomization = () => {
+    if (!customizingItem) return;
+    const addonExtra = custAddons.reduce((acc, a) => acc + a.price, 0);
+    setCart((prev) => {
+      const existing = prev[customizingItem.id];
+      return {
+        ...prev,
+        [customizingItem.id]: {
+          item: { ...customizingItem, price: customizingItem.price + addonExtra },
+          qty: existing ? existing.qty : 1,
+          spice: custSpice,
+          sugar: custSugar,
+          addons: custAddons,
+          note: custNote,
+        },
+      };
+    });
+    setCustomizingItem(null);
+  };
+
+  const cartSummary = useMemo(() => {
+    const entries = Object.values(cart);
+    const totalQty = entries.reduce((sum: number, e: any) => sum + e.qty, 0);
+    const totalAmount = entries.reduce((sum: number, e: any) => sum + e.item.price * e.qty, 0);
+    const names = entries.map((e: any) => e.item.name).join(", ");
+    return { entries, totalQty, totalAmount, names };
+  }, [cart]);
+
+  const handleFireKOT = () => {
+    if (cartSummary.totalQty === 0) return;
+    const nextKotNum = 107 + kots.length;
+    const newKot = {
+      id: `KOT-${nextKotNum}`,
+      tableId: activeTable.id,
+      title: `#KOT-${nextKotNum} • ${activeTable.zone === "Tea Counter" ? "Counter" : "Table"} ${activeTable.name}`,
+      meta: `${orderMode} • ${activeTable.guests || 1} Guests • Waiter: Prakash`,
+      zone: activeTable.zone,
+      timer: "1m",
+      status: "Queued",
+      items: cartSummary.entries.map((e: any) => ({
+        qty: e.qty,
+        name: e.item.name,
+        note: e.note ? `Chef Note: ${e.note}` : undefined,
+      })),
+    };
+
+    setKots((prev) => [newKot, ...prev]);
+    setTableBills((prev) => {
+      const currentList = prev[activeTable.id] || [];
+      const added = cartSummary.entries.map((e: any, idx: number) => ({
+        id: `${nextKotNum}-${idx}`,
+        name: e.item.name,
+        sub: [
+          e.item.category === "Tea & Snacks" ? e.sugar : `${e.spice} Spicy`,
+          ...e.addons.map((a: any) => a.name),
+          e.note,
+        ]
+          .filter(Boolean)
+          .join(", "),
+        qty: e.qty,
+        price: e.item.price,
+      }));
+      return { ...prev, [activeTable.id]: [...currentList, ...added] };
+    });
+
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === activeTable.id
+          ? {
+              ...t,
+              status: "Occupied",
+              total: t.total + cartSummary.totalAmount,
+              note: `${cartSummary.totalQty} items • Fired #KOT-${nextKotNum}`,
+            }
+          : t
+      )
+    );
+
+    setCart({});
+    setActiveTab("KOTs");
+    showToast(`Fired #KOT-${nextKotNum} to Kitchen`);
+  };
+
+  const advanceKotStatus = (kotId: string) => {
+    const targetKot = kots.find((k) => k.id === kotId);
+    if (!targetKot) return;
+
+    if (targetKot.status === "Queued") {
+      setKots((prev) => prev.map((k) => (k.id === kotId ? { ...k, status: "Preparing" } : k)));
+    } else if (targetKot.status === "Preparing") {
+      setKots((prev) => prev.map((k) => (k.id === kotId ? { ...k, status: "Ready" } : k)));
+      setTables((prev) =>
+        prev.map((t) =>
+          t.id === targetKot.tableId
+            ? {
+                ...t,
+                status: "Food Ready",
+                note: `Ready: ${targetKot.items.map((i) => `${i.name} (${i.qty})`).join(", ")}`,
+              }
+            : t
+        )
+      );
+      showToast(`${targetKot.id} is Ready for Pickup!`);
+    } else if (targetKot.status === "Ready") {
+      setKots((prev) => prev.filter((k) => k.id !== kotId));
+      setServedCount((c) => c + 1);
+      setTables((prev) =>
+        prev.map((t) =>
+          t.id === targetKot.tableId ? { ...t, status: "Occupied", note: "Served • Dining" } : t
+        )
+      );
+      showToast(`Confirmed ${targetKot.id} Served`);
+    }
+  };
+
+  const currentBillItems = tableBills[activeTable.id] || tableBills["AC-04"];
+  const billCalculation = useMemo(() => {
+    const subtotal = currentBillItems.reduce((sum, i) => sum + i.price * i.qty, 0);
+    const gst = Number((subtotal * 0.05).toFixed(2));
+    const discount = loyaltyDiscount ? Number((subtotal * 0.1).toFixed(2)) : 0;
+    const grandTotal = Number((subtotal + gst - discount).toFixed(2));
+    const roundedPayable = Math.round(grandTotal);
+
+    let payableNow = roundedPayable;
+    if (splitMode === "Equal Split") {
+      payableNow = Math.ceil(grandTotal / Math.max(1, splitGuests));
+    } else if (splitMode === "Split by Item") {
+      const selectedSub = currentBillItems
+        .filter((i) => selectedSplitIds.includes(i.id))
+        .reduce((sum, i) => sum + i.price * i.qty, 0);
+      payableNow = Math.round(selectedSub * 1.05);
+    }
+
+    return { subtotal, gst, discount, grandTotal, roundedPayable, payableNow };
+  }, [currentBillItems, loyaltyDiscount, splitMode, splitGuests, selectedSplitIds]);
+
+  const handleSettleTable = () => {
+    setTables((prev) =>
+      prev.map((t) =>
+        t.id === activeTable.id
+          ? { ...t, status: "Available", guests: 0, timer: "--", total: 0, note: "" }
+          : t
+      )
+    );
+    setShiftMetrics((prev) => ({
+      ...prev,
+      tablesServed: prev.tablesServed + 1,
+      totalSales: prev.totalSales + billCalculation.roundedPayable,
+    }));
+    showToast(`Settled ₹${billCalculation.roundedPayable} • ${activeTable.name} Freed`);
+    setActiveTab("Tables");
+  };
+
+  const bgCanvas = darkMode ? "bg-[#071426] text-slate-100" : "bg-[#F8FAFC] text-[#0B1F3B]";
+  const cardSurface = darkMode
     ? "bg-[#0B1F3B] border-[#1E3A5F] text-slate-100"
-    : "bg-[#FFFFFF] border-[#E2E8F0] text-[#0B1F3B] shadow-xs";
+    : "bg-white border-[#E2E8F0] text-[#0B1F3B]";
+  const subtleText = darkMode ? "text-slate-400" : "text-slate-500";
+  const pillInactive = darkMode
+    ? "bg-[#0B1F3B] border-[#1E3A5F] text-slate-300 hover:border-[#FF6A00]"
+    : "bg-white border-[#E2E8F0] text-slate-700 hover:border-[#FF6A00]";
+
+  const activeKotCount = kots.filter((k) => k.status === "Ready").length;
 
   return (
-    <div className={`min-h-screen w-full flex flex-col overflow-hidden select-none tabular-nums ${appSurfaceClass}`}>
-      {/* Top Hardware Status Bar */}
-      <div className="px-4 py-1.5 flex items-center justify-between text-[11px] font-semibold bg-[#071426] text-slate-300 border-b border-[#1E3A5F] shrink-0">
-        <div className="flex items-center gap-2">
-          <span className="font-extrabold text-[#FF6A00]">ServeMyFood</span>
-          <span>•</span>
-          <span className="truncate">Arjun K. (Shift #A2)</span>
+    <div className={`min-h-screen w-full ${bgCanvas} flex flex-col justify-between relative select-none`}>
+      {toastMessage && (
+        <div className="fixed top-4 left-1/2 -translate-x-1/2 z-50 bg-[#0B1F3B] text-white border border-[#FF6A00] px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 text-xs font-semibold">
+          <CheckCircle2 className="w-4 h-4 text-[#0F9D58]" />
+          <span>{toastMessage}</span>
         </div>
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => {
-              setIsOnline(!isOnline);
-              showToast(!isOnline ? "ServeMyFood Cloud Synced" : "Offline Queue Mode Active", "info");
-            }}
-            className={`flex items-center gap-1 px-2 py-0.5 rounded text-[10px] font-extrabold ${
-              isOnline ? "bg-[#0F9D58]/20 text-[#0F9D58]" : "bg-[#FF6A00]/20 text-[#FF6A00]"
-            }`}
-          >
-            {isOnline ? <Wifi className="w-3 h-3" /> : <WifiOff className="w-3 h-3" />}
-            <span>{isOnline ? "LIVE SYNC" : "OFFLINE"}</span>
-          </button>
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-1 rounded-lg bg-[#0B1F3B] border border-[#1E3A5F] text-[#FF6A00]"
-            aria-label="Toggle Light/Dark Theme"
-          >
-            {darkMode ? <Sun className="w-3.5 h-3.5" /> : <Moon className="w-3.5 h-3.5" />}
-          </button>
-        </div>
-      </div>
+      )}
 
-      {/* ServeMyFood Primary App Header (#0B1F3B) */}
-      <header className="px-4 py-2.5 flex items-center justify-between bg-[#0B1F3B] text-white border-b border-[#1E3A5F] shrink-0">
-        <div className="flex items-center gap-2.5">
-          <button
-            onClick={() => setActiveTab("tables")}
-            className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-[#071426] border border-[#1E3A5F] hover:border-[#FF6A00] text-left transition-all"
-          >
-            <div>
-              <div className="flex items-center gap-1.5">
-                <span className="font-extrabold text-sm text-white">{currentTable.name}</span>
-                <span className={`w-2 h-2 rounded-full ${getTableStatusStyle(currentTable.status).dot}`} />
-              </div>
-              <div className="text-[10px] text-slate-300">
-                {currentTable.orderType} • {currentTable.guests || 0} Guests
-              </div>
-            </div>
-            <ChevronRight className="w-4 h-4 text-[#FF6A00]" />
-          </button>
-
-          <span className="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#1E3A5F]/60 text-[11px] font-bold text-slate-200">
-            Open: <span className="text-[#FF6A00]">{activeTablesCount}</span>
-          </span>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {readyKotsCount > 0 && (
-            <button
-              onClick={() => setActiveTab("kot")}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-amber-500 text-[#0B1F3B] text-xs font-extrabold shadow-md animate-pulse"
-            >
-              <Bell className="w-3.5 h-3.5" />
-              <span>{readyKotsCount} Ready</span>
-            </button>
-          )}
-          <button
-            onClick={() => setActiveTab("billing")}
-            className="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-[#0F9D58] text-white hover:bg-[#0F9D58]/90 transition-all shadow-sm"
-          >
-            ₹{billSummary.grandTotal}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Body */}
-      <div className="flex-1 flex overflow-hidden relative">
-        <main className="flex-1 overflow-y-auto p-3.5 sm:p-4 pb-24">
-          {activeTab === "tables" && (
-            <div className="space-y-3.5">
-              <div className="flex items-center gap-2">
-                <div className={`flex-1 flex items-center gap-2 px-3 py-2.5 rounded-xl border ${cardSurfaceClass}`}>
-                  <Search className="w-4 h-4 text-slate-400 shrink-0" />
-                  <input
-                    type="text"
-                    value={tableSearch}
-                    onChange={(e) => setTableSearch(e.target.value)}
-                    placeholder="Search table, zone, token..."
-                    className="w-full bg-transparent text-xs font-semibold outline-none"
-                  />
-                </div>
-                <button
-                  onClick={handleQuickCounterToken}
-                  className="px-3.5 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md shadow-[#FF6A00]/20 shrink-0 active:scale-95"
-                >
-                  <Coffee className="w-4 h-4" />
-                  <span>+ Tea / Parcel Token</span>
-                </button>
-              </div>
-
-              <div className="grid grid-cols-5 gap-1.5">
-                {[
-                  { key: "all", label: "All", count: tables.length, color: darkMode ? "text-white" : "text-[#0B1F3B]" },
-                  { key: "available", label: "Available", count: tables.filter((t) => t.status === "available").length, color: "text-[#0F9D58]" },
-                  { key: "occupied", label: "Occupied", count: tables.filter((t) => t.status === "occupied").length, color: "text-[#FF6A00]" },
-                  { key: "food_ready", label: "Food Ready", count: tables.filter((t) => t.status === "food_ready").length, color: "text-amber-500" },
-                  { key: "bill_requested", label: "Bill Pending", count: tables.filter((t) => t.status === "bill_requested").length, color: "text-rose-500" },
-                ].map((stat) => (
-                  <button
-                    key={stat.key}
-                    onClick={() => setStatusFilter(stat.key)}
-                    className={`p-2 rounded-xl border text-center transition-all active:scale-95 ${
-                      statusFilter === stat.key ? "border-[#FF6A00] bg-[#FF6A00]/15" : cardSurfaceClass
-                    }`}
-                  >
-                    <div className={`text-sm sm:text-base font-black ${stat.color}`}>{stat.count}</div>
-                    <div className={`text-[10px] font-bold truncate ${darkMode ? "text-slate-300" : "text-slate-600"}`}>
-                      {stat.label}
-                    </div>
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {["All Zones", "AC Hall", "Indoor Dining", "Outdoor / Garden", "Tea & Parcel Counter"].map((zone) => (
-                  <button
-                    key={zone}
-                    onClick={() => setZoneFilter(zone)}
-                    className={`px-3.5 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
-                      zoneFilter === zone
-                        ? "bg-[#FF6A00] text-white shadow-md shadow-[#FF6A00]/20"
-                        : cardSurfaceClass
-                    }`}
-                  >
-                    {zone}
-                  </button>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
-                {filteredTables.map((table) => {
-                  const st = getTableStatusStyle(table.status);
-                  const isSelected = table.id === selectedTableId;
-                  const tableTotal = (activeBills[table.id] || []).reduce((s, i) => s + i.price * i.qty, 0);
-
-                  return (
-                    <div
-                      key={table.id}
-                      onClick={() => handleSelectTable(table, "menu")}
-                      className={`relative p-3.5 rounded-2xl border-2 cursor-pointer transition-all active:scale-[0.98] flex flex-col justify-between min-h-[142px] ${
-                        st.cardBorder
-                      } ${isSelected ? "ring-2 ring-[#FF6A00]" : ""} ${cardSurfaceClass}`}
-                    >
-                      <div className="flex items-start justify-between gap-1">
-                        <div>
-                          <span className="font-black text-sm block">{table.name}</span>
-                          <span className={`text-[10px] font-semibold ${darkMode ? "text-slate-400" : "text-slate-500"}`}>
-                            {table.zone}
-                          </span>
-                        </div>
-                        <span className={`px-2 py-0.5 rounded-lg text-[10px] font-extrabold border ${st.badge}`}>
-                          {st.label}
-                        </span>
-                      </div>
-
-                      <div className="my-2.5 flex items-center justify-between text-xs">
-                        <div className="flex items-center gap-1 font-bold">
-                          <Users className="w-3.5 h-3.5 text-slate-400" />
-                          <span>{table.guests}/{table.seats}</span>
-                        </div>
-                        {table.status !== "available" ? (
-                          <div className="flex items-center gap-1 text-[11px] text-[#FF6A00] font-extrabold">
-                            <Clock className="w-3 h-3" />
-                            <span>{table.timerMins}m</span>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-[#0F9D58] font-extrabold">Tap to Seat</span>
-                        )}
-                      </div>
-
-                      <div className={`pt-2 border-t flex items-center justify-between ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"}`}>
-                        <span className="font-black text-xs">{tableTotal > 0 ? `₹${tableTotal}` : "₹0"}</span>
-                        <div className="flex items-center gap-1.5">
-                          {tableTotal > 0 && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleSelectTable(table, "billing");
-                              }}
-                              className="px-2 py-1 rounded-lg bg-[#0F9D58]/15 text-[#0F9D58] hover:bg-[#0F9D58]/25 text-[10px] font-extrabold"
-                            >
-                              Bill
-                            </button>
-                          )}
-                          <span className="px-2 py-1 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] text-[10px] font-extrabold">
-                            + Order
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "menu" && (
-            <div className="space-y-3">
-              <div className={`p-2.5 rounded-2xl border flex items-center justify-between gap-2 ${cardSurfaceClass}`}>
+      {/* SCREEN 1: TABLES */}
+      {activeTab === "Tables" && (
+        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
+          <header className="bg-[#0B1F3B] text-white px-4 pt-4 pb-4 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div>
                 <div className="flex items-center gap-2">
-                  <span className="px-2.5 py-1 rounded-lg bg-[#0B1F3B] text-white text-xs font-extrabold border border-[#1E3A5F]">
-                    {currentTable.name}
-                  </span>
-                  <button
-                    onClick={toggleTableOrderMode}
-                    className="px-2.5 py-1 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] border border-[#FF6A00]/30 text-xs font-extrabold flex items-center gap-1"
-                  >
-                    <ShoppingBag className="w-3 h-3" />
-                    <span>{currentTable.orderType || "Dine-In"}</span>
-                  </button>
+                  <span className="text-lg font-extrabold tracking-tight">ServeMyFood</span>
+                  <span className="w-2 h-2 rounded-full bg-[#FF6A00]" />
                 </div>
-                <button
-                  onClick={() => setActiveTab("billing")}
-                  className="text-xs font-extrabold text-[#0F9D58] hover:underline"
-                >
-                  Running Bill: ₹{billSummary.grandTotal} →
-                </button>
+                <div className="inline-flex items-center gap-1.5 mt-1 px-2.5 py-0.5 rounded-full bg-[#1E3A5F]/70 text-[11px] text-slate-200">
+                  <Users className="w-3 h-3 text-[#FF6A00]" />
+                  <span>Prakash • Shift Day</span>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2">
-                <div className={`flex-1 flex items-center gap-2 px-3 py-2.5 rounded-xl border ${cardSurfaceClass}`}>
-                  <Search className="w-4 h-4 text-slate-400 shrink-0" />
-                  <input
-                    type="text"
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Search chai, dosa, biryani, naan..."
-                    className="w-full bg-transparent text-xs font-semibold outline-none"
-                  />
-                  {searchQuery && (
-                    <button onClick={() => setSearchQuery("")}>
-                      <X className="w-3.5 h-3.5 text-slate-400" />
-                    </button>
-                  )}
-                </div>
+              <button
+                onClick={handleQuickTeaToken}
+                className="bg-[#FF6A00] hover:bg-[#e55f00] active:scale-[0.98] text-white text-xs font-bold px-3.5 py-2.5 rounded-xl shadow-md flex items-center gap-1.5"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Tea / Parcel Token</span>
+              </button>
+            </div>
 
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={tableSearch}
+                onChange={(e) => setTableSearch(e.target.value)}
+                placeholder="Search table, token, or waiter..."
+                className="w-full bg-[#071426] border border-[#1E3A5F] rounded-xl pl-10 pr-4 py-2.5 text-xs text-white placeholder-slate-400 focus:outline-none focus:border-[#FF6A00]"
+              />
+            </div>
+          </header>
+
+          <div className={`px-4 py-3 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar`}>
+            {["All Zones", "AC Hall", "Indoor Dining", "Outdoor Garden", "Tea Counter"].map((zone) => {
+              const active = selectedZone === zone;
+              return (
                 <button
-                  onClick={() => setVegOnly(!vegOnly)}
-                  className={`px-3 py-2.5 rounded-xl border text-xs font-extrabold flex items-center gap-1.5 transition-all ${
-                    vegOnly ? "bg-[#0F9D58] border-[#0F9D58] text-white shadow-sm" : cardSurfaceClass
+                  key={zone}
+                  onClick={() => setSelectedZone(zone)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${
+                    active ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
                   }`}
                 >
-                  <span className={`w-3 h-3 rounded-xs border flex items-center justify-center ${vegOnly ? "border-white bg-white" : "border-[#0F9D58]"}`}>
-                    <span className="w-1.5 h-1.5 rounded-full bg-[#0F9D58]" />
-                  </span>
-                  <span>Pure Veg</span>
+                  {zone}
                 </button>
-              </div>
+              );
+            })}
+          </div>
 
-              <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-                {["All", "Tea & Snacks", "South Indian / Tiffin", "Starters", "Mains", "Breads & Rice", "Beverages"].map((cat) => (
-                  <button
-                    key={cat}
-                    onClick={() => setSelectedCategory(cat)}
-                    className={`px-3 py-2 rounded-xl text-xs font-extrabold whitespace-nowrap transition-all ${
-                      selectedCategory === cat ? "bg-[#FF6A00] text-white shadow" : cardSurfaceClass
-                    }`}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
+          <div className="px-4 pt-3 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
+            {[
+              { id: "All", dot: null },
+              { id: "Available", dot: "bg-[#0F9D58]" },
+              { id: "Occupied", dot: "bg-[#FF6A00]" },
+              { id: "Food Ready", dot: "bg-amber-400" },
+              { id: "Bill Pending", dot: "bg-rose-500" },
+            ].map((st) => {
+              const active = selectedStatus === st.id;
+              return (
+                <button
+                  key={st.id}
+                  onClick={() => setSelectedStatus(st.id)}
+                  className={`px-3 py-1.5 rounded-full text-[11px] font-semibold whitespace-nowrap border flex items-center gap-1.5 ${
+                    active ? "bg-[#0B1F3B] border-[#FF6A00] text-white" : pillInactive
+                  }`}
+                >
+                  {st.dot && <span className={`w-2 h-2 rounded-full ${st.dot}`} />}
+                  <span>
+                    {st.id} ({statusCounts[st.id]})
+                  </span>
+                </button>
+              );
+            })}
+          </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {filteredMenu.map((item) => {
-                  const inCartQty = cart.filter((c) => c.itemId === item.id).reduce((s, c) => s + c.qty, 0);
-                  return (
-                    <div key={item.id} className={`p-3 rounded-2xl border flex items-center justify-between gap-3 transition-all ${cardSurfaceClass}`}>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-1.5 mb-1">
-                          <span className={`w-3.5 h-3.5 rounded-xs border flex items-center justify-center shrink-0 ${item.veg ? "border-[#0F9D58]" : "border-rose-500"}`}>
-                            <span className={`w-1.5 h-1.5 rounded-full ${item.veg ? "bg-[#0F9D58]" : "bg-rose-500"}`} />
-                          </span>
-                          {item.tag && (
-                            <span className="text-[10px] font-extrabold px-1.5 py-0.5 rounded bg-[#FF6A00]/15 text-[#FF6A00]">
-                              {item.tag}
-                            </span>
-                          )}
-                          <span className="text-[10px] font-semibold text-slate-400">• {item.prepTime}</span>
-                        </div>
-                        <h4 className="font-extrabold text-xs sm:text-sm truncate">{item.name}</h4>
-                        <div className="flex items-center gap-2.5 mt-1">
-                          <span className="font-black text-sm text-[#FF6A00]">₹{item.price}</span>
-                          <button
-                            onClick={() => openCustomizeModal(item)}
-                            className={`text-[11px] font-bold underline flex items-center gap-0.5 ${darkMode ? "text-slate-300" : "text-slate-600"}`}
-                          >
-                            <SlidersHorizontal className="w-3 h-3" />
-                            <span>Customize</span>
-                          </button>
-                        </div>
-                      </div>
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
+            {filteredTables.map((table) => {
+              const isAvailable = table.status === "Available";
+              const isOccupied = table.status === "Occupied";
+              const isReady = table.status === "Food Ready";
+              const isBillPending = table.status === "Bill Pending";
 
-                      <div className="shrink-0">
-                        {inCartQty > 0 ? (
-                          <div className="flex items-center gap-1.5 bg-[#FF6A00] text-white rounded-xl p-1 shadow-md">
-                            <button
-                              onClick={() => {
-                                const lastMatch = [...cart].reverse().find((c) => c.itemId === item.id);
-                                if (lastMatch) updateCartQty(lastMatch.uid, -1);
-                              }}
-                              className="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center"
-                            >
-                              <Minus className="w-3.5 h-3.5" />
-                            </button>
-                            <span className="font-black text-xs w-5 text-center">{inCartQty}</span>
-                            <button onClick={() => quickAddToCart(item)} className="w-7 h-7 rounded-lg bg-black/20 flex items-center justify-center">
-                              <Plus className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ) : (
-                          <button
-                            onClick={() => quickAddToCart(item)}
-                            className="px-3.5 py-2.5 rounded-xl bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-white font-extrabold text-xs flex items-center gap-1 shadow-sm"
-                          >
-                            <Plus className="w-3.5 h-3.5" />
-                            <span>Add</span>
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              let badgeClasses = "bg-[#0F9D58]/15 text-[#0F9D58] border-[#0F9D58]/40";
+              if (isOccupied) badgeClasses = "bg-[#FF6A00]/15 text-[#FF6A00] border-[#FF6A00]/40";
+              else if (isReady) badgeClasses = "bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-400";
+              else if (isBillPending) badgeClasses = "bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-400/50";
 
-              {(cartTotalCount > 0 || tableBillItems.length > 0) && (
-                <div className="fixed bottom-16 left-1/2 -translate-x-1/2 w-[92%] max-w-[380px] z-30">
-                  <button
-                    onClick={() => setCartDrawerOpen(true)}
-                    className="w-full p-3.5 rounded-2xl bg-[#FF6A00] text-white shadow-xl shadow-[#FF6A00]/30 flex items-center justify-between"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="px-2.5 py-1 rounded-lg bg-[#0B1F3B] font-black text-xs">
-                        {cartTotalCount} NEW
+              return (
+                <button
+                  key={table.id}
+                  onClick={() => handleTableTap(table)}
+                  className={`text-left rounded-2xl border p-3.5 hover:border-[#FF6A00] active:scale-[0.98] shadow-sm flex flex-col justify-between ${cardSurface} ${
+                    activeTable.id === table.id ? "ring-2 ring-[#FF6A00]/50" : ""
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-1">
+                      <span className="text-base font-extrabold tracking-tight tabular-nums">{table.name}</span>
+                      <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${badgeClasses}`}>
+                        {table.status}
                       </span>
-                      <div className="text-left">
-                        <div className="font-black text-xs">₹{cartTotalAmount} Pending</div>
-                        <div className="text-[10px] text-orange-100">
-                          {tableBillItems.length} already fired • Tap to review
-                        </div>
+                    </div>
+                    <div className={`mt-1.5 flex items-center justify-between text-[11px] ${subtleText}`}>
+                      <span>{table.seats > 0 ? `${table.seats} Seater` : table.zone}</span>
+                      <span className="flex items-center gap-1 tabular-nums">
+                        <Users className="w-3 h-3" />
+                        {isAvailable && table.seats > 0
+                          ? `0/${table.seats}`
+                          : `${table.guests} ${table.guests === 1 ? "Guest" : "Guests"}`}
+                      </span>
+                    </div>
+                  </div>
+                  <div className={`mt-3 pt-2.5 border-t ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"}`}>
+                    <div className="flex items-center justify-between text-xs font-bold tabular-nums">
+                      <span className={`flex items-center gap-1 ${subtleText} font-medium`}>
+                        <Clock className="w-3 h-3" />
+                        {table.timer}
+                      </span>
+                      <span>₹{table.total.toLocaleString("en-IN")}</span>
+                    </div>
+                    {table.note && (
+                      <div
+                        className={`mt-2 text-[10px] font-semibold px-2 py-1 rounded-md truncate ${
+                          isReady
+                            ? "bg-amber-500/20 text-amber-700 dark:text-amber-300"
+                            : darkMode
+                            ? "bg-[#071426] text-slate-400"
+                            : "bg-slate-100 text-slate-600"
+                        }`}
+                      >
+                        {table.note}
                       </div>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {/* SCREEN 2: ORDER */}
+      {activeTab === "Order" && (
+        <div className="flex-1 flex flex-col overflow-hidden pb-20">
+          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 space-y-2.5 shrink-0">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="font-extrabold text-base">ServeMyFood</span>
+                <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00]" />
+              </div>
+              <span className="px-2.5 py-1 rounded-full bg-[#1E3A5F] text-[11px] font-semibold text-slate-200">
+                Prakash • Shift A
+              </span>
+            </div>
+            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#1E3A5F]">
+              <div className="flex items-center gap-2">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#FF6A00]" />
+                <span className="text-sm font-bold">
+                  Table {activeTable.name} • {activeTable.guests || 2} Guests
+                </span>
+              </div>
+              <button
+                onClick={() => setOrderMode(orderMode === "Dine-In" ? "Parcel" : "Dine-In")}
+                className="px-3 py-1 rounded-full bg-[#1E3A5F] hover:bg-[#FF6A00] text-xs font-semibold flex items-center gap-1.5"
+              >
+                <UtensilsCrossed className="w-3 h-3 text-[#FF6A00]" />
+                <span>{orderMode}</span>
+              </button>
+            </div>
+          </header>
+
+          <div className="px-4 pt-3 pb-2 flex items-center gap-2.5 shrink-0">
+            <div className="relative flex-1">
+              <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={menuSearch}
+                onChange={(e) => setMenuSearch(e.target.value)}
+                placeholder="Search dishes, drinks, tea..."
+                className={`w-full border rounded-xl pl-9 pr-3 py-2 text-xs focus:outline-none focus:border-[#FF6A00] ${cardSurface}`}
+              />
+            </div>
+            <button
+              onClick={() => setPureVegOnly(!pureVegOnly)}
+              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 shrink-0 ${cardSurface}`}
+            >
+              <span className="w-3.5 h-3.5 border-2 border-[#0F9D58] rounded-sm flex items-center justify-center">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0F9D58]" />
+              </span>
+              <span>Pure Veg</span>
+              <span
+                className={`w-8 h-4.5 rounded-full p-0.5 flex items-center ${
+                  pureVegOnly ? "bg-[#0F9D58] justify-end" : "bg-slate-400 justify-start"
+                }`}
+              >
+                <span className="w-3.5 h-3.5 rounded-full bg-white shadow" />
+              </span>
+            </button>
+          </div>
+
+          <div className={`px-4 py-2 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar shrink-0`}>
+            {["All", "Tea & Snacks", "South Indian", "Starters", "Mains", "Beverages"].map((cat) => (
+              <button
+                key={cat}
+                onClick={() => setSelectedCategory(cat)}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
+                  selectedCategory === cat ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
+                }`}
+              >
+                {cat}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex-1 overflow-y-auto p-4 pb-28 grid grid-cols-1 md:grid-cols-2 gap-3 content-start">
+            {filteredMenu.map((item) => {
+              const inCart = cart[item.id];
+              return (
+                <div key={item.id} className={`rounded-2xl border p-3.5 flex items-center justify-between gap-3 shadow-sm ${cardSurface}`}>
+                  <div onClick={() => openCustomization(item)} className="flex-1 cursor-pointer">
+                    <div className="flex items-center gap-2">
+                      <span className={`w-4 h-4 border-2 rounded-sm flex items-center justify-center shrink-0 ${item.veg ? "border-[#0F9D58]" : "border-rose-600"}`}>
+                        <span className={`w-2 h-2 rounded-full ${item.veg ? "bg-[#0F9D58]" : "bg-rose-600"}`} />
+                      </span>
+                      <h3 className="text-sm font-bold leading-snug">{item.name}</h3>
                     </div>
-                    <div className="flex items-center gap-1 font-extrabold text-xs">
-                      <span>Fire KOT</span>
-                      <ChevronRight className="w-4 h-4" />
+                    <p className={`text-xs mt-1 line-clamp-1 ${subtleText}`}>{item.desc}</p>
+                    <div className="mt-2 flex items-center gap-3 text-xs font-bold tabular-nums">
+                      <span>₹{item.price}</span>
+                      <span className={`flex items-center gap-1 font-medium ${subtleText}`}>
+                        <Timer className="w-3 h-3" />
+                        {item.prep}
+                      </span>
                     </div>
-                  </button>
+                  </div>
+                  <div className="shrink-0">
+                    {inCart ? (
+                      <div className="flex items-center rounded-xl overflow-hidden border border-[#FF6A00]">
+                        <button onClick={() => updateCartQty(item.id, -1)} className="w-8 h-8 bg-[#FF6A00] text-white flex items-center justify-center">
+                          <Minus className="w-3.5 h-3.5" />
+                        </button>
+                        <span className="w-8 text-center text-xs font-extrabold tabular-nums">{inCart.qty}</span>
+                        <button onClick={() => updateCartQty(item.id, 1)} className="w-8 h-8 bg-[#FF6A00] text-white flex items-center justify-center">
+                          <Plus className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={() => addToCart(item)}
+                        className="px-4 py-2 rounded-xl border border-[#FF6A00] text-[#FF6A00] hover:bg-[#FF6A00] hover:text-white text-xs font-bold flex items-center gap-1"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        <span>Add</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
-              )}
+              );
+            })}
+          </div>
+
+          {cartSummary.totalQty > 0 && (
+            <div className={`border-t px-4 py-3 flex items-center justify-between gap-3 ${darkMode ? "bg-[#0B1F3B] border-[#1E3A5F]" : "bg-white border-[#E2E8F0]"}`}>
+              <div className="min-w-0">
+                <div className="text-sm font-extrabold tabular-nums">
+                  {cartSummary.totalQty} {cartSummary.totalQty === 1 ? "Item" : "Items"} • ₹{cartSummary.totalAmount}
+                </div>
+                <div className={`text-[11px] truncate ${subtleText}`}>{cartSummary.names}</div>
+              </div>
+              <button
+                onClick={handleFireKOT}
+                className="bg-[#FF6A00] hover:bg-[#e55f00] text-white text-xs font-extrabold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 shrink-0"
+              >
+                <BellRing className="w-4 h-4" />
+                <span>Fire KOT to Kitchen</span>
+              </button>
             </div>
           )}
+        </div>
+      )}
 
-          {activeTab === "kot" && (
-            <div className="space-y-4">
-              <div className="grid grid-cols-4 gap-2">
-                {[
-                  { id: "queued", label: "Queued", count: kots.filter((k) => k.status === "queued").length, color: "text-slate-400" },
-                  { id: "preparing", label: "Preparing", count: kots.filter((k) => k.status === "preparing").length, color: "text-[#FF6A00]" },
-                  { id: "ready", label: "Ready Pickup", count: kots.filter((k) => k.status === "ready").length, color: "text-amber-500" },
-                  { id: "served", label: "Served", count: kots.filter((k) => k.status === "served").length, color: "text-[#0F9D58]" },
-                ].map((s) => (
-                  <button
-                    key={s.id}
-                    onClick={() => setKotFilter(kotFilter === s.id ? "all" : s.id)}
-                    className={`p-2.5 rounded-xl border text-center transition-all ${
-                      kotFilter === s.id ? "border-[#FF6A00] bg-[#FF6A00]/15" : cardSurfaceClass
-                    }`}
-                  >
-                    <div className={`text-base font-black ${s.color}`}>{s.count}</div>
-                    <div className="text-[10px] font-bold truncate text-slate-400">{s.label}</div>
-                  </button>
-                ))}
+      {/* SCREEN 3: KOTS */}
+      {activeTab === "KOTs" && (
+        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
+          <header className="bg-[#0B1F3B] text-white px-4 py-4 flex items-center justify-between">
+            <div>
+              <h1 className="text-lg font-extrabold tracking-tight">Live KOT Tracker</h1>
+              <p className="text-xs text-slate-300 mt-0.5">Waiter: Prakash • {kots.length} Active Tickets</p>
+            </div>
+            <button onClick={() => setActiveTab("Order")} className="px-3 py-1.5 rounded-xl bg-[#FF6A00] text-xs font-bold flex items-center gap-1">
+              <Plus className="w-3.5 h-3.5" />
+              <span>New KOT</span>
+            </button>
+          </header>
+
+          <div className="px-4 pt-3 pb-2 grid grid-cols-4 gap-2">
+            {[
+              { label: "Queued", count: kots.filter((k) => k.status === "Queued").length, pill: "bg-blue-500/15 text-blue-600 dark:text-blue-300" },
+              { label: "Preparing", count: kots.filter((k) => k.status === "Preparing").length, pill: "bg-amber-500/20 text-amber-700 dark:text-amber-300" },
+              { label: "Ready", count: kots.filter((k) => k.status === "Ready").length, pill: "bg-[#0F9D58] text-white" },
+              { label: "Served", count: servedCount, pill: darkMode ? "bg-[#1E3A5F] text-slate-200" : "bg-slate-200 text-slate-800" },
+            ].map((stat) => (
+              <div key={stat.label} className={`rounded-2xl border p-2.5 text-center ${cardSurface}`}>
+                <div className={`text-[11px] font-semibold ${subtleText}`}>{stat.label}</div>
+                <div className={`mt-1 inline-block px-3 py-0.5 rounded-full text-sm font-extrabold tabular-nums ${stat.pill}`}>
+                  {stat.count}
+                </div>
               </div>
+            ))}
+          </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                {filteredKots.map((kot) => (
-                  <div key={kot.id} className={`p-3.5 rounded-2xl border-2 flex flex-col justify-between ${cardSurfaceClass}`}>
+          <div className={`px-4 py-2 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-4 text-xs font-bold overflow-x-auto`}>
+            {["All Zones", "AC Hall", "Tea Counter", "Outdoor Garden", "Indoor Dining"].map((z) => (
+              <button
+                key={z}
+                onClick={() => setKotZoneFilter(z)}
+                className={`pb-1.5 whitespace-nowrap border-b-2 ${
+                  kotZoneFilter === z ? "border-[#FF6A00] text-[#FF6A00]" : `border-transparent ${subtleText}`
+                }`}
+              >
+                {z}
+              </button>
+            ))}
+          </div>
+
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+            {kots
+              .filter((k) => kotZoneFilter === "All Zones" || k.zone === kotZoneFilter)
+              .map((kot) => {
+                const isReady = kot.status === "Ready";
+                const isPreparing = kot.status === "Preparing";
+                return (
+                  <div key={kot.id} className={`rounded-2xl border p-4 shadow-sm flex flex-col justify-between ${cardSurface}`}>
                     <div>
-                      <div className="flex items-center justify-between pb-2.5 mb-2.5 border-b border-[#1E3A5F]/40">
+                      <div className="flex items-start justify-between gap-2">
                         <div>
-                          <div className="flex items-center gap-2">
-                            <span className="font-black text-sm">{kot.tableName}</span>
-                            <span className="text-[11px] font-extrabold text-[#FF6A00]">#{kot.id}</span>
-                          </div>
-                          <div className="text-[10px] text-slate-400 mt-0.5">
-                            {kot.waiter} • {kot.elapsedMins}m elapsed
-                          </div>
+                          <div className="text-base font-extrabold tracking-tight">{kot.title}</div>
+                          <div className={`text-xs mt-0.5 ${subtleText}`}>{kot.meta}</div>
                         </div>
-                        <span className="px-2 py-1 rounded-lg text-[10px] font-extrabold bg-[#FF6A00]/15 text-[#FF6A00]">
-                          {kot.status.toUpperCase()}
+                        <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 text-amber-700 dark:text-amber-300 text-xs font-bold flex items-center gap-1 tabular-nums shrink-0">
+                          <Clock className="w-3.5 h-3.5" />
+                          {kot.timer}
                         </span>
                       </div>
-                      <ul className="space-y-2 mb-3">
+                      <div className={`my-3 border-t border-dashed ${darkMode ? "border-[#1E3A5F]" : "border-slate-200"}`} />
+                      <ul className="space-y-2 text-sm">
                         {kot.items.map((item, idx) => (
-                          <li key={idx} className="text-xs">
-                            <span className="font-bold">
-                              <span className="text-[#FF6A00] font-black mr-1.5">{item.qty}×</span>
-                              {item.name}
-                            </span>
-                            {item.notes && <p className="text-[11px] text-amber-500 pl-5">Chef Note: {item.notes}</p>}
+                          <li key={idx}>
+                            <div className="font-semibold">• {item.qty} × {item.name}</div>
+                            {item.note && (
+                              <div className="mt-1 ml-3 inline-block px-2.5 py-0.5 rounded-md bg-amber-500/20 text-amber-800 dark:text-amber-200 text-xs font-semibold">
+                                {item.note}
+                              </div>
+                            )}
                           </li>
                         ))}
                       </ul>
                     </div>
-                    <div className="pt-2 border-t border-[#1E3A5F]/40 flex items-center gap-2">
-                      {kot.status === "queued" && (
-                        <button onClick={() => advanceKotStatus(kot.id, "preparing")} className="flex-1 py-2.5 rounded-xl bg-[#FF6A00]/20 text-[#FF6A00] font-extrabold text-xs">
-                          Start Preparing
-                        </button>
-                      )}
-                      {kot.status === "preparing" && (
-                        <button onClick={() => advanceKotStatus(kot.id, "ready")} className="flex-1 py-2.5 rounded-xl bg-amber-500 text-[#0B1F3B] font-extrabold text-xs">
-                          Mark Ready
-                        </button>
-                      )}
-                      {kot.status === "ready" && (
-                        <button onClick={() => advanceKotStatus(kot.id, "served")} className="flex-1 py-3 rounded-xl bg-[#0F9D58] text-white font-extrabold text-xs flex items-center justify-center gap-1.5">
-                          <CheckCircle2 className="w-4 h-4" />
-                          <span>Mark Served</span>
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "billing" && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              <div className={`p-4 rounded-2xl border flex flex-col justify-between ${cardSurfaceClass}`}>
-                <div>
-                  <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#1E3A5F]/40">
-                    <div>
-                      <h3 className="font-black text-base">{currentTable.name} Folio</h3>
-                      <p className="text-[11px] text-slate-400">{currentTable.orderType} • {tableBillItems.length} line items</p>
-                    </div>
-                    <button onClick={() => setActiveTab("menu")} className="px-2.5 py-1.5 rounded-xl bg-[#FF6A00]/15 text-[#FF6A00] font-extrabold text-xs">
-                      + Add Items
-                    </button>
-                  </div>
-                  <div className="space-y-2 max-h-[250px] overflow-y-auto pr-1">
-                    {tableBillItems.map((item) => {
-                      const isCheckedForSplit = selectedSplitUids.includes(item.uid);
-                      return (
-                        <div
-                          key={item.uid}
-                          onClick={() => {
-                            if (splitMode !== "item") return;
-                            setSelectedSplitUids((prev) =>
-                              prev.includes(item.uid) ? prev.filter((id) => id !== item.uid) : [...prev, item.uid]
-                            );
-                          }}
-                          className={`p-2.5 rounded-xl border flex items-center justify-between text-xs ${
-                            isCheckedForSplit && splitMode === "item" ? "border-[#FF6A00] bg-[#FF6A00]/15" : cardSurfaceClass
-                          }`}
-                        >
-                          <div className="flex items-center gap-2 min-w-0">
-                            {splitMode === "item" && (
-                              <div className={`w-4 h-4 rounded flex items-center justify-center border ${isCheckedForSplit ? "bg-[#FF6A00] border-[#FF6A00] text-white" : "border-slate-500"}`}>
-                                {isCheckedForSplit && <Check className="w-3 h-3" />}
-                              </div>
-                            )}
-                            <span className="font-extrabold truncate">{item.qty}× {item.name}</span>
-                          </div>
-                          <span className="font-black ml-2">₹{item.price * item.qty}</span>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-                {tableBillItems.length > 0 && (
-                  <div className="mt-4 pt-3 border-t border-[#1E3A5F]/40 space-y-2 text-xs">
-                    <div className="flex items-center justify-between">
-                      <button
-                        onClick={() => setApplyDiscount(!applyDiscount)}
-                        className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg font-extrabold border ${
-                          applyDiscount ? "bg-[#0F9D58] border-[#0F9D58] text-white" : cardSurfaceClass
-                        }`}
-                      >
-                        <Percent className="w-3.5 h-3.5" />
-                        <span>{applyDiscount ? "10% Promo Applied" : "Apply 10% Discount"}</span>
-                      </button>
-                      <button onClick={handleRequestBillStatus} className="text-rose-500 font-extrabold hover:underline">
-                        Mark Bill Pending
-                      </button>
-                    </div>
-                    <div className="flex justify-between text-base font-black pt-2 border-t border-[#1E3A5F]/40">
-                      <span>Grand Total</span>
-                      <span className="text-[#FF6A00]">₹{billSummary.grandTotal}</span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
-              {tableBillItems.length > 0 && (
-                <div className={`p-4 rounded-2xl border flex flex-col justify-between space-y-4 ${cardSurfaceClass}`}>
-                  <div>
-                    <div className="flex items-center gap-1.5 font-extrabold text-xs uppercase text-slate-400 mb-2">
-                      <Split className="w-3.5 h-3.5 text-[#FF6A00]" />
-                      <span>Split Bill Modes</span>
-                    </div>
-                    <div className="grid grid-cols-3 gap-1.5 mb-3">
-                      {[
-                        { id: "none", label: "Full Bill" },
-                        { id: "equal", label: "Equal Split" },
-                        { id: "item", label: "Split by Item" },
-                      ].map((mode) => (
-                        <button
-                          key={mode.id}
-                          onClick={() => setSplitMode(mode.id)}
-                          className={`py-2 rounded-xl text-xs font-extrabold border ${
-                            splitMode === mode.id ? "bg-[#FF6A00] text-white border-[#FF6A00]" : cardSurfaceClass
-                          }`}
-                        >
-                          {mode.label}
-                        </button>
-                      ))}
-                    </div>
-                    {splitMode === "equal" && (
-                      <div className="p-3 rounded-xl border border-[#1E3A5F]/40 flex items-center justify-between">
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-extrabold">Guests:</span>
-                          <button onClick={() => setSplitWays(Math.max(2, splitWays - 1))} className="w-7 h-7 rounded-lg bg-[#0B1F3B] text-white flex items-center justify-center">
-                            <Minus className="w-3.5 h-3.5" />
-                          </button>
-                          <span className="font-black text-sm">{splitWays}</span>
-                          <button onClick={() => setSplitWays(Math.min(10, splitWays + 1))} className="w-7 h-7 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center">
-                            <Plus className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                        <span className="font-black text-sm text-[#0F9D58]">₹{billSummary.splitAmount}</span>
-                      </div>
-                    )}
-                  </div>
-
-                  <div>
-                    <div className="grid grid-cols-3 gap-2 mb-3">
-                      {[
-                        { id: "upi", label: "UPI QR", icon: QrCode },
-                        { id: "cash", label: "Cash", icon: Banknote },
-                        { id: "card", label: "Card", icon: CreditCard },
-                      ].map((pm) => {
-                        const Icon = pm.icon;
-                        return (
-                          <button
-                            key={pm.id}
-                            onClick={() => setPaymentMethod(pm.id)}
-                            className={`p-2.5 rounded-xl border flex flex-col items-center gap-1 text-xs font-extrabold ${
-                              paymentMethod === pm.id ? "bg-[#0F9D58]/15 border-[#0F9D58] text-[#0F9D58]" : cardSurfaceClass
-                            }`}
-                          >
-                            <Icon className="w-4 h-4" />
-                            <span>{pm.label}</span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {paymentMethod === "upi" && (
-                      <button
-                        onClick={() => setQrModalOpen(true)}
-                        className="w-full p-3 rounded-xl border border-[#1E3A5F]/40 flex items-center justify-between mb-3"
-                      >
-                        <span className="font-extrabold text-xs">Show ServeMyFood UPI QR</span>
-                        <span className="text-[11px] font-extrabold text-[#FF6A00]">Expand QR →</span>
-                      </button>
-                    )}
                     <button
-                      onClick={handleSettleAndFreeTable}
-                      className="w-full py-3.5 rounded-2xl bg-[#0F9D58] text-white font-extrabold text-xs flex items-center justify-center gap-2"
+                      onClick={() => advanceKotStatus(kot.id)}
+                      className={`mt-4 w-full py-3 rounded-xl text-xs font-extrabold flex items-center justify-center gap-2 ${
+                        isReady
+                          ? "bg-[#0F9D58] text-white shadow-md"
+                          : isPreparing
+                          ? "bg-[#FF6A00] text-white shadow-md"
+                          : "bg-[#0B1F3B] text-white border border-[#1E3A5F]"
+                      }`}
                     >
-                      <CheckCircle2 className="w-4 h-4" />
-                      <span>Settle & Free Table (₹{billSummary.grandTotal})</span>
+                      {isReady ? (
+                        <>
+                          <CheckCircle2 className="w-4 h-4" />
+                          <span>Confirm Served</span>
+                        </>
+                      ) : isPreparing ? (
+                        <>
+                          <ChefHat className="w-4 h-4" />
+                          <span>Mark Ready</span>
+                        </>
+                      ) : (
+                        <>
+                          <Flame className="w-4 h-4 text-[#FF6A00]" />
+                          <span>Start Preparing</span>
+                        </>
+                      )}
                     </button>
                   </div>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {/* SCREEN 4: BILL */}
+      {activeTab === "Bill" && (
+        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
+          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <button onClick={() => setActiveTab("Tables")} className="p-1.5 rounded-lg hover:bg-[#1E3A5F]">
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div>
+                <h1 className="text-base font-extrabold leading-tight">Bill • Table {activeTable.name}</h1>
+                <p className="text-[11px] text-slate-300">{orderMode} • {activeTable.guests || 4} Guests • KOT #104</p>
+              </div>
+            </div>
+            <button onClick={() => showToast(`Shared Bill PDF for ${activeTable.name}`)} className="p-2 rounded-xl bg-[#1E3A5F] hover:bg-[#FF6A00]">
+              <Share2 className="w-4 h-4" />
+            </button>
+          </header>
+
+          <div className="px-4 pt-3">
+            <div className={`p-1 rounded-xl border grid grid-cols-3 gap-1 ${cardSurface}`}>
+              {["Full Bill", "Equal Split", "Split by Item"].map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setSplitMode(mode)}
+                  className={`py-2 rounded-lg text-xs font-bold ${
+                    splitMode === mode ? "bg-[#FF6A00] text-white shadow-sm" : subtleText
+                  }`}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {splitMode === "Equal Split" && (
+            <div className="px-4 pt-3">
+              <div className={`rounded-2xl border p-3 flex items-center justify-between ${cardSurface}`}>
+                <div>
+                  <div className="text-xs font-bold">Split Equally Between Guests</div>
+                  <div className="text-[11px] text-[#FF6A00] font-bold mt-0.5 tabular-nums">₹{billCalculation.payableNow} per person</div>
                 </div>
-              )}
+                <div className="flex items-center gap-2">
+                  <button onClick={() => setSplitGuests(Math.max(2, splitGuests - 1))} className="w-8 h-8 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Minus className="w-3.5 h-3.5" /></button>
+                  <span className="w-6 text-center text-sm font-extrabold tabular-nums">{splitGuests}</span>
+                  <button onClick={() => setSplitGuests(splitGuests + 1)} className="w-8 h-8 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Plus className="w-3.5 h-3.5" /></button>
+                </div>
+              </div>
             </div>
           )}
 
-          {activeTab === "shift" && (
-            <div className="space-y-4">
-              <div className={`p-4 rounded-2xl border flex items-center justify-between ${cardSurfaceClass}`}>
-                <div className="flex items-center gap-3">
-                  <div className="w-12 h-12 rounded-2xl bg-[#FF6A00] text-white font-black text-base flex items-center justify-center">
-                    AK
-                  </div>
-                  <div>
-                    <h3 className="font-black text-sm">Arjun Karthikeyan</h3>
-                    <p className="text-xs text-slate-400">Senior Captain • ServeMyFood Floor #1</p>
+          <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className={`rounded-2xl border p-4 shadow-sm ${cardSurface}`}>
+              <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-300 dark:border-[#1E3A5F]">
+                <span className="text-sm font-extrabold">Order Summary</span>
+                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#0B1F3B] text-white">ServeMyFood</span>
+              </div>
+              <div className="py-3 space-y-3">
+                {currentBillItems.map((item) => {
+                  const isChecked = selectedSplitIds.includes(item.id);
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => {
+                        if (splitMode !== "Split by Item") return;
+                        setSelectedSplitIds((prev) =>
+                          prev.includes(item.id) ? prev.filter((id) => id !== item.id) : [...prev, item.id]
+                        );
+                      }}
+                      className="flex items-start justify-between gap-2"
+                    >
+                      <div className="flex items-start gap-2">
+                        {splitMode === "Split by Item" && (
+                          <input type="checkbox" checked={isChecked} onChange={() => {}} className="mt-1 accent-[#FF6A00]" />
+                        )}
+                        <div>
+                          <div className="text-xs font-bold"><span className="tabular-nums">{item.qty}x</span> {item.name}</div>
+                          {item.sub && <div className={`text-[11px] ${subtleText}`}>{item.sub}</div>}
+                        </div>
+                      </div>
+                      <div className="text-xs font-bold tabular-nums">₹{(item.price * item.qty).toFixed(2)}</div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className={`pt-3 border-t ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} space-y-2 text-xs`}>
+                <div className={`flex justify-between ${subtleText} tabular-nums`}>
+                  <span>Subtotal</span>
+                  <span>₹{billCalculation.subtotal.toFixed(2)}</span>
+                </div>
+                <div className={`flex justify-between ${subtleText} tabular-nums`}>
+                  <span>CGST (2.5%) + SGST (2.5%)</span>
+                  <span>₹{billCalculation.gst.toFixed(2)}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <button onClick={() => setLoyaltyDiscount(!loyaltyDiscount)} className="flex items-center gap-1.5 font-semibold text-[#FF6A00] hover:underline">
+                    <Sparkles className="w-3.5 h-3.5" />
+                    <span>Discount (10% Loyalty)</span>
+                  </button>
+                  <span className="font-bold text-[#0F9D58] tabular-nums">-₹{billCalculation.discount.toFixed(2)}</span>
+                </div>
+                <div className="pt-2.5 border-t border-dashed border-slate-300 dark:border-[#1E3A5F] flex items-center justify-between text-base font-extrabold tabular-nums">
+                  <span>Grand Total</span>
+                  <span>₹{billCalculation.grandTotal.toFixed(2)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className={`rounded-2xl border p-4 shadow-sm flex flex-col justify-between ${cardSurface}`}>
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-extrabold tabular-nums">Scan BharatUPI to Pay ₹{billCalculation.payableNow}</span>
+                <span className="px-2 py-0.5 rounded-md border border-[#E2E8F0] dark:border-[#1E3A5F] text-[10px] font-bold">BharatUPI 🇮🇳</span>
+              </div>
+              <div className="my-4 flex flex-col items-center">
+                <div className="p-3 bg-white rounded-2xl border-2 border-[#0B1F3B] shadow-inner relative">
+                  <QrCode className="w-32 h-32 text-[#0B1F3B]" strokeWidth={1.75} />
+                  <div className="absolute inset-0 flex items-center justify-center">
+                    <div className="px-1.5 py-0.5 rounded bg-[#FF6A00] text-white text-[9px] font-extrabold shadow">ServeMyFood</div>
                   </div>
                 </div>
-                <Award className="w-6 h-6 text-[#FF6A00]" />
+                <p className={`text-[11px] mt-2 ${subtleText}`}>Scan using BHIM, GPay, PhonePe, Paytm</p>
               </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+              <div className="grid grid-cols-3 gap-2">
                 {[
-                  { label: "Tables Served", value: shiftStats.tablesServed, accent: "text-[#FF6A00]" },
-                  { label: "Open Tables", value: activeTablesCount, accent: "text-amber-500" },
-                  { label: "Total Sales", value: `₹${shiftStats.totalSales.toLocaleString()}`, accent: "text-[#0F9D58]" },
-                  { label: "Tips Collected", value: `₹${shiftStats.tipsEarned}`, accent: "text-[#0F9D58]" },
-                  { label: "Avg Turnaround", value: shiftStats.avgTurnaround, accent: darkMode ? "text-white" : "text-[#0B1F3B]" },
-                ].map((kpi, idx) => (
-                  <div key={idx} className={`p-3 rounded-2xl border ${cardSurfaceClass}`}>
-                    <div className="text-[11px] font-bold text-slate-400">{kpi.label}</div>
-                    <div className={`text-base font-black mt-0.5 ${kpi.accent}`}>{kpi.value}</div>
-                  </div>
-                ))}
-              </div>
-
-              <div className={`p-4 rounded-2xl border space-y-3 ${cardSurfaceClass}`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Zap className="w-4 h-4 text-[#FF6A00]" />
-                    <span className="font-extrabold text-xs">Tea Counter / Parcel Fast Mode</span>
-                  </div>
-                  <button onClick={() => setFastTeaMode(!fastTeaMode)} className={`w-11 h-6 rounded-full p-0.5 ${fastTeaMode ? "bg-[#0F9D58]" : "bg-slate-600"}`}>
-                    <div className={`w-5 h-5 rounded-full bg-white transition-transform ${fastTeaMode ? "translate-x-5" : "translate-x-0"}`} />
-                  </button>
-                </div>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2.5">
-                    <Volume2 className="w-4 h-4 text-[#FF6A00]" />
-                    <span className="font-extrabold text-xs">Food Ready Sound & Haptic Alerts</span>
-                  </div>
-                  <button onClick={() => setSoundAlerts(!soundAlerts)} className={`w-11 h-6 rounded-full p-0.5 ${soundAlerts ? "bg-[#0F9D58]" : "bg-slate-600"}`}>
-                    <div className={`w-5 h-5 rounded-full bg-white transition-transform ${soundAlerts ? "translate-x-5" : "translate-x-0"}`} />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <button onClick={() => showToast("Priority Buzzer sent to Kitchen!", "warning")} className={`p-3.5 rounded-2xl border text-left ${cardSurfaceClass}`}>
-                  <ChefHat className="w-5 h-5 text-[#FF6A00] mb-1.5" />
-                  <div className="font-extrabold text-xs">Expedite Kitchen</div>
-                </button>
-                <button onClick={() => showToast("Manager paged to " + currentTable.name, "info")} className={`p-3.5 rounded-2xl border text-left ${cardSurfaceClass}`}>
-                  <PhoneCall className="w-5 h-5 text-[#0F9D58] mb-1.5" />
-                  <div className="font-extrabold text-xs">Call Floor Manager</div>
-                </button>
+                  { id: "UPI QR", icon: QrCode },
+                  { id: "Cash", icon: Banknote },
+                  { id: "Card", icon: CreditCard },
+                ].map((pm) => {
+                  const Icon = pm.icon;
+                  return (
+                    <button
+                      key={pm.id}
+                      onClick={() => setPaymentMethod(pm.id)}
+                      className={`py-2 px-2 rounded-xl border text-xs font-bold flex items-center justify-center gap-1.5 ${
+                        paymentMethod === pm.id ? "border-[#FF6A00] bg-[#FF6A00]/10 text-[#FF6A00]" : pillInactive
+                      }`}
+                    >
+                      <Icon className="w-3.5 h-3.5" />
+                      <span>{pm.id}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
-          )}
-        </main>
-      </div>
+          </div>
 
-      {/* Bottom Thumb Nav */}
-      <nav className="fixed bottom-0 inset-x-0 px-2 py-2 bg-[#0B1F3B] border-t border-[#1E3A5F] flex items-center justify-around z-20">
+          <div className="px-4 pb-4">
+            <button onClick={handleSettleTable} className="w-full py-3.5 rounded-xl bg-[#0F9D58] text-white text-sm font-extrabold shadow-lg flex items-center justify-center gap-2">
+              <CheckCircle2 className="w-5 h-5" />
+              <span>Settle & Free Table</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* SCREEN 5: SHIFT */}
+      {activeTab === "Shift" && (
+        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
+          <header className="bg-[#0B1F3B] text-white px-4 py-4 space-y-3">
+            <div className="flex items-center gap-2 text-sm font-extrabold">
+              <UtensilsCrossed className="w-4 h-4 text-[#FF6A00]" />
+              <span>ServeMyFood • Waiter POS</span>
+            </div>
+            <div className="flex items-center justify-between pt-2 border-t border-[#1E3A5F]">
+              <div className="flex items-center gap-3">
+                <div className="w-10 h-10 rounded-full bg-[#FF6A00] flex items-center justify-center font-extrabold text-sm">PR</div>
+                <div>
+                  <div className="text-sm font-extrabold">Prakash R.</div>
+                  <div className="text-[11px] text-slate-300">Waiter Shift • Counter & Dining</div>
+                </div>
+              </div>
+              <span className="text-xs font-semibold text-slate-300 tabular-nums">Active Shift • 6h 12m</span>
+            </div>
+          </header>
+
+          <div className="p-4">
+            <div className="flex items-center justify-between mb-3">
+              <h2 className="text-sm font-extrabold">Shift Summary (Today)</h2>
+              <span className={`text-xs font-semibold ${subtleText}`}>11 Dec 2026</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><LayoutGrid className="w-3.5 h-3.5" /><span>Tables Served</span></div>
+                <div className="text-2xl font-extrabold mt-1 tabular-nums">{shiftMetrics.tablesServed}</div>
+                <div className={`text-[11px] mt-0.5 ${subtleText}`}>+3 parcel tokens</div>
+              </div>
+              <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><Banknote className="w-3.5 h-3.5" /><span>Total Sales</span></div>
+                <div className="text-2xl font-extrabold text-[#FF6A00] mt-1 tabular-nums">₹{shiftMetrics.totalSales.toLocaleString("en-IN")}</div>
+                <div className={`text-[11px] mt-0.5 ${subtleText}`}>15 Dine-in • 3 Parcel</div>
+              </div>
+              <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><Sparkles className="w-3.5 h-3.5" /><span>Tips Earned</span></div>
+                <div className="text-2xl font-extrabold text-[#0F9D58] mt-1 tabular-nums">₹{shiftMetrics.tipsEarned}</div>
+                <div className={`text-[11px] mt-0.5 ${subtleText}`}>Direct customer tips</div>
+              </div>
+              <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
+                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><Clock className="w-3.5 h-3.5" /><span>Avg KOT Time</span></div>
+                <div className="text-2xl font-extrabold mt-1 tabular-nums">{shiftMetrics.avgKotTime}</div>
+                <div className={`text-[11px] mt-0.5 ${subtleText}`}>Target &lt; 12 mins</div>
+              </div>
+            </div>
+
+            <h2 className="text-sm font-extrabold mt-5 mb-3">Shift Settings & Preferences</h2>
+            <div className={`rounded-2xl border divide-y ${darkMode ? "divide-[#1E3A5F]" : "divide-[#E2E8F0]"} ${cardSurface}`}>
+              {[
+                { icon: Coffee, title: "Tea Counter / Parcel Fast Mode", sub: "One-tap direct order without table allocation", value: teaFastMode, toggle: () => setTeaFastMode(!teaFastMode) },
+                { icon: Volume2, title: "Food Ready Sound Alerts", sub: "Chime when kitchen marks order as ready", value: soundAlerts, toggle: () => setSoundAlerts(!soundAlerts) },
+                { icon: Moon, title: "Dark Mode", sub: "Switch interface to deep navy (#071426) theme", value: darkMode, toggle: () => setDarkMode(!darkMode) },
+                { icon: Printer, title: "Auto-Print KOT on Fire", sub: "Print to kitchen thermal printer automatically", value: autoPrintKot, toggle: () => setAutoPrintKot(!autoPrintKot) },
+              ].map((setting) => {
+                const Icon = setting.icon;
+                return (
+                  <div key={setting.title} className="p-3.5 flex items-center justify-between gap-3">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 rounded-xl bg-[#FF6A00]/10 text-[#FF6A00] flex items-center justify-center shrink-0"><Icon className="w-4 h-4" /></div>
+                      <div>
+                        <div className="text-xs font-bold">{setting.title}</div>
+                        <div className={`text-[11px] ${subtleText}`}>{setting.sub}</div>
+                      </div>
+                    </div>
+                    <button onClick={setting.toggle} className={`w-11 h-6 rounded-full p-0.5 flex items-center shrink-0 ${setting.value ? "bg-[#FF6A00] justify-end" : "bg-slate-400 justify-start"}`}>
+                      <span className="w-5 h-5 rounded-full bg-white shadow" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <h2 className="text-sm font-extrabold mt-5 mb-3">Session & Hardware</h2>
+            <div className={`rounded-2xl border p-3.5 flex flex-wrap items-center justify-between gap-3 ${cardSurface}`}>
+              <div>
+                <div className="text-xs font-bold">Active Printer: Counter_Thermal_01 (Connected)</div>
+                <div className={`text-[11px] mt-0.5 ${subtleText}`}>Shift Started: 09:30 AM</div>
+              </div>
+              <button onClick={() => showToast("Generated Shift Z-Report PDF")} className="px-3.5 py-2 rounded-xl border border-[#FF6A00] text-[#FF6A00] text-xs font-bold">
+                End Shift & Generate Report
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Persistent Bottom Navigation */}
+      <nav className={`fixed bottom-0 inset-x-0 border-t px-2 py-2 grid grid-cols-5 gap-1 z-30 ${darkMode ? "bg-[#0B1F3B] border-[#1E3A5F]" : "bg-white border-[#E2E8F0]"}`}>
         {[
-          { id: "tables", label: "Tables", icon: LayoutGrid },
-          { id: "menu", label: "Order", icon: UtensilsCrossed, badge: cartTotalCount || null },
-          { id: "kot", label: "KOTs", icon: Flame, badge: readyKotsCount || null, alert: readyKotsCount > 0 },
-          { id: "billing", label: "Bill", icon: ReceiptIndianRupee },
-          { id: "shift", label: "Shift", icon: UserCheck },
+          { id: "Tables", label: "Tables", icon: LayoutGrid },
+          { id: "Order", label: "Order", icon: UtensilsCrossed },
+          { id: "KOTs", label: "KOTs", icon: ClipboardList, badge: activeKotCount },
+          { id: "Bill", label: "Bill", icon: Receipt },
+          { id: "Shift", label: "Shift", icon: Clock },
         ].map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={`relative flex flex-col items-center justify-center px-3 py-1 rounded-xl ${active ? "text-[#FF6A00]" : "text-slate-300"}`}
-            >
+            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl ${active ? "text-[#FF6A00]" : subtleText}`}>
               <div className="relative">
                 <Icon className="w-5 h-5" />
-                {tab.badge !== null && (
-                  <span className={`absolute -top-1.5 -right-2.5 px-1.5 min-w-[16px] h-4 rounded-full text-[9px] font-black flex items-center justify-center ${tab.alert ? "bg-amber-500 text-[#0B1F3B]" : "bg-[#FF6A00] text-white"}`}>
-                    {tab.badge}
-                  </span>
+                {(tab.badge ?? 0) > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 px-1.5 py-0.2 rounded-full bg-[#FF6A00] text-white text-[9px] font-extrabold tabular-nums">{tab.badge}</span>
                 )}
               </div>
-              <span className="text-[10px] font-extrabold mt-0.5">{tab.label}</span>
+              <span className="text-[11px] font-bold mt-1">{tab.label}</span>
             </button>
           );
         })}
       </nav>
 
-      {/* Modals */}
-      {seatingModalTable && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
-          <div className={`w-full max-w-sm rounded-3xl border p-4 space-y-4 ${cardSurfaceClass}`}>
-            <div className="flex items-start justify-between">
-              <h3 className="font-black text-base">{seatingModalTable.name}</h3>
-              <button onClick={() => setSeatingModalTable(null)} className="p-1.5 rounded-xl bg-[#071426] text-white"><X className="w-4 h-4" /></button>
-            </div>
-            <div className="grid grid-cols-3 gap-1.5">
-              {["Dine-In", "Parcel", "Tea Counter Token"].map((mode) => (
-                <button
-                  key={mode}
-                  onClick={() => setSeatingConfig((prev) => ({ ...prev, orderType: mode }))}
-                  className={`py-2 px-1.5 rounded-xl text-[11px] font-extrabold border ${seatingConfig.orderType === mode ? "bg-[#FF6A00] text-white border-[#FF6A00]" : cardSurfaceClass}`}
-                >
-                  {mode === "Tea Counter Token" ? "Tea Token" : mode}
-                </button>
-              ))}
-            </div>
-            <button onClick={confirmSeatingTable} className="w-full py-3.5 rounded-xl bg-[#0F9D58] text-white font-extrabold text-xs">
-              Seat Guests & Open Menu →
-            </button>
-          </div>
-        </div>
-      )}
-
-      {customizingItem && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end sm:items-center justify-center p-3">
-          <div className={`w-full max-w-md rounded-3xl border p-4 space-y-4 ${cardSurfaceClass}`}>
-            <div className="flex items-start justify-between">
-              <h3 className="font-black text-base">{customizingItem.name}</h3>
-              <button onClick={() => setCustomizingItem(null)} className="p-1.5 rounded-xl bg-[#071426] text-white"><X className="w-4 h-4" /></button>
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              {(customizingItem.isBeveragePrep ? ["Less Sugar", "No Sugar", "Strong / Kadak"] : ["Mild", "Medium", "Spicy"]).map((lvl) => (
-                <button
-                  key={lvl}
-                  onClick={() => setCustomConfig((prev) => ({ ...prev, spice: lvl }))}
-                  className={`py-2 rounded-xl text-xs font-extrabold border ${customConfig.spice === lvl ? "bg-[#FF6A00] text-white border-[#FF6A00]" : cardSurfaceClass}`}
-                >
-                  {lvl}
-                </button>
-              ))}
-            </div>
-            <button onClick={confirmCustomItem} className="w-full py-3 rounded-xl bg-[#FF6A00] text-white font-extrabold text-xs">
-              Add to KOT Cart
-            </button>
-          </div>
-        </div>
-      )}
-
-      {cartDrawerOpen && (
-        <div className="fixed inset-0 z-50 bg-black/75 flex items-end">
-          <div className={`w-full rounded-t-3xl border-t p-4 max-h-[84%] flex flex-col ${cardSurfaceClass}`}>
-            <div className="flex items-center justify-between pb-3 mb-3 border-b border-[#1E3A5F]/40">
-              <h3 className="font-black text-base">Order Cart • {currentTable.name}</h3>
-              <button onClick={() => setCartDrawerOpen(false)} className="p-2 rounded-xl bg-[#071426] text-white"><X className="w-4 h-4" /></button>
-            </div>
-            <div className="flex-1 overflow-y-auto space-y-2">
-              {cart.map((c) => (
-                <div key={c.uid} className="p-3 rounded-2xl border border-[#1E3A5F]/40 flex items-center justify-between">
-                  <div>
-                    <div className="font-extrabold text-xs">{c.name}</div>
-                    <div className="font-black text-xs text-[#FF6A00]">₹{c.price * c.qty}</div>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button onClick={() => updateCartQty(c.uid, -1)} className="w-7 h-7 rounded-lg bg-[#0B1F3B] text-white flex items-center justify-center"><Minus className="w-3.5 h-3.5" /></button>
-                    <span className="font-black text-xs">{c.qty}</span>
-                    <button onClick={() => updateCartQty(c.uid, 1)} className="w-7 h-7 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Plus className="w-3.5 h-3.5" /></button>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <button disabled={cart.length === 0} onClick={fireKOT} className="mt-3 w-full py-3.5 rounded-2xl bg-[#FF6A00] text-white font-extrabold text-xs flex items-center justify-center gap-2">
-              <Send className="w-4 h-4" />
-              <span>Fire KOT to Kitchen</span>
-            </button>
-          </div>
-        </div>
-      )}
-
-      {qrModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className={`w-full max-w-xs rounded-3xl border p-5 text-center space-y-4 ${cardSurfaceClass}`}>
+      {/* Seat Modal */}
+      {seatModalTable && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
+          <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl ${cardSurface}`}>
             <div className="flex items-center justify-between">
-              <span className="text-xs font-black uppercase text-[#FF6A00]">ServeMyFood UPI</span>
-              <button onClick={() => setQrModalOpen(false)} className="p-1.5 rounded-xl bg-[#071426] text-white"><X className="w-4 h-4" /></button>
+              <div>
+                <h3 className="text-base font-extrabold">Open {seatModalTable.name} ({seatModalTable.zone})</h3>
+                <p className={`text-xs ${subtleText}`}>Select guest count & order mode</p>
+              </div>
+              <button onClick={() => setSeatModalTable(null)} className="p-1.5 rounded-full"><X className="w-4 h-4" /></button>
             </div>
-            <div className="text-2xl font-black text-[#0F9D58]">₹{billSummary.splitAmount}</div>
-            <button onClick={handleSettleAndFreeTable} className="w-full py-3 rounded-xl bg-[#0F9D58] text-white font-extrabold text-xs">
-              Confirm Paid & Free Table
+            <div className="mt-4">
+              <label className="text-xs font-bold block mb-2">Order Mode</label>
+              <div className="grid grid-cols-3 gap-2">
+                {["Dine-In", "Parcel", "Tea Counter Token"].map((mode) => (
+                  <button key={mode} onClick={() => setModalOrderType(mode)} className={`py-2 px-2 rounded-xl border text-[11px] font-bold ${modalOrderType === mode ? "bg-[#FF6A00] border-[#FF6A00] text-white" : pillInactive}`}>
+                    {mode}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="text-xs font-bold block mb-2">Number of Guests</label>
+              <div className="flex items-center justify-between p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E3A5F]">
+                <button onClick={() => setModalGuests(Math.max(1, modalGuests - 1))} className="w-9 h-9 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Minus className="w-4 h-4" /></button>
+                <span className="text-lg font-extrabold tabular-nums">{modalGuests} Guests</span>
+                <button onClick={() => setModalGuests(modalGuests + 1)} className="w-9 h-9 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Plus className="w-4 h-4" /></button>
+              </div>
+            </div>
+            <button onClick={confirmSeatTable} className="mt-5 w-full py-3.5 rounded-xl bg-[#0F9D58] text-white text-xs font-extrabold shadow-lg">
+              Start Order for {seatModalTable.name}
             </button>
           </div>
         </div>
       )}
 
-      {paymentSuccessModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className={`w-full max-w-sm rounded-3xl border p-6 text-center space-y-4 ${cardSurfaceClass}`}>
-            <CheckCircle2 className="w-12 h-12 text-[#0F9D58] mx-auto" />
-            <h3 className="font-black text-lg">Payment Settled!</h3>
-            <button onClick={() => { setPaymentSuccessModal(null); setActiveTab("tables"); }} className="w-full py-3 rounded-xl bg-[#0F9D58] text-white font-extrabold text-xs">
-              Back to Floor Map
+      {/* Customization Modal */}
+      {customizingItem && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
+          <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl ${cardSurface}`}>
+            <div className="flex items-start justify-between">
+              <div>
+                <h3 className="text-base font-extrabold">{customizingItem.name}</h3>
+                <p className={`text-xs ${subtleText}`}>Base Price: ₹{customizingItem.price}</p>
+              </div>
+              <button onClick={() => setCustomizingItem(null)} className="p-1.5 rounded-full"><X className="w-4 h-4" /></button>
+            </div>
+            <div className="mt-4">
+              <label className="text-xs font-bold block mb-2">{customizingItem.category === "Tea & Snacks" ? "Tea / Coffee Preference" : "Spice Level"}</label>
+              <div className="grid grid-cols-3 gap-2">
+                {(customizingItem.category === "Tea & Snacks" ? ["Regular", "Less Sugar", "Strong / Kadak"] : ["Mild", "Medium", "Spicy"]).map((lvl) => (
+                  <button
+                    key={lvl}
+                    onClick={() => (customizingItem.category === "Tea & Snacks" ? setCustSugar(lvl) : setCustSpice(lvl))}
+                    className={`py-2 rounded-xl border text-xs font-bold ${(customizingItem.category === "Tea & Snacks" ? custSugar : custSpice) === lvl ? "bg-[#FF6A00] border-[#FF6A00] text-white" : pillInactive}`}
+                  >
+                    {lvl}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="mt-4">
+              <label className="text-xs font-bold block mb-1.5">Chef / Kitchen Note</label>
+              <input type="text" value={custNote} onChange={(e) => setCustNote(e.target.value)} placeholder="e.g., Less spicy, extra chutney..." className={`w-full border rounded-xl px-3 py-2 text-xs ${cardSurface}`} />
+            </div>
+            <button onClick={saveCustomization} className="mt-5 w-full py-3 rounded-xl bg-[#FF6A00] text-white text-xs font-extrabold shadow-lg flex items-center justify-center gap-1.5">
+              <Check className="w-4 h-4" />
+              <span>Apply & Add to Order</span>
             </button>
-          </div>
-        </div>
-      )}
-
-      {toast && (
-        <div className="fixed top-24 left-1/2 -translate-x-1/2 z-50 w-[90%] max-w-[340px] pointer-events-none">
-          <div className="px-3.5 py-2.5 rounded-2xl shadow-xl border text-xs font-extrabold flex items-center gap-2 bg-[#0F9D58] border-emerald-300 text-white">
-            <Bell className="w-3.5 h-3.5 shrink-0" />
-            <span className="truncate">{toast.message}</span>
           </div>
         </div>
       )}
