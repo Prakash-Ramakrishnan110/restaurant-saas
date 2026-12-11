@@ -462,13 +462,28 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
         return (getattr(br, "phone", "") or "").strip() if br else ""
 
     def _get_invoice_customer(self, obj: BillInvoice):
-        from apps.orders.models import Customer
+        import datetime
+
+        from apps.orders.models import Customer, Order
 
         phone = ""
         try:
-            rel_ord = obj.orders.filter(guest_phone__gt="").first()
-            if not rel_ord and obj.table_session_id and obj.table_session is not None:
+            rel_ord = None
+            if obj.table_session_id and obj.table_session is not None:
                 rel_ord = obj.table_session.orders.filter(guest_phone__gt="").first()
+            elif obj.created_at is not None:
+                rel_ord = (
+                    Order.objects.filter(
+                        tenant=obj.tenant,
+                        branch=obj.branch,
+                        table_session__isnull=True,
+                        guest_phone__gt="",
+                        placed_at__gte=obj.created_at - datetime.timedelta(minutes=15),
+                        placed_at__lte=obj.created_at + datetime.timedelta(minutes=1),
+                    )
+                    .order_by("-placed_at")
+                    .first()
+                )
             if rel_ord:
                 phone = (getattr(rel_ord, "guest_phone", "") or "").strip()
         except Exception:
