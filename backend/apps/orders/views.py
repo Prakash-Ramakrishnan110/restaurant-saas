@@ -1159,14 +1159,14 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
                 parts.append(f"Loyalty Points: {cust.loyalty_points}")
             stamp_card = (
                 CustomerStampCard.objects.filter(
-                    tenant=invoice.tenant, phone__endswith=digits
+                    tenant=invoice.tenant, customer=cust
                 ).first()
-                if digits
+                if cust
                 else None
             )
             if stamp_card:
                 prog = StampProgram.objects.filter(tenant=invoice.tenant, is_enabled=True).first()
-                target_n = prog.stamps_required if prog else 5
+                target_n = prog.total_stamps if prog else 10
                 parts.append(f"Stamps: {stamp_card.stamps_count}/{target_n}")
             if parts:
                 loyalty_summary = " | ".join(parts)

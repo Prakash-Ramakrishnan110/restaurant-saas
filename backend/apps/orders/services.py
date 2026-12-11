@@ -1,5 +1,6 @@
 import datetime
 import logging
+import re
 import zoneinfo
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any
@@ -1500,8 +1501,7 @@ def settle_order_bill(
         invoice = BillInvoice.objects.create(
             tenant=order.tenant,
             branch=order.branch,
-            table_session=None,
-            customer=customer_obj,
+            table_session=order.table_session,
             invoice_number=invoice_number,
             subtotal_paise=order.total_paise,
             discount_paise=discount_paise,
@@ -1521,10 +1521,11 @@ def settle_order_bill(
         old_st = order.status
         now = timezone.now()
         order.payment_status = OrderPaymentStatus.PAID
+        order.invoice = invoice
         if old_st == OrderStatus.AWAITING_PAYMENT:
             # Pay-first order becomes PLACED so kitchen can prepare it
             order.status = OrderStatus.PLACED
-            order.save(update_fields=["status", "payment_status"])
+            order.save(update_fields=["status", "payment_status", "invoice"])
             order.items.filter(status="PENDING").update(status="COOKING", is_fired=True)
             OrderEvent.objects.create(
                 tenant=order.tenant,
@@ -1537,7 +1538,7 @@ def settle_order_bill(
                 notes=f"Pay-first order paid on invoice {invoice.invoice_number}; released to kitchen",
             )
         elif keep_kitchen_open and old_st in (OrderStatus.PLACED, OrderStatus.PREPARING, OrderStatus.READY):
-            order.save(update_fields=["payment_status"])
+            order.save(update_fields=["payment_status", "invoice"])
             OrderEvent.objects.create(
                 tenant=order.tenant,
                 branch=order.branch,
@@ -1552,7 +1553,7 @@ def settle_order_bill(
             order.status = OrderStatus.COMPLETED
             order.served_at = order.served_at or now
             order.completed_at = now
-            order.save(update_fields=["status", "payment_status", "served_at", "completed_at"])
+            order.save(update_fields=["status", "payment_status", "invoice", "served_at", "completed_at"])
 
             OrderEvent.objects.create(
                 tenant=order.tenant,

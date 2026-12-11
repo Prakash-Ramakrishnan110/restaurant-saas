@@ -461,35 +461,46 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
         br = getattr(obj, "branch", None)
         return (getattr(br, "phone", "") or "").strip() if br else ""
 
+    def _get_invoice_customer(self, obj: BillInvoice):
+        from apps.orders.models import Customer
+
+        phone = ""
+        try:
+            rel_ord = obj.orders.filter(guest_phone__gt="").first()
+            if not rel_ord and obj.table_session_id and obj.table_session is not None:
+                rel_ord = obj.table_session.orders.filter(guest_phone__gt="").first()
+            if rel_ord:
+                phone = (getattr(rel_ord, "guest_phone", "") or "").strip()
+        except Exception:
+            phone = ""
+        digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
+        if not digits:
+            return None
+        return Customer.objects.filter(tenant=obj.tenant, phone__endswith=digits).first()
+
     def get_loyalty_points_earned(self, obj: BillInvoice) -> int:
-        if obj.is_settled and getattr(obj, "customer_id", None):
+        if obj.is_settled and self._get_invoice_customer(obj) is not None:
             return max(0, int(obj.total_paise or 0) // 10000)
         return 0
 
     def get_loyalty_points_balance(self, obj: BillInvoice) -> int:
-        cust = getattr(obj, "customer", None)
+        cust = self._get_invoice_customer(obj)
         return int(getattr(cust, "loyalty_points", 0) or 0) if cust else 0
 
     def get_stamp_count(self, obj: BillInvoice) -> int:
-        cust = getattr(obj, "customer", None)
-        phone = (getattr(cust, "phone", "") or "").strip() if cust else ""
-        if not phone:
+        cust = self._get_invoice_customer(obj)
+        if not cust:
             return 0
         from apps.orders.models import CustomerStampCard
 
-        digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
-        card = (
-            CustomerStampCard.objects.filter(tenant=obj.tenant, phone__endswith=digits).first()
-            if digits
-            else None
-        )
+        card = CustomerStampCard.objects.filter(tenant=obj.tenant, customer=cust).first()
         return int(getattr(card, "stamps_count", 0) or 0) if card else 0
 
     def get_stamp_target(self, obj: BillInvoice) -> int:
         from apps.orders.models import StampProgram
 
         prog = StampProgram.objects.filter(tenant=obj.tenant, is_enabled=True).first()
-        return int(getattr(prog, "stamps_required", 5) or 5) if prog else 5
+        return int(getattr(prog, "total_stamps", 10) or 10) if prog else 10
 
     def get_cashier_name(self, obj: BillInvoice) -> str:
         sb = getattr(obj, "settled_by", None)
