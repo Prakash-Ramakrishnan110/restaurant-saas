@@ -476,7 +476,11 @@ class SettleBillSerializer(serializers.Serializer):
     apply_ac_charge = serializers.BooleanField(required=False, default=False)
     ac_charge_paise = serializers.IntegerField(required=False, allow_null=True, min_value=0)
     customer_id = serializers.UUIDField(required=False, allow_null=True)
+    customer_phone = serializers.CharField(
+        required=False, allow_blank=True, default="", max_length=24
+    )
     redeem_loyalty_points = serializers.IntegerField(required=False, default=0, min_value=0)
+    keep_kitchen_open = serializers.BooleanField(required=False, default=False)
     notes = serializers.CharField(required=False, allow_blank=True, default="")
 
 

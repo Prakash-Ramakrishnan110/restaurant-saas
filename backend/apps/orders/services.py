@@ -228,6 +228,9 @@ def _maybe_send_ready_whatsapp(order: Order) -> None:
         or (getattr(biz, "legal_name", "") or "").strip()
         or order.tenant.name
     )
+    branch_name = (getattr(order.branch, "name", "") or "").strip() if order.branch_id else ""
+    if branch_name and branch_name.lower() not in restaurant_name.lower():
+        restaurant_name = f"{restaurant_name} ({branch_name})"
     guest_name = (getattr(order, "guest_label", "") or "").strip() or "Guest"
     order_number = order.order_number
 
@@ -1384,6 +1387,9 @@ def settle_order_bill(
     payment_reference: str = "",
     apply_ac_charge: bool = False,
     ac_charge_paise: int | None = None,
+    customer_id: Any | None = None,
+    customer_phone: str = "",
+    keep_kitchen_open: bool = False,
 ) -> BillInvoice:
     """Settles a direct counter / takeaway order without table session."""
     from apps.tenants.models import BusinessSettings
@@ -1465,10 +1471,37 @@ def settle_order_bill(
             for it in order.items.all()
         ]
 
+        customer_obj: Customer | None = None
+        if customer_id:
+            customer_obj = (
+                Customer.objects.select_for_update()
+                .filter(tenant=order.tenant, id=customer_id)
+                .first()
+            )
+        elif (customer_phone or "").strip():
+            clean_phone = re.sub(r"\D+", "", customer_phone.strip())
+            if len(clean_phone) >= 10:
+                if len(clean_phone) == 10:
+                    clean_phone = f"91{clean_phone}"
+                customer_obj = Customer.objects.select_for_update().filter(
+                    tenant=order.tenant, phone=clean_phone
+                ).first()
+                if customer_obj is None:
+                    customer_obj = Customer.objects.create(
+                        tenant=order.tenant,
+                        phone=clean_phone,
+                        name=(getattr(order, "guest_label", "") or "").strip() or "Guest",
+                        consent_given=True,
+                    )
+                if not getattr(order, "guest_phone", ""):
+                    order.guest_phone = clean_phone
+                    order.save(update_fields=["guest_phone"])
+
         invoice = BillInvoice.objects.create(
             tenant=order.tenant,
             branch=order.branch,
             table_session=None,
+            customer=customer_obj,
             invoice_number=invoice_number,
             subtotal_paise=order.total_paise,
             discount_paise=discount_paise,
@@ -1502,6 +1535,18 @@ def settle_order_bill(
                 to_status=OrderStatus.PLACED,
                 user=user_membership,
                 notes=f"Pay-first order paid on invoice {invoice.invoice_number}; released to kitchen",
+            )
+        elif keep_kitchen_open and old_st in (OrderStatus.PLACED, OrderStatus.PREPARING, OrderStatus.READY):
+            order.save(update_fields=["payment_status"])
+            OrderEvent.objects.create(
+                tenant=order.tenant,
+                branch=order.branch,
+                order=order,
+                event_type=OrderEventType.STATUS_CHANGED,
+                from_status=old_st,
+                to_status=old_st,
+                user=user_membership,
+                notes=f"Pre-paid on counter invoice {invoice.invoice_number}; kitchen active",
             )
         else:
             order.status = OrderStatus.COMPLETED
@@ -1539,6 +1584,15 @@ def settle_order_bill(
                     if ts.table:
                         ts.table.status = TableStatus.AVAILABLE
                         ts.table.save(update_fields=["status"])
+        if customer_obj is not None:
+            customer_obj.visit_count += 1
+            customer_obj.total_spend_paise += total_paise
+            customer_obj.last_visit_at = timezone.now()
+            if customer_obj.consent_given:
+                earned_points = total_paise // 10000
+                customer_obj.loyalty_points += earned_points
+                customer_obj.lifetime_points_earned += earned_points
+            customer_obj.save()
         _schedule_order_stock_deduction(order)
         t_type, t_label = _safe_target_label_for_order(order)
         if old_st == OrderStatus.AWAITING_PAYMENT:

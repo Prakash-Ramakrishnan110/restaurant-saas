@@ -280,6 +280,9 @@ export interface BillInvoice {
   settled_at?: string;
   created_at?: string;
   notes?: string;
+  loyalty_points_earned?: number;
+  loyalty_points_balance?: number;
+  stamp_count?: number;
   items?: Array<{
     item_name: string;
     quantity: number;
@@ -302,6 +305,8 @@ export interface SettleBillPayload {
   apply_ac_charge?: boolean;
   ac_charge_paise?: number;
   customer_id?: string | null;
+  customer_phone?: string;
+  keep_kitchen_open?: boolean;
   redeem_loyalty_points?: number;
   notes?: string;
 }

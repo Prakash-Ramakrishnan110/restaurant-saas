@@ -20,6 +20,9 @@ import {
   PlayCircle,
   Trash2,
   Clock,
+  Printer,
+  MessageCircle,
+  Phone,
 } from "lucide-react";
 import { apiClient, extractApiErrorMessage, isOfflineNetworkError } from "../../api/client";
 import {
@@ -50,6 +53,7 @@ import {
   enqueueOfflineOrder,
 } from "../../utils/offlineQueue";
 import { TokenSlipModal, TokenSlipOrderData } from "../../components/orders/TokenSlipModal";
+import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp, resolveMediaUrl } from "../../native/bridge";
 import { BottomSheet, ConfirmSheet, QtyStepper } from "../../components/mobile/PhoneSheets";
@@ -223,6 +227,13 @@ export const FloorPOSPage: React.FC = () => {
   const [heldBillsModalOpen, setHeldBillsModalOpen] = useState<boolean>(false);
   const [holdModalOpen, setHoldModalOpen] = useState<boolean>(false);
   const [holdNoteInput, setHoldNoteInput] = useState<string>("");
+  const [posPaymentMethod, setPosPaymentMethod] = useState<"CASH" | "UPI" | "CARD">("CASH");
+  const [posCustomerPhone, setPosCustomerPhone] = useState<string>("");
+  const [posSettledInvoice, setPosSettledInvoice] = useState<BillInvoice | null>(null);
+  const [posReceiptOpen, setPosReceiptOpen] = useState<boolean>(false);
+  const [posWaPhone, setPosWaPhone] = useState<string>("");
+  const [posWaSending, setPosWaSending] = useState<boolean>(false);
+  const [posWaResult, setPosWaResult] = useState<{ ok: boolean; msg: string } | null>(null);
 
   useEffect(() => {
     const syncHeld = () => setHeldPosCarts(listHeldPosCarts(activeTenant?.tenant_id));
@@ -733,20 +744,12 @@ export const FloorPOSPage: React.FC = () => {
     removeHeldPosCart(activeTenant?.tenant_id, heldId);
   };
 
-  const handleFireOrder = async () => {
-    if (cart.length === 0) return;
-    if (usesTables && !selectedTable) {
-      setErrorToast("Please select a table first.");
-      return;
-    }
-
-    setSubmitting(true);
+  const ensureTableSession = async (): Promise<string | null | undefined> => {
     let resolvedSessionId = selectedSessionId;
     if (usesTables && !resolvedSessionId && selectedTable) {
       if (typeof navigator !== "undefined" && !navigator.onLine) {
         setErrorToast("Please seat the table while online before queuing offline orders.");
-        setSubmitting(false);
-        return;
+        return undefined;
       }
       try {
         const seatRes = await apiClient.post<any>("/table-sessions/open/", {
@@ -759,12 +762,13 @@ export const FloorPOSPage: React.FC = () => {
         setErrorToast(
           seatErr?.response?.data?.error?.message || "Could not auto-seat the selected table."
         );
-        setSubmitting(false);
-        return;
+        return undefined;
       }
     }
+    return resolvedSessionId;
+  };
 
-    const clientOrderId = generateClientOrderId();
+  const buildOrderPayload = (resolvedSessionId: string | null | undefined, clientOrderId: string) => {
     const itemsPayload = cart.map((i) => ({
       menu_item_id: i.menu_item_id,
       quantity: i.quantity,
@@ -774,16 +778,35 @@ export const FloorPOSPage: React.FC = () => {
       notes: i.notes,
     }));
     const resolvedBranchId = activeBranchId || activeTenant?.branch_ids?.[0];
-    const orderPayload = {
+    return {
       ...(resolvedBranchId ? { branch_id: resolvedBranchId } : {}),
       table_session_id: usesTables ? resolvedSessionId : null,
       token_number: null,
       order_workflow: (usesTables ? "TABLE_SERVICE" : "COUNTER_TOKEN") as
-        "TABLE_SERVICE" | "COUNTER_TOKEN",
+        | "TABLE_SERVICE"
+        | "COUNTER_TOKEN",
       notes: orderNotes,
       idempotency_key: clientOrderId,
       items: itemsPayload,
     };
+  };
+
+  const handleFireOrder = async () => {
+    if (cart.length === 0) return;
+    if (usesTables && !selectedTable) {
+      setErrorToast("Please select a table first.");
+      return;
+    }
+
+    setSubmitting(true);
+    const resolvedSessionId = await ensureTableSession();
+    if (resolvedSessionId === undefined) {
+      setSubmitting(false);
+      return;
+    }
+
+    const clientOrderId = generateClientOrderId();
+    const orderPayload = buildOrderPayload(resolvedSessionId, clientOrderId);
 
     if (typeof navigator !== "undefined" && !navigator.onLine) {
       enqueueOfflineOrder({
@@ -863,6 +886,77 @@ export const FloorPOSPage: React.FC = () => {
       } else {
         setErrorToast(extractApiErrorMessage(err, "Failed to dispatch order."));
       }
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handlePayAndPrintOrder = async () => {
+    if (cart.length === 0) return;
+    if (usesTables && !selectedTable) {
+      setErrorToast("Please select a table first.");
+      return;
+    }
+    if (typeof navigator !== "undefined" && !navigator.onLine) {
+      setErrorToast("Cannot settle & print bill while offline. Use Fire Order Only to queue.");
+      return;
+    }
+
+    setSubmitting(true);
+    const resolvedSessionId = await ensureTableSession();
+    if (resolvedSessionId === undefined) {
+      setSubmitting(false);
+      return;
+    }
+
+    const clientOrderId = generateClientOrderId();
+    const orderPayload = buildOrderPayload(resolvedSessionId, clientOrderId);
+
+    try {
+      const createdRes = await ordersApi.createOrder(orderPayload);
+      const createdOrderId = createdRes.data?.id;
+      const assignedToken = createdRes.data?.token_number;
+      if (!createdOrderId) {
+        throw new Error("Order created without ID.");
+      }
+
+      const cleanPhone = posCustomerPhone.trim();
+      const settleRes = await ordersApi.settleOrder(createdOrderId, {
+        payment_method: posPaymentMethod,
+        amount_tendered_paise: cartTotalPaise,
+        customer_phone: cleanPhone || undefined,
+        keep_kitchen_open: true,
+        notes: "Counter POS quick settle",
+      });
+
+      setPosSettledInvoice(settleRes.data);
+      setPosWaPhone(cleanPhone);
+      setPosWaResult(null);
+      setPosReceiptOpen(true);
+
+      setSuccessToast(
+        usesTables
+          ? `Paid & sent to kitchen! Bill #${settleRes.data?.invoice_number || ""}`
+          : `Paid & sent! Token #${assignedToken ?? counterToken} · Bill #${settleRes.data?.invoice_number || ""}`
+      );
+      setCart([]);
+      setOrderNotes("");
+      setPosCustomerPhone("");
+      if (!usesTables) {
+        setCounterToken((prev) =>
+          typeof assignedToken === "number" ? assignedToken + 1 : prev + 1
+        );
+      }
+      await fetchData();
+      triggerLiveSync({ type: "order.created" });
+      if (nativeApp) {
+        setReviewOpen(false);
+        if (usesTables) {
+          setNativeStep("TABLES");
+        }
+      }
+    } catch (err: unknown) {
+      setErrorToast(extractApiErrorMessage(err, "Failed to complete payment & print bill."));
     } finally {
       setSubmitting(false);
     }
@@ -2780,38 +2874,112 @@ export const FloorPOSPage: React.FC = () => {
               </div>
 
               {!isWaiter && (
-                <div className="flex items-center justify-between text-sm">
-                  <span className="font-semibold text-muted-foreground">Estimated Total:</span>
-                  <span className="font-extrabold text-lg text-foreground font-heading">
-                    {formatRupees(cartTotalPaise)}
-                  </span>
-                </div>
+                <>
+                  <div className="flex items-center justify-between text-sm">
+                    <span className="font-semibold text-muted-foreground">Estimated Total:</span>
+                    <span className="font-extrabold text-lg text-foreground font-heading">
+                      {formatRupees(cartTotalPaise)}
+                    </span>
+                  </div>
+
+                  {/* Customer Phone (optional, for Loyalty Points & WhatsApp) */}
+                  <div className="relative">
+                    <Phone className="h-3.5 w-3.5 text-muted-foreground absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="tel"
+                      value={posCustomerPhone}
+                      onChange={(e) => setPosCustomerPhone(e.target.value)}
+                      placeholder="Customer mobile (optional · Loyalty & WhatsApp)"
+                      className="w-full h-9 rounded-lg border border-input bg-background pl-8 pr-3 text-xs focus:outline-none focus:ring-2 focus:ring-[#FF6A00]"
+                    />
+                  </div>
+
+                  {/* Quick Payment Method Selector */}
+                  <div className="grid grid-cols-3 gap-1.5">
+                    {(["CASH", "UPI", "CARD"] as const).map((method) => (
+                      <button
+                        key={method}
+                        type="button"
+                        onClick={() => setPosPaymentMethod(method)}
+                        className={`h-8 rounded-lg text-xs font-bold border transition-colors ${
+                          posPaymentMethod === method
+                            ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
+                            : "bg-background text-muted-foreground border-input hover:bg-muted/50"
+                        }`}
+                      >
+                        {method}
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
 
-              <div className="flex items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  data-testid="pos-hold-bill-btn"
-                  className="min-h-[56px] md:min-h-[48px] text-xs font-bold gap-1.5 shrink-0 border-amber-400 text-amber-900 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700"
-                  disabled={cart.length === 0 || submitting}
-                  onClick={() => {
-                    setHoldNoteInput("");
-                    setHoldModalOpen(true);
-                  }}
-                >
-                  <PauseCircle className="h-4 w-4 text-[#FF6A00]" />
-                  Hold Bill
-                </Button>
-                <Button
-                  className="flex-1 min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
-                  disabled={cart.length === 0 || submitting}
-                  onClick={handleFireOrder}
-                >
-                  <Send className="h-4 w-4" />
-                  {submitting ? "Firing..." : "Fire Order to Kitchen"}
-                </Button>
-              </div>
+              {!isWaiter ? (
+                <div className="space-y-2">
+                  <Button
+                    type="button"
+                    className="w-full min-h-[52px] md:min-h-[46px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
+                    disabled={cart.length === 0 || submitting}
+                    onClick={handlePayAndPrintOrder}
+                  >
+                    <Printer className="h-4 w-4" />
+                    {submitting
+                      ? "Processing..."
+                      : `Pay & Print Bill (${formatRupees(cartTotalPaise)})`}
+                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      data-testid="pos-hold-bill-btn"
+                      className="min-h-[42px] text-xs font-bold gap-1.5 shrink-0 border-amber-400 text-amber-900 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700"
+                      disabled={cart.length === 0 || submitting}
+                      onClick={() => {
+                        setHoldNoteInput("");
+                        setHoldModalOpen(true);
+                      }}
+                    >
+                      <PauseCircle className="h-4 w-4 text-[#FF6A00]" />
+                      Hold Bill
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      className="flex-1 min-h-[42px] text-xs font-bold gap-1.5"
+                      disabled={cart.length === 0 || submitting}
+                      onClick={handleFireOrder}
+                    >
+                      <Send className="h-3.5 w-3.5" />
+                      {submitting ? "Sending..." : "Fire Order Only"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    data-testid="pos-hold-bill-btn"
+                    className="min-h-[56px] md:min-h-[48px] text-xs font-bold gap-1.5 shrink-0 border-amber-400 text-amber-900 hover:bg-amber-50 dark:text-amber-200 dark:border-amber-700"
+                    disabled={cart.length === 0 || submitting}
+                    onClick={() => {
+                      setHoldNoteInput("");
+                      setHoldModalOpen(true);
+                    }}
+                  >
+                    <PauseCircle className="h-4 w-4 text-[#FF6A00]" />
+                    Hold Bill
+                  </Button>
+                  <Button
+                    className="flex-1 min-h-[56px] md:min-h-[48px] text-sm font-bold bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] gap-2 shadow-sm"
+                    disabled={cart.length === 0 || submitting}
+                    onClick={handleFireOrder}
+                  >
+                    <Send className="h-4 w-4" />
+                    {submitting ? "Firing..." : "Fire Order to Kitchen"}
+                  </Button>
+                </div>
+              )}
             </div>
           </div>
         </div>
@@ -3105,6 +3273,184 @@ export const FloorPOSPage: React.FC = () => {
         </DialogContent>
       </Dialog>
 
+      {/* Printable 80mm Thermal Receipt Modal (Counter POS Quick Settle) */}
+      <Dialog open={posReceiptOpen} onOpenChange={setPosReceiptOpen}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Receipt {posSettledInvoice?.invoice_number}</DialogTitle>
+          </DialogHeader>
+          <div className="p-4 bg-white text-black font-mono text-xs rounded-lg border border-border/80 space-y-2 select-all shadow-inner print:shadow-none">
+            <div className="text-center pb-2 border-b border-dashed border-gray-400 space-y-0.5">
+              {posSettledInvoice?.logo_url && (
+                <img
+                  src={resolveMediaUrl(posSettledInvoice.logo_url)}
+                  alt="Restaurant logo"
+                  className="h-12 w-auto mx-auto object-contain mb-1"
+                />
+              )}
+              <h2 className="font-black text-sm uppercase">
+                {posSettledInvoice?.legal_name || activeTenant?.tenant_name || "ServeMyFood"}
+              </h2>
+              {posSettledInvoice?.branch_name && (
+                <p className="text-[11px] text-gray-700">{posSettledInvoice.branch_name}</p>
+              )}
+              {posSettledInvoice?.registered_address && (
+                <p className="text-[10px] text-gray-600">{posSettledInvoice.registered_address}</p>
+              )}
+              {posSettledInvoice?.gstin && (
+                <p className="text-[11px] text-gray-700 font-semibold">
+                  GSTIN: {posSettledInvoice.gstin}
+                </p>
+              )}
+              <p className="text-xs text-gray-700 font-bold">
+                {posSettledInvoice?.gstin && (posSettledInvoice?.tax_paise || 0) > 0
+                  ? "TAX INVOICE"
+                  : "BILL OF SUPPLY"}
+              </p>
+              <p className="text-xs text-gray-600">Bill #: {posSettledInvoice?.invoice_number}</p>
+              <p className="text-xs text-gray-600">
+                {posSettledInvoice?.table_label && posSettledInvoice.table_label !== "Counter"
+                  ? `Table: ${posSettledInvoice.table_label}`
+                  : posSettledInvoice?.token_number
+                    ? `Token: #${posSettledInvoice.token_number}`
+                    : "Counter Order"}{" "}
+                • {new Date().toLocaleTimeString()}
+              </p>
+              {posSettledInvoice?.cashier_name && (
+                <p className="text-[11px] text-gray-600">
+                  Cashier: {posSettledInvoice.cashier_name}
+                </p>
+              )}
+            </div>
+
+            <div className="py-2 border-b border-dashed border-gray-400 space-y-1">
+              {(posSettledInvoice?.items || posSettledInvoice?.snapshot_lines || []).map(
+                (it: any, i: number) => (
+                  <div key={i} className="flex justify-between text-xs">
+                    <span>
+                      {it.quantity}x {it.item_name}
+                    </span>
+                    <span>
+                      {formatRupees(it.subtotal_paise || it.unit_price_paise * it.quantity)}
+                    </span>
+                  </div>
+                )
+              )}
+            </div>
+
+            <ReceiptTaxBreakdown
+              subtotalPaise={posSettledInvoice?.subtotal_paise || 0}
+              discountPaise={posSettledInvoice?.discount_paise || 0}
+              acChargePaise={posSettledInvoice?.ac_charge_paise || 0}
+              taxablePaise={posSettledInvoice?.taxable_paise || 0}
+              cgstPaise={posSettledInvoice?.cgst_paise || 0}
+              sgstPaise={posSettledInvoice?.sgst_paise || 0}
+              taxPaise={posSettledInvoice?.tax_paise || 0}
+              taxRatePercent={posSettledInvoice?.tax_rate_percent || 0}
+              taxMode={posSettledInvoice?.tax_mode || "INCLUSIVE"}
+              totalPaise={posSettledInvoice?.total_paise || 0}
+            />
+            <div className="flex justify-between text-xs text-gray-600 pt-1">
+              <span>
+                Payment: {posSettledInvoice?.payment_method} (
+                {posSettledInvoice?.is_settled ? "PAID" : "UNPAID"})
+                {posSettledInvoice?.payment_reference
+                  ? ` | Ref: ${posSettledInvoice.payment_reference}`
+                  : ""}
+              </span>
+              <span>
+                {formatRupees(
+                  posSettledInvoice?.amount_tendered_paise || posSettledInvoice?.total_paise || 0
+                )}
+              </span>
+            </div>
+
+            {((posSettledInvoice?.loyalty_points_earned || 0) > 0 ||
+              (posSettledInvoice?.loyalty_points_balance || 0) > 0) && (
+              <div className="pt-1 border-t border-dashed border-gray-300 text-[11px] text-gray-700 flex justify-between">
+                <span>
+                  Loyalty Earned: +{posSettledInvoice?.loyalty_points_earned || 0} pts
+                </span>
+                <span>Balance: {posSettledInvoice?.loyalty_points_balance || 0} pts</span>
+              </div>
+            )}
+
+            <ReviewQrFooter
+              reviewQrUrl={posSettledInvoice?.review_qr_url}
+              reviewQrLabel={posSettledInvoice?.review_qr_label}
+              receiptFooterText={posSettledInvoice?.receipt_footer_text}
+            />
+          </div>
+
+          {posSettledInvoice && (
+            <div className="print:hidden space-y-1.5 pt-1">
+              <div className="flex items-center gap-2">
+                <input
+                  type="tel"
+                  value={posWaPhone}
+                  onChange={(e) => setPosWaPhone(e.target.value)}
+                  placeholder="Guest WhatsApp mobile (10 digits)"
+                  className="flex-1 h-9 rounded-lg border border-input bg-background px-3 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={posWaSending || !posWaPhone.trim()}
+                  onClick={async () => {
+                    setPosWaSending(true);
+                    setPosWaResult(null);
+                    try {
+                      await apiClient.post(
+                        `/orders/invoices/${posSettledInvoice.id}/send-whatsapp/`,
+                        { phone: posWaPhone.trim() }
+                      );
+                      setPosWaResult({ ok: true, msg: "Bill sent via WhatsApp!" });
+                    } catch (err: any) {
+                      setPosWaResult({
+                        ok: false,
+                        msg:
+                          err?.response?.data?.error?.message ||
+                          err?.response?.data?.message ||
+                          "Failed to send WhatsApp bill.",
+                      });
+                    } finally {
+                      setPosWaSending(false);
+                    }
+                  }}
+                  className="h-9 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold gap-1.5"
+                >
+                  <MessageCircle className="h-3.5 w-3.5" />
+                  {posWaSending ? "Sending..." : "Send WhatsApp"}
+                </Button>
+              </div>
+              {posWaResult && (
+                <p
+                  className={`text-xs font-semibold ${
+                    posWaResult.ok ? "text-emerald-700 dark:text-emerald-400" : "text-destructive"
+                  }`}
+                >
+                  {posWaResult.msg}
+                </p>
+              )}
+            </div>
+          )}
+
+          <DialogFooter className="print:hidden gap-2">
+            <Button type="button" variant="outline" onClick={() => setPosReceiptOpen(false)}>
+              Done
+            </Button>
+            <Button
+              type="button"
+              onClick={() => window.print()}
+              className="bg-[#0B1F3B] hover:bg-[#0B1F3B]/90 text-white font-bold gap-1.5"
+            >
+              <Printer className="h-4 w-4" />
+              Print 80mm Receipt
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       {/* Sticky Mobile Quick-Fire Order Bar (Web mobile only; Native uses Review bar) */}
       {!nativeApp && cart.length > 0 && (
         <div
@@ -3120,16 +3466,34 @@ export const FloorPOSPage: React.FC = () => {
               <p className="text-[11px] text-white/80">{formatRupees(cartTotalPaise)}</p>
             )}
           </div>
-          <Button
-            type="button"
-            size="sm"
-            disabled={submitting}
-            onClick={handleFireOrder}
-            className="min-h-[40px] px-4 bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] font-bold text-xs gap-1.5 shrink-0"
-          >
-            <Send className="h-3.5 w-3.5" />
-            {submitting ? "Sending..." : "Place Order"}
-          </Button>
+          <div className="flex items-center gap-1.5 shrink-0">
+            {!isWaiter && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={submitting}
+                onClick={handlePayAndPrintOrder}
+                className="min-h-[40px] px-3 bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] font-bold text-xs gap-1"
+              >
+                <Printer className="h-3.5 w-3.5" />
+                {submitting ? "..." : "Pay & Print"}
+              </Button>
+            )}
+            <Button
+              type="button"
+              size="sm"
+              disabled={submitting}
+              onClick={handleFireOrder}
+              className={
+                !isWaiter
+                  ? "min-h-[40px] px-3 bg-white/15 hover:bg-white/25 text-white font-bold text-xs gap-1"
+                  : "min-h-[40px] px-4 bg-[#FF6A00] hover:bg-[#FF6A00]/90 text-[#0B1F3B] font-bold text-xs gap-1.5 shrink-0"
+              }
+            >
+              <Send className="h-3.5 w-3.5" />
+              {submitting ? "Sending..." : !isWaiter ? "Fire Only" : "Place Order"}
+            </Button>
+          </div>
         </div>
       )}
     </div>

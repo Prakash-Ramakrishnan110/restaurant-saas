@@ -845,6 +845,9 @@ class BillingViewSet(viewsets.ViewSet):
             payment_reference=data.get("payment_reference", ""),
             apply_ac_charge=data.get("apply_ac_charge", False),
             ac_charge_paise=data.get("ac_charge_paise"),
+            customer_id=data.get("customer_id"),
+            customer_phone=data.get("customer_phone", ""),
+            keep_kitchen_open=data.get("keep_kitchen_open", False),
         )
 
         out_serializer = BillInvoiceSerializer(invoice)
@@ -1184,18 +1187,37 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
         pay_method = (invoice.payment_method or "CASH").title()
         pay_status = "Paid" if invoice.is_settled else "Unpaid"
         local_dt = timezone.localtime(invoice.created_at or timezone.now())
+        display_venue = (
+            f"{restaurant_name} · {branch_name}"
+            if branch_name and branch_name.lower() not in restaurant_name.lower()
+            else restaurant_name
+        )
+        place_line = (
+            f"*Token #:* {token_number}\n"
+            if token_number
+            else (
+                f"*Table:* {invoice.table_session.table.label}\n"
+                if invoice.table_session and invoice.table_session.table
+                else ""
+            )
+        )
+        loyalty_line = f"*Loyalty:* {loyalty_summary}\n" if loyalty_summary else ""
+        review_line = f"\n⭐ Review us: {review_qr_url}" if review_qr_url else ""
         pdf_caption = (
-            f"🧾 *Thank you for dining at {restaurant_name}!*\n\n"
+            f"🧾 *Thank you for visiting {display_venue}!*\n\n"
             f"*Bill #:* {invoice.invoice_number}\n"
-            f"*Date:* {local_dt.strftime('%d %b %Y, %I:%M %p')}\n\n"
+            + place_line
+            + f"*Date:* {local_dt.strftime('%d %b %Y, %I:%M %p')}\n\n"
             + ("*Items:*\n" + "\n".join(item_lines) + "\n\n" if item_lines else "")
-            + f"*Total {pay_status}:* ₹{amount_rupees} ({pay_method})\n\n"
-            "Your bill PDF is attached above. Visit again! 🙏"
+            + f"*Total {pay_status}:* ₹{amount_rupees} ({pay_method})\n"
+            + loyalty_line
+            + "\nYour bill PDF is attached above. Visit again! 🙏"
+            + review_line
         )
 
         result = send_whatsapp_bill_receipt(
             phone=phone,
-            restaurant_name=restaurant_name,
+            restaurant_name=display_venue,
             invoice_number=invoice.invoice_number,
             amount_rupees=amount_rupees,
             pdf_bytes=pdf_bytes,
