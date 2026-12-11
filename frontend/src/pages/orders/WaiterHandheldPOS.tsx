@@ -591,7 +591,7 @@ export const WaiterHandheldPOS: React.FC = () => {
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-5 gap-1.5">
               {[
                 { key: "all", label: "All", count: tables.length, color: darkMode ? "text-white" : "text-[#0B1F3B]" },
                 {
@@ -603,8 +603,20 @@ export const WaiterHandheldPOS: React.FC = () => {
                 {
                   key: "OCCUPIED",
                   label: "Occupied",
-                  count: tables.filter((t) => t.status !== "AVAILABLE").length,
+                  count: tables.filter((t) => t.status === "OCCUPIED").length,
                   color: "text-[#FF6A00]",
+                },
+                {
+                  key: "FOOD_READY",
+                  label: "Food Ready",
+                  count: orders.filter((o) => o.status === "READY").length,
+                  color: "text-amber-500",
+                },
+                {
+                  key: "BILL_REQUESTED",
+                  label: "Bill Pending",
+                  count: tables.filter((t) => t.status === "BILL_REQUESTED").length,
+                  color: "text-rose-500",
                 },
               ].map((stat) => (
                 <button
@@ -614,8 +626,8 @@ export const WaiterHandheldPOS: React.FC = () => {
                     statusFilter === stat.key ? "border-[#FF6A00] bg-[#FF6A00]/15" : cardSurfaceClass
                   }`}
                 >
-                  <div className={`text-base font-black ${stat.color}`}>{stat.count}</div>
-                  <div className="text-[10px] font-bold text-slate-400">{stat.label}</div>
+                  <div className={`text-sm sm:text-base font-black ${stat.color}`}>{stat.count}</div>
+                  <div className="text-[10px] font-bold text-slate-400 truncate">{stat.label}</div>
                 </button>
               ))}
             </div>
@@ -1037,6 +1049,24 @@ export const WaiterHandheldPOS: React.FC = () => {
                 </button>
               </div>
             </div>
+            <div className="grid grid-cols-2 gap-2.5">
+              <button
+                onClick={() => showToast("Priority Buzzer sent to Kitchen!", "warning")}
+                className={`p-3.5 rounded-2xl border text-left ${cardSurfaceClass} hover:border-[#FF6A00]`}
+              >
+                <Flame className="w-5 h-5 text-[#FF6A00] mb-1.5" />
+                <div className="font-extrabold text-xs">Expedite Kitchen</div>
+                <div className="text-[10px] text-slate-400">Ping pass for {currentTable?.label || "Table"}</div>
+              </button>
+              <button
+                onClick={() => showToast(`Manager paged to ${currentTable?.label || "Floor"}`, "info")}
+                className={`p-3.5 rounded-2xl border text-left ${cardSurfaceClass} hover:border-[#0F9D58]`}
+              >
+                <Bell className="w-5 h-5 text-[#0F9D58] mb-1.5" />
+                <div className="font-extrabold text-xs">Call Floor Manager</div>
+                <div className="text-[10px] text-slate-400">Discount / void approval</div>
+              </button>
+            </div>
           </div>
         )}
       </main>
@@ -1090,6 +1120,19 @@ export const WaiterHandheldPOS: React.FC = () => {
               <button onClick={() => setSeatingModalTable(null)} className="p-1.5 rounded-xl bg-[#071426] text-white">
                 <X className="w-4 h-4" />
               </button>
+            </div>
+            <div className="grid grid-cols-3 gap-1.5">
+              {(["Dine-In", "Parcel", "Token"] as const).map((mode) => (
+                <button
+                  key={mode}
+                  onClick={() => setOrderMode(mode)}
+                  className={`py-2 px-1.5 rounded-xl text-[11px] font-extrabold border ${
+                    orderMode === mode ? "bg-[#FF6A00] text-white border-[#FF6A00]" : cardSurfaceClass
+                  }`}
+                >
+                  {mode === "Token" ? "Tea Token" : mode}
+                </button>
+              ))}
             </div>
             <div className="flex items-center justify-between p-2.5 rounded-xl bg-[#071426] text-white">
               <button onClick={() => setSeatingGuests((g) => Math.max(1, g - 1))} className="w-9 h-9 rounded-xl bg-[#0B1F3B] flex items-center justify-center">
