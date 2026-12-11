@@ -1160,6 +1160,16 @@ class PlatformCustomerCreateView(APIView):
             chars = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789!@#$%"
             temp_password = "".join(secrets.choice(chars) for _ in range(12))
 
+        if User.objects.filter(email=owner_email, is_platform_admin=True).exists():
+            raise ValidationError(
+                {
+                    "owner_email": (
+                        "This email belongs to a Super Admin account. "
+                        "Please use a separate email for the business owner."
+                    )
+                }
+            )
+
         owner_user, _ = User.objects.get_or_create(
             email=owner_email,
             defaults={"full_name": owner_name, "is_active": True, "phone": owner_phone},
