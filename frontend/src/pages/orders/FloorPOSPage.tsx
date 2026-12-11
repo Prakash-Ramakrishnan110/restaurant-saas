@@ -53,6 +53,7 @@ import {
   enqueueOfflineOrder,
 } from "../../utils/offlineQueue";
 import { TokenSlipModal, TokenSlipOrderData } from "../../components/orders/TokenSlipModal";
+import { WaiterHandheldPOS } from "./WaiterHandheldPOS";
 import { ReceiptTaxBreakdown, ReviewQrFooter } from "../../components/billing/ReceiptTaxAndQrBlock";
 import { isLiveSyncConnected, triggerLiveSync, useLiveSync } from "../../realtime/liveSync";
 import { isNativeApp, resolveMediaUrl } from "../../native/bridge";
@@ -108,6 +109,14 @@ interface CartItem extends OrderItemPayload {
 }
 
 export const FloorPOSPage: React.FC = () => {
+  const { activeRole } = useAuth();
+  if (isNativeApp() || activeRole === "WAITER") {
+    return <WaiterHandheldPOS />;
+  }
+  return <CounterPOSView />;
+};
+
+const CounterPOSView: React.FC = () => {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const { activeTenant, user, activeRole, activeBranchId, activeBranch } = useAuth();
