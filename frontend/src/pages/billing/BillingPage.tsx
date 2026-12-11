@@ -1710,6 +1710,9 @@ export const BillingPage: React.FC = () => {
               {settledInvoice?.registered_address && (
                 <p className="text-[10px] text-gray-600">{settledInvoice.registered_address}</p>
               )}
+              {settledInvoice?.branch_phone && (
+                <p className="text-[10px] text-gray-600">Ph: {settledInvoice.branch_phone}</p>
+              )}
               {settledInvoice?.gstin && (
                 <p className="text-[11px] text-gray-700 font-semibold">
                   GSTIN: {settledInvoice.gstin}
@@ -1778,6 +1781,30 @@ export const BillingPage: React.FC = () => {
                 )}
               </span>
             </div>
+
+            {((settledInvoice?.loyalty_points_earned || 0) > 0 ||
+              (settledInvoice?.loyalty_points_balance || 0) > 0 ||
+              (settledInvoice?.stamp_count || 0) > 0) && (
+              <div className="pt-1 border-t border-dashed border-gray-300 text-[11px] text-gray-700 space-y-0.5">
+                {((settledInvoice?.loyalty_points_earned || 0) > 0 ||
+                  (settledInvoice?.loyalty_points_balance || 0) > 0) && (
+                  <div className="flex justify-between">
+                    <span>
+                      Loyalty Earned: +{settledInvoice?.loyalty_points_earned || 0} pts
+                    </span>
+                    <span>Balance: {settledInvoice?.loyalty_points_balance || 0} pts</span>
+                  </div>
+                )}
+                {(settledInvoice?.stamp_count || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span>Stamp Card:</span>
+                    <span>
+                      {settledInvoice?.stamp_count} / {settledInvoice?.stamp_target || 5} stamps
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
 
             <ReviewQrFooter
               reviewQrUrl={settledInvoice?.review_qr_url}

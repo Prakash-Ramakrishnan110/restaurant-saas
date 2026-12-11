@@ -203,13 +203,39 @@ def send_whatsapp_bill_receipt(
     amount_rupees: str,
     pdf_bytes: bytes | None = None,
     pdf_caption: str = "",
+    review_url: str = "",
 ) -> dict[str, Any]:
-    """Send exactly one WhatsApp bill message: 80mm PDF document, or utility template fallback."""
+    """Send exactly one WhatsApp bill message: PDF template, 80mm PDF document, or template fallback."""
     if pdf_bytes:
         safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
         filename = f"{safe_inv}.pdf"
+        pdf_template = (getattr(settings, "WHATSAPP_BILL_PDF_TEMPLATE_NAME", "") or "").strip()
         try:
             media_id = _upload_whatsapp_pdf(pdf_bytes, filename)
+            if pdf_template:
+                result = _send_whatsapp_template(
+                    phone=phone,
+                    template_name=pdf_template,
+                    header_components=[
+                        {
+                            "type": "header",
+                            "parameters": [
+                                {
+                                    "type": "document",
+                                    "document": {"id": media_id, "filename": filename},
+                                }
+                            ],
+                        }
+                    ],
+                    body_parameters=[
+                        (restaurant_name or "ServeMyFood")[:60],
+                        str(invoice_number)[:40],
+                        str(amount_rupees)[:20],
+                        (review_url or "Thank you for visiting!")[:200],
+                    ],
+                )
+                result["pdf_attached"] = True
+                return result
             doc_msg_id = _send_whatsapp_document(
                 phone=phone,
                 media_id=media_id,

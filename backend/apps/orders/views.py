@@ -1059,10 +1059,20 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             or (getattr(biz, "legal_name", "") or "").strip()
             or invoice.tenant.name
         )
-        branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
+        branch = getattr(invoice, "branch", None)
+        branch_name = getattr(branch, "name", "") or ""
+        branch_address = (getattr(branch, "address", "") or "").strip() if branch else ""
+        branch_phone = (getattr(branch, "phone", "") or "").strip() if branch else ""
         address = (
-            getattr(biz, "registered_address", "") or getattr(biz, "address", "") or ""
+            branch_address
+            or getattr(biz, "registered_address", "")
+            or getattr(biz, "address", "")
+            or ""
         ).strip()
+        if branch_phone and address:
+            address = f"{address} · Ph: {branch_phone}"
+        elif branch_phone:
+            address = f"Ph: {branch_phone}"
         gstin = (getattr(biz, "gstin", "") or "").strip()
 
         pdf_bytes = generate_80mm_invoice_pdf(
@@ -1103,10 +1113,20 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             or (getattr(biz, "legal_name", "") or "").strip()
             or invoice.tenant.name
         )
-        branch_name = getattr(getattr(invoice, "branch", None), "name", "") or ""
+        branch = getattr(invoice, "branch", None)
+        branch_name = getattr(branch, "name", "") or ""
+        branch_address = (getattr(branch, "address", "") or "").strip() if branch else ""
+        branch_phone = (getattr(branch, "phone", "") or "").strip() if branch else ""
         address = (
-            getattr(biz, "registered_address", "") or getattr(biz, "address", "") or ""
+            branch_address
+            or getattr(biz, "registered_address", "")
+            or getattr(biz, "address", "")
+            or ""
         ).strip()
+        if branch_phone and address:
+            address = f"{address} · Ph: {branch_phone}"
+        elif branch_phone:
+            address = f"Ph: {branch_phone}"
         gstin = (getattr(biz, "gstin", "") or "").strip()
         logo_url = (getattr(biz, "logo_url", "") or "").strip()
         review_qr_url = (getattr(biz, "review_qr_url", "") or "").strip()
@@ -1222,6 +1242,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             amount_rupees=amount_rupees,
             pdf_bytes=pdf_bytes,
             pdf_caption=pdf_caption,
+            review_url=review_qr_url,
         )
         return Response(result, status=status.HTTP_200_OK)
 

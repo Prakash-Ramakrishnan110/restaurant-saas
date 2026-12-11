@@ -267,6 +267,7 @@ export interface BillInvoice {
   review_qr_label?: string;
   logo_url?: string;
   branch_name?: string;
+  branch_phone?: string;
   cashier_name?: string;
   token_number?: number | null;
   payment_reference?: string;
@@ -283,6 +284,7 @@ export interface BillInvoice {
   loyalty_points_earned?: number;
   loyalty_points_balance?: number;
   stamp_count?: number;
+  stamp_target?: number;
   items?: Array<{
     item_name: string;
     quantity: number;

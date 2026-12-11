@@ -3297,6 +3297,9 @@ export const FloorPOSPage: React.FC = () => {
               {posSettledInvoice?.registered_address && (
                 <p className="text-[10px] text-gray-600">{posSettledInvoice.registered_address}</p>
               )}
+              {posSettledInvoice?.branch_phone && (
+                <p className="text-[10px] text-gray-600">Ph: {posSettledInvoice.branch_phone}</p>
+              )}
               {posSettledInvoice?.gstin && (
                 <p className="text-[11px] text-gray-700 font-semibold">
                   GSTIN: {posSettledInvoice.gstin}
@@ -3366,12 +3369,26 @@ export const FloorPOSPage: React.FC = () => {
             </div>
 
             {((posSettledInvoice?.loyalty_points_earned || 0) > 0 ||
-              (posSettledInvoice?.loyalty_points_balance || 0) > 0) && (
-              <div className="pt-1 border-t border-dashed border-gray-300 text-[11px] text-gray-700 flex justify-between">
-                <span>
-                  Loyalty Earned: +{posSettledInvoice?.loyalty_points_earned || 0} pts
-                </span>
-                <span>Balance: {posSettledInvoice?.loyalty_points_balance || 0} pts</span>
+              (posSettledInvoice?.loyalty_points_balance || 0) > 0 ||
+              (posSettledInvoice?.stamp_count || 0) > 0) && (
+              <div className="pt-1 border-t border-dashed border-gray-300 text-[11px] text-gray-700 space-y-0.5">
+                {((posSettledInvoice?.loyalty_points_earned || 0) > 0 ||
+                  (posSettledInvoice?.loyalty_points_balance || 0) > 0) && (
+                  <div className="flex justify-between">
+                    <span>
+                      Loyalty Earned: +{posSettledInvoice?.loyalty_points_earned || 0} pts
+                    </span>
+                    <span>Balance: {posSettledInvoice?.loyalty_points_balance || 0} pts</span>
+                  </div>
+                )}
+                {(posSettledInvoice?.stamp_count || 0) > 0 && (
+                  <div className="flex justify-between">
+                    <span>Stamp Card:</span>
+                    <span>
+                      {posSettledInvoice?.stamp_count} / {posSettledInvoice?.stamp_target || 5} stamps
+                    </span>
+                  </div>
+                )}
               </div>
             )}
 

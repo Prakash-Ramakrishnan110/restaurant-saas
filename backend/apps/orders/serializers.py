@@ -355,8 +355,13 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
     review_qr_label = serializers.SerializerMethodField()
     logo_url = serializers.SerializerMethodField()
     branch_name = serializers.SerializerMethodField()
+    branch_phone = serializers.SerializerMethodField()
     cashier_name = serializers.SerializerMethodField()
     token_number = serializers.SerializerMethodField()
+    loyalty_points_earned = serializers.SerializerMethodField()
+    loyalty_points_balance = serializers.SerializerMethodField()
+    stamp_count = serializers.SerializerMethodField()
+    stamp_target = serializers.SerializerMethodField()
 
     class Meta:
         model = BillInvoice
@@ -394,9 +399,14 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
             "review_qr_label",
             "logo_url",
             "branch_name",
+            "branch_phone",
             "cashier_name",
             "token_number",
             "payment_reference",
+            "loyalty_points_earned",
+            "loyalty_points_balance",
+            "stamp_count",
+            "stamp_target",
         ]
 
     def get_table_label(self, obj: BillInvoice) -> str:
@@ -416,6 +426,10 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
         return (bs.legal_name or obj.tenant.name) if bs else obj.tenant.name
 
     def get_registered_address(self, obj: BillInvoice) -> str:
+        br = getattr(obj, "branch", None)
+        br_addr = (getattr(br, "address", "") or "").strip() if br else ""
+        if br_addr:
+            return br_addr
         bs = self._biz_settings(obj)
         return bs.registered_address if bs else ""
 
@@ -442,6 +456,40 @@ class BillInvoiceSerializer(serializers.ModelSerializer[BillInvoice]):
     def get_branch_name(self, obj: BillInvoice) -> str:
         br = getattr(obj, "branch", None)
         return (getattr(br, "name", "") or "").strip() if br else ""
+
+    def get_branch_phone(self, obj: BillInvoice) -> str:
+        br = getattr(obj, "branch", None)
+        return (getattr(br, "phone", "") or "").strip() if br else ""
+
+    def get_loyalty_points_earned(self, obj: BillInvoice) -> int:
+        if obj.is_settled and getattr(obj, "customer_id", None):
+            return max(0, int(obj.total_paise or 0) // 10000)
+        return 0
+
+    def get_loyalty_points_balance(self, obj: BillInvoice) -> int:
+        cust = getattr(obj, "customer", None)
+        return int(getattr(cust, "loyalty_points", 0) or 0) if cust else 0
+
+    def get_stamp_count(self, obj: BillInvoice) -> int:
+        cust = getattr(obj, "customer", None)
+        phone = (getattr(cust, "phone", "") or "").strip() if cust else ""
+        if not phone:
+            return 0
+        from apps.orders.models import CustomerStampCard
+
+        digits = "".join(ch for ch in phone if ch.isdigit())[-10:]
+        card = (
+            CustomerStampCard.objects.filter(tenant=obj.tenant, phone__endswith=digits).first()
+            if digits
+            else None
+        )
+        return int(getattr(card, "stamps_count", 0) or 0) if card else 0
+
+    def get_stamp_target(self, obj: BillInvoice) -> int:
+        from apps.orders.models import StampProgram
+
+        prog = StampProgram.objects.filter(tenant=obj.tenant, is_enabled=True).first()
+        return int(getattr(prog, "stamps_required", 5) or 5) if prog else 5
 
     def get_cashier_name(self, obj: BillInvoice) -> str:
         sb = getattr(obj, "settled_by", None)
