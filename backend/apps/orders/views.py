@@ -1139,10 +1139,26 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             cashier_name = settled_by.user.full_name or settled_by.user.email or ""
 
         token_number = None
-        if not invoice.table_session_id:
-            rel_ord = invoice.orders.filter(token_number__isnull=False).first()
-            if rel_ord:
-                token_number = rel_ord.token_number
+        if not invoice.table_session_id and invoice.created_at is not None:
+            try:
+                import datetime
+
+                rel_ord = (
+                    Order.objects.filter(
+                        tenant=invoice.tenant,
+                        branch=invoice.branch,
+                        table_session__isnull=True,
+                        token_number__isnull=False,
+                        placed_at__gte=invoice.created_at - datetime.timedelta(minutes=15),
+                        placed_at__lte=invoice.created_at + datetime.timedelta(minutes=1),
+                    )
+                    .order_by("-placed_at")
+                    .first()
+                )
+                if rel_ord:
+                    token_number = rel_ord.token_number
+            except Exception:
+                token_number = None
 
         loyalty_summary = ""
         try:
