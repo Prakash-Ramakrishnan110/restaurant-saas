@@ -10,22 +10,15 @@ import {
   Minus,
   Users,
   CheckCircle2,
-  BellRing,
   Flame,
   QrCode,
   Banknote,
   CreditCard,
   Moon,
-  Printer,
-  Volume2,
-  Coffee,
   ArrowLeft,
-  Share2,
-  Sparkles,
   Check,
   X,
-  ChefHat,
-  Timer,
+  Zap,
 } from "lucide-react";
 import { apiClient, extractApiErrorMessage } from "../../api/client";
 import { ordersApi, BillCalculation } from "../../api/orders";
@@ -57,10 +50,9 @@ export const WaiterHandheldPOS: React.FC = () => {
   const { user, activeTenant, activeBranchId, activeRole } = useAuth();
   const isWaiter = activeRole === "WAITER";
 
-  const [activeTab, setActiveTab] = useState("Tables");
+  const [activeTab, setActiveTab] = useState<"Tables" | "Order" | "KOTs" | "Bill" | "Shift">("Tables");
   const [darkMode, setDarkMode] = useState(false);
 
-  // Live API Data
   const [tables, setTables] = useState<TableItem[]>([]);
   const [sessions, setSessions] = useState<any[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItemData[]>([]);
@@ -73,38 +65,26 @@ export const WaiterHandheldPOS: React.FC = () => {
   const [orderMode, setOrderMode] = useState<"Dine-In" | "Parcel">("Dine-In");
   const [submitting, setSubmitting] = useState(false);
 
-  // Tables Screen Filters & Modal
   const [tableSearch, setTableSearch] = useState("");
   const [selectedZone, setSelectedZone] = useState("All Zones");
   const [selectedStatus, setSelectedStatus] = useState("All");
   const [seatModalTable, setSeatModalTable] = useState<TableItem | null>(null);
   const [modalGuests, setModalGuests] = useState(2);
-  const [modalOrderType, setModalOrderType] = useState("Dine-In");
 
-  // Order Screen State
   const [menuSearch, setMenuSearch] = useState("");
   const [pureVegOnly, setPureVegOnly] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [cart, setCart] = useState<Record<string, any>>({});
+  const [cart, setCart] = useState<Record<string, { item: MenuItemData; qty: number; spice: string; note: string }>>({});
   const [customizingItem, setCustomizingItem] = useState<MenuItemData | null>(null);
   const [custSpice, setCustSpice] = useState("Medium");
-  const [custSugar, setCustSugar] = useState("Regular");
   const [custNote, setCustNote] = useState("");
 
-  // KOT Screen State
-  const [kotZoneFilter, setKotZoneFilter] = useState("All Zones");
-
-  // Bill Screen State
-  const [splitMode, setSplitMode] = useState("Full Bill");
+  const [splitMode, setSplitMode] = useState<"Full Bill" | "Equal Split">("Full Bill");
   const [splitGuests, setSplitGuests] = useState(2);
-  const [loyaltyDiscount, setLoyaltyDiscount] = useState(false);
-  const [paymentMethod, setPaymentMethod] = useState("UPI QR");
+  const [paymentMethod, setPaymentMethod] = useState<"UPI QR" | "Cash" | "Card">("UPI QR");
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
-  // Shift Settings State
   const [teaFastMode, setTeaFastMode] = useState(false);
-  const [soundAlerts, setSoundAlerts] = useState(true);
-  const [autoPrintKot, setAutoPrintKot] = useState(true);
 
   const showToast = (msg: string) => {
     setToastMessage(msg);
@@ -121,25 +101,17 @@ export const WaiterHandheldPOS: React.FC = () => {
         apiClient.get<any>("/menu/availability/", { params: branchParams }),
         apiClient.get<any>("/orders/", { params: branchParams }),
       ]);
-      const tblList: TableItem[] = Array.isArray(tblRes.data)
-        ? tblRes.data
-        : tblRes.data?.results || [];
-      const sessList: any[] = Array.isArray(sessRes.data)
-        ? sessRes.data
-        : sessRes.data?.results || [];
-      const mList: MenuItemData[] = Array.isArray(menuRes.data)
-        ? menuRes.data
-        : menuRes.data?.results || [];
-      const aList: any[] = Array.isArray(availRes.data)
-        ? availRes.data
-        : availRes.data?.results || [];
-      const oList: any[] = Array.isArray(ordRes.data)
-        ? ordRes.data
-        : ordRes.data?.results || [];
+
+      const tblList: TableItem[] = Array.isArray(tblRes.data) ? tblRes.data : tblRes.data?.results || [];
+      const sessList: any[] = Array.isArray(sessRes.data) ? sessRes.data : sessRes.data?.results || [];
+      const mList: MenuItemData[] = Array.isArray(menuRes.data) ? menuRes.data : menuRes.data?.results || [];
+      const aList: any[] = Array.isArray(availRes.data) ? availRes.data : availRes.data?.results || [];
+      const oList: any[] = Array.isArray(ordRes.data) ? ordRes.data : ordRes.data?.results || [];
 
       setTables(tblList);
       setSessions(sessList);
       setMenuItems(mList);
+
       const aMap: Record<string, boolean> = {};
       aList.forEach((a: any) => {
         aMap[a.menu_item || a.id] = a.is_available !== false;
@@ -151,7 +123,7 @@ export const WaiterHandheldPOS: React.FC = () => {
         setActiveTableId(tblList[0].id);
       }
     } catch {
-      // Keep current cached state on network error
+      // Retain cached state on transient network error
     }
   };
 
@@ -170,6 +142,7 @@ export const WaiterHandheldPOS: React.FC = () => {
       return tid === activeTableId && s.status === "OPEN";
     });
     setActiveSessionId(openSess?.id || null);
+
     if (openSess?.id) {
       ordersApi
         .getSessionBill(openSess.id)
@@ -207,10 +180,14 @@ export const WaiterHandheldPOS: React.FC = () => {
   }, [menuItems]);
 
   const getTableUiStatus = (t: TableItem) => {
+    const tableSess = sessions.find((s: any) => {
+      const tid = typeof s.table === "object" ? s.table?.id : s.table;
+      return tid === t.id && s.status === "OPEN";
+    });
     const hasReady = orders.some(
       (o) =>
         o.status === "READY" &&
-        (o.table_label === t.label || o.table_session === activeSessionId)
+        (o.table_label === t.label || (tableSess && o.table_session === tableSess.id))
     );
     if (hasReady) return "Food Ready";
     if (t.status === "AVAILABLE") return "Available";
@@ -229,7 +206,8 @@ export const WaiterHandheldPOS: React.FC = () => {
         (t.area_name || "").toLowerCase().includes(tableSearch.toLowerCase());
       return matchesZone && matchesStatus && matchesSearch;
     });
-  }, [tables, selectedZone, selectedStatus, tableSearch, orders]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tables, sessions, orders, selectedZone, selectedStatus, tableSearch]);
 
   const statusCounts: Record<string, number> = useMemo(() => {
     return {
@@ -239,7 +217,8 @@ export const WaiterHandheldPOS: React.FC = () => {
       "Food Ready": tables.filter((t) => getTableUiStatus(t) === "Food Ready").length,
       "Bill Pending": tables.filter((t) => getTableUiStatus(t) === "Bill Pending").length,
     };
-  }, [tables, orders]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tables, sessions, orders]);
 
   const handleTableTap = async (table: TableItem) => {
     if (table.status === "AVAILABLE") {
@@ -261,7 +240,6 @@ export const WaiterHandheldPOS: React.FC = () => {
       }
       setSeatModalTable(table);
       setModalGuests(Math.min(2, table.capacity || 2));
-      setModalOrderType("Dine-In");
     } else {
       setActiveTableId(table.id);
       setActiveTab("Order");
@@ -277,7 +255,7 @@ export const WaiterHandheldPOS: React.FC = () => {
       });
       setActiveTableId(seatModalTable.id);
       setActiveSessionId(res.data.id);
-      setOrderMode(modalOrderType === "Parcel" ? "Parcel" : "Dine-In");
+      setOrderMode("Dine-In");
       setSeatModalTable(null);
       await fetchData();
       setActiveTab("Order");
@@ -289,7 +267,7 @@ export const WaiterHandheldPOS: React.FC = () => {
   const handleQuickTeaToken = () => {
     setOrderMode("Parcel");
     setActiveTab("Order");
-    showToast("Switched to Quick Token / Parcel Mode");
+    showToast("Quick Tea / Parcel Token Mode");
   };
 
   const filteredMenu = useMemo(() => {
@@ -312,7 +290,7 @@ export const WaiterHandheldPOS: React.FC = () => {
         ...prev,
         [item.id]: existing
           ? { ...existing, qty: existing.qty + 1 }
-          : { item, qty: 1, spice: "Medium", sugar: "Regular", note: "" },
+          : { item, qty: 1, spice: "Medium", note: "" },
       };
     });
   };
@@ -335,7 +313,6 @@ export const WaiterHandheldPOS: React.FC = () => {
     const existing = cart[item.id];
     setCustomizingItem(item);
     setCustSpice(existing?.spice || "Medium");
-    setCustSugar(existing?.sugar || "Regular");
     setCustNote(existing?.note || "");
   };
 
@@ -349,7 +326,6 @@ export const WaiterHandheldPOS: React.FC = () => {
           item: customizingItem,
           qty: existing ? existing.qty : 1,
           spice: custSpice,
-          sugar: custSugar,
           note: custNote,
         },
       };
@@ -359,9 +335,9 @@ export const WaiterHandheldPOS: React.FC = () => {
 
   const cartSummary = useMemo(() => {
     const entries = Object.values(cart);
-    const totalQty = entries.reduce((sum: number, e: any) => sum + e.qty, 0);
-    const totalPaise = entries.reduce((sum: number, e: any) => sum + e.item.base_price_paise * e.qty, 0);
-    const names = entries.map((e: any) => e.item.name).join(", ");
+    const totalQty = entries.reduce((sum, e) => sum + e.qty, 0);
+    const totalPaise = entries.reduce((sum, e) => sum + e.item.base_price_paise * e.qty, 0);
+    const names = entries.map((e) => e.item.name).join(", ");
     return { entries, totalQty, totalPaise, names };
   }, [cart]);
 
@@ -387,7 +363,7 @@ export const WaiterHandheldPOS: React.FC = () => {
         order_workflow: isCounter ? "COUNTER_TOKEN" : "TABLE_SERVICE",
         notes: isCounter ? "[PARCEL]" : "",
         idempotency_key: generateClientOrderId(),
-        items: cartSummary.entries.map((e: any) => ({
+        items: cartSummary.entries.map((e) => ({
           menu_item_id: e.item.id,
           quantity: e.qty,
           course: "MAIN",
@@ -427,8 +403,7 @@ export const WaiterHandheldPOS: React.FC = () => {
   const billItems = serverBill?.items || [];
   const subtotalPaise = serverBill?.subtotal_paise || 0;
   const taxPaise = serverBill?.tax_paise || 0;
-  const discountPaise = loyaltyDiscount ? Math.round(subtotalPaise * 0.1) : 0;
-  const grandTotalPaise = Math.max(0, (serverBill?.total_paise || 0) - discountPaise);
+  const grandTotalPaise = serverBill?.total_paise || 0;
   const payableNowPaise =
     splitMode === "Equal Split"
       ? Math.ceil(grandTotalPaise / Math.max(1, splitGuests))
@@ -442,7 +417,7 @@ export const WaiterHandheldPOS: React.FC = () => {
       await ordersApi.settleBill(activeSessionId, {
         payment_method: pm,
         amount_tendered_paise: grandTotalPaise,
-        discount_paise: discountPaise,
+        discount_paise: 0,
       });
       await fetchData();
       triggerLiveSync({ type: "order.settled" });
@@ -487,9 +462,8 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* SCREEN 1: TABLES */}
       {activeTab === "Tables" && (
-        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
+        <div className="flex-1 flex flex-col overflow-y-auto pb-20">
           <header className="bg-[#0B1F3B] text-white px-4 pt-4 pb-4 space-y-3">
             <div className="flex items-center justify-between gap-2">
               <div>
@@ -524,19 +498,21 @@ export const WaiterHandheldPOS: React.FC = () => {
             </div>
           </header>
 
-          <div className={`px-4 py-3 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar`}>
-            {zones.map((zone) => (
-              <button
-                key={zone}
-                onClick={() => setSelectedZone(zone)}
-                className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${
-                  selectedZone === zone ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
-                }`}
-              >
-                {zone}
-              </button>
-            ))}
-          </div>
+          {zones.length > 1 && (
+            <div className={`px-4 py-3 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar`}>
+              {zones.map((zone) => (
+                <button
+                  key={zone}
+                  onClick={() => setSelectedZone(zone)}
+                  className={`px-3.5 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${
+                    selectedZone === zone ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
+                  }`}
+                >
+                  {zone}
+                </button>
+              ))}
+            </div>
+          )}
 
           <div className="px-4 pt-3 pb-2 flex gap-2 overflow-x-auto no-scrollbar">
             {[
@@ -562,14 +538,10 @@ export const WaiterHandheldPOS: React.FC = () => {
           <div className="p-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3">
             {filteredTables.map((table) => {
               const uiStatus = getTableUiStatus(table);
-              const isOccupied = uiStatus === "Occupied";
-              const isReady = uiStatus === "Food Ready";
-              const isBillPending = uiStatus === "Bill Pending";
-
               let badgeClasses = "bg-[#0F9D58]/15 text-[#0F9D58] border-[#0F9D58]/40";
-              if (isOccupied) badgeClasses = "bg-[#FF6A00]/15 text-[#FF6A00] border-[#FF6A00]/40";
-              else if (isReady) badgeClasses = "bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-400";
-              else if (isBillPending) badgeClasses = "bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-400/50";
+              if (uiStatus === "Occupied") badgeClasses = "bg-[#FF6A00]/15 text-[#FF6A00] border-[#FF6A00]/40";
+              else if (uiStatus === "Food Ready") badgeClasses = "bg-amber-500/20 text-amber-600 dark:text-amber-300 border-amber-400";
+              else if (uiStatus === "Bill Pending") badgeClasses = "bg-rose-500/15 text-rose-600 dark:text-rose-300 border-rose-400/50";
 
               return (
                 <button
@@ -586,11 +558,11 @@ export const WaiterHandheldPOS: React.FC = () => {
                         {uiStatus}
                       </span>
                     </div>
-                    <div className={`mt-1.5 flex items-center justify-between text-[11px] ${subtleText}`}>
+                    <div className={`mt-2 flex items-center justify-between text-[11px] ${subtleText}`}>
                       <span>{table.area_name || "Floor"}</span>
                       <span className="flex items-center gap-1 tabular-nums">
                         <Users className="w-3 h-3" />
-                        {table.capacity || 4} seats
+                        {table.capacity || 4}
                       </span>
                     </div>
                   </div>
@@ -601,34 +573,25 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* SCREEN 2: ORDER */}
       {activeTab === "Order" && (
         <div className="flex-1 flex flex-col overflow-hidden pb-20">
-          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 space-y-2.5 shrink-0">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <span className="font-extrabold text-base">ServeMyFood</span>
-                <span className="w-1.5 h-1.5 rounded-full bg-[#FF6A00]" />
-              </div>
-              <span className="px-2.5 py-1 rounded-full bg-[#1E3A5F] text-[11px] font-semibold text-slate-200">
-                {staffName}
-              </span>
-            </div>
-            <div className="flex items-center justify-between gap-2 pt-1 border-t border-[#1E3A5F]">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#FF6A00]" />
-                <span className="text-sm font-bold">
+          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2.5">
+              <span className="w-2.5 h-2.5 rounded-full bg-[#FF6A00]" />
+              <div>
+                <div className="text-sm font-extrabold leading-tight">
                   {orderMode === "Dine-In" ? `Table ${activeTable?.label || ""}` : "Parcel / Token"}
-                </span>
+                </div>
+                <div className="text-[11px] text-slate-300">{staffName}</div>
               </div>
-              <button
-                onClick={() => setOrderMode(orderMode === "Dine-In" ? "Parcel" : "Dine-In")}
-                className="px-3 py-1 rounded-full bg-[#1E3A5F] hover:bg-[#FF6A00] text-xs font-semibold flex items-center gap-1.5"
-              >
-                <UtensilsCrossed className="w-3 h-3 text-[#FF6A00]" />
-                <span>{orderMode}</span>
-              </button>
             </div>
+            <button
+              onClick={() => setOrderMode(orderMode === "Dine-In" ? "Parcel" : "Dine-In")}
+              className="px-3 py-1.5 rounded-full bg-[#1E3A5F] hover:bg-[#FF6A00] text-xs font-bold flex items-center gap-1.5"
+            >
+              <UtensilsCrossed className="w-3.5 h-3.5 text-[#FF6A00]" />
+              <span>{orderMode}</span>
+            </button>
           </header>
 
           <div className="px-4 pt-3 pb-2 flex items-center gap-2.5 shrink-0">
@@ -644,37 +607,34 @@ export const WaiterHandheldPOS: React.FC = () => {
             </div>
             <button
               onClick={() => setPureVegOnly(!pureVegOnly)}
-              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 shrink-0 ${cardSurface}`}
+              className={`px-3 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 shrink-0 ${
+                pureVegOnly ? "border-[#0F9D58] bg-[#0F9D58]/10 text-[#0F9D58]" : cardSurface
+              }`}
             >
               <span className="w-3.5 h-3.5 border-2 border-[#0F9D58] rounded-sm flex items-center justify-center">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#0F9D58]" />
               </span>
               <span>Pure Veg</span>
-              <span
-                className={`w-8 h-4.5 rounded-full p-0.5 flex items-center ${
-                  pureVegOnly ? "bg-[#0F9D58] justify-end" : "bg-slate-400 justify-start"
-                }`}
-              >
-                <span className="w-3.5 h-3.5 rounded-full bg-white shadow" />
-              </span>
             </button>
           </div>
 
-          <div className={`px-4 py-2 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar shrink-0`}>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
-                  selectedCategory === cat ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
+          {categories.length > 1 && (
+            <div className={`px-4 py-2 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-2 overflow-x-auto no-scrollbar shrink-0`}>
+              {categories.map((cat) => (
+                <button
+                  key={cat}
+                  onClick={() => setSelectedCategory(cat)}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold whitespace-nowrap border ${
+                    selectedCategory === cat ? "bg-[#FF6A00] border-[#FF6A00] text-white shadow-sm" : pillInactive
+                  }`}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+          )}
 
-          <div className="flex-1 overflow-y-auto p-4 pb-28 grid grid-cols-1 md:grid-cols-2 gap-3 content-start">
+          <div className={`flex-1 overflow-y-auto p-4 ${cartSummary.totalQty > 0 ? "pb-24" : "pb-6"} grid grid-cols-1 md:grid-cols-2 gap-3 content-start`}>
             {filteredMenu.map((item) => {
               const inCart = cart[item.id];
               const isVeg = item.food_type !== "NON_VEG";
@@ -690,10 +650,9 @@ export const WaiterHandheldPOS: React.FC = () => {
                     {item.description && <p className={`text-xs mt-1 line-clamp-1 ${subtleText}`}>{item.description}</p>}
                     <div className="mt-2 flex items-center gap-3 text-xs font-bold tabular-nums">
                       <span>{formatRupees(item.base_price_paise)}</span>
-                      <span className={`flex items-center gap-1 font-medium ${subtleText}`}>
-                        <Timer className="w-3 h-3" />
-                        {item.prep_time_minutes || 10} min
-                      </span>
+                      {item.prep_time_minutes && (
+                        <span className={`font-medium ${subtleText}`}>• {item.prep_time_minutes} min</span>
+                      )}
                     </div>
                   </div>
                   <div className="shrink-0">
@@ -723,7 +682,7 @@ export const WaiterHandheldPOS: React.FC = () => {
           </div>
 
           {cartSummary.totalQty > 0 && (
-            <div className={`border-t px-4 py-3 flex items-center justify-between gap-3 ${darkMode ? "bg-[#0B1F3B] border-[#1E3A5F]" : "bg-white border-[#E2E8F0]"}`}>
+            <div className={`border-t px-4 py-3 flex items-center justify-between gap-3 shrink-0 ${darkMode ? "bg-[#0B1F3B] border-[#1E3A5F]" : "bg-white border-[#E2E8F0]"}`}>
               <div className="min-w-0">
                 <div className="text-sm font-extrabold tabular-nums">
                   {cartSummary.totalQty} {cartSummary.totalQty === 1 ? "Item" : "Items"} • {formatRupees(cartSummary.totalPaise)}
@@ -735,26 +694,19 @@ export const WaiterHandheldPOS: React.FC = () => {
                 onClick={handleFireKOT}
                 className="bg-[#FF6A00] hover:bg-[#e55f00] text-white text-xs font-extrabold px-4 py-3 rounded-xl shadow-lg flex items-center gap-2 shrink-0"
               >
-                <BellRing className="w-4 h-4" />
-                <span>{submitting ? "Firing..." : "Fire KOT to Kitchen"}</span>
+                <Flame className="w-4 h-4" />
+                <span>{submitting ? "Firing..." : "Fire KOT"}</span>
               </button>
             </div>
           )}
         </div>
       )}
 
-      {/* SCREEN 3: KOTS */}
       {activeTab === "KOTs" && (
-        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
-          <header className="bg-[#0B1F3B] text-white px-4 py-4 flex items-center justify-between">
-            <div>
-              <h1 className="text-lg font-extrabold tracking-tight">Live KOT Tracker</h1>
-              <p className="text-xs text-slate-300 mt-0.5">{staffName} • {activeOrders.length} Active Tickets</p>
-            </div>
-            <button onClick={() => setActiveTab("Order")} className="px-3 py-1.5 rounded-xl bg-[#FF6A00] text-xs font-bold flex items-center gap-1">
-              <Plus className="w-3.5 h-3.5" />
-              <span>New KOT</span>
-            </button>
+        <div className="flex-1 flex flex-col overflow-y-auto pb-20">
+          <header className="bg-[#0B1F3B] text-white px-4 py-4">
+            <h1 className="text-lg font-extrabold tracking-tight">Live KOT Tracker</h1>
+            <p className="text-xs text-slate-300 mt-0.5">{staffName} • {activeOrders.length} Active Tickets</p>
           </header>
 
           <div className="px-4 pt-3 pb-2 grid grid-cols-4 gap-2">
@@ -773,20 +725,6 @@ export const WaiterHandheldPOS: React.FC = () => {
             ))}
           </div>
 
-          <div className={`px-4 py-2 border-b ${darkMode ? "border-[#1E3A5F]" : "border-[#E2E8F0]"} flex gap-4 text-xs font-bold overflow-x-auto`}>
-            {zones.map((z) => (
-              <button
-                key={z}
-                onClick={() => setKotZoneFilter(z)}
-                className={`pb-1.5 whitespace-nowrap border-b-2 ${
-                  kotZoneFilter === z ? "border-[#FF6A00] text-[#FF6A00]" : `border-transparent ${subtleText}`
-                }`}
-              >
-                {z}
-              </button>
-            ))}
-          </div>
-
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-3.5">
             {activeOrders.map((ord) => {
               const isReady = ord.status === "READY";
@@ -794,13 +732,11 @@ export const WaiterHandheldPOS: React.FC = () => {
               return (
                 <div key={ord.id} className={`rounded-2xl border p-4 shadow-sm flex flex-col justify-between ${cardSurface}`}>
                   <div>
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-base font-extrabold tracking-tight">
-                          #{ord.order_number} • {ord.token_number ? `Token #${ord.token_number}` : ord.table_label || "Table"}
-                        </div>
-                        <div className={`text-xs mt-0.5 ${subtleText}`}>{ord.status}</div>
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="text-base font-extrabold tracking-tight">
+                        #{ord.order_number} • {ord.token_number ? `Token #${ord.token_number}` : ord.table_label || "Table"}
                       </div>
+                      <span className={`text-[11px] font-bold uppercase ${subtleText}`}>{ord.status}</span>
                     </div>
                     <div className={`my-3 border-t border-dashed ${darkMode ? "border-[#1E3A5F]" : "border-slate-200"}`} />
                     <ul className="space-y-2 text-sm">
@@ -832,15 +768,9 @@ export const WaiterHandheldPOS: React.FC = () => {
                         <span>Confirm Served</span>
                       </>
                     ) : isPreparing ? (
-                      <>
-                        <ChefHat className="w-4 h-4" />
-                        <span>Mark Ready</span>
-                      </>
+                      <span>Mark Ready</span>
                     ) : (
-                      <>
-                        <Flame className="w-4 h-4 text-[#FF6A00]" />
-                        <span>Start Preparing</span>
-                      </>
+                      <span>Start Preparing</span>
                     )}
                   </button>
                 </div>
@@ -850,27 +780,21 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* SCREEN 4: BILL */}
       {activeTab === "Bill" && (
-        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
-          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <button onClick={() => setActiveTab("Tables")} className="p-1.5 rounded-lg hover:bg-[#1E3A5F]">
-                <ArrowLeft className="w-5 h-5" />
-              </button>
-              <div>
-                <h1 className="text-base font-extrabold leading-tight">Bill • {activeTable?.label || "Table"}</h1>
-                <p className="text-[11px] text-slate-300">{orderMode}</p>
-              </div>
-            </div>
-            <button onClick={() => showToast("Bill ready")} className="p-2 rounded-xl bg-[#1E3A5F] hover:bg-[#FF6A00]">
-              <Share2 className="w-4 h-4" />
+        <div className="flex-1 flex flex-col overflow-y-auto pb-20">
+          <header className="bg-[#0B1F3B] text-white px-4 py-3.5 flex items-center gap-3">
+            <button onClick={() => setActiveTab("Tables")} className="p-1.5 rounded-lg hover:bg-[#1E3A5F]">
+              <ArrowLeft className="w-5 h-5" />
             </button>
+            <div>
+              <h1 className="text-base font-extrabold leading-tight">Bill • {activeTable?.label || "Table"}</h1>
+              <p className="text-[11px] text-slate-300">{orderMode}</p>
+            </div>
           </header>
 
           <div className="px-4 pt-3">
             <div className={`p-1 rounded-xl border grid grid-cols-2 gap-1 ${cardSurface}`}>
-              {["Full Bill", "Equal Split"].map((mode) => (
+              {(["Full Bill", "Equal Split"] as const).map((mode) => (
                 <button
                   key={mode}
                   onClick={() => setSplitMode(mode)}
@@ -902,9 +826,8 @@ export const WaiterHandheldPOS: React.FC = () => {
 
           <div className="p-4 grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className={`rounded-2xl border p-4 shadow-sm ${cardSurface}`}>
-              <div className="flex items-center justify-between pb-3 border-b border-dashed border-slate-300 dark:border-[#1E3A5F]">
+              <div className="pb-3 border-b border-dashed border-slate-300 dark:border-[#1E3A5F]">
                 <span className="text-sm font-extrabold">Order Summary</span>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-bold bg-[#0B1F3B] text-white">ServeMyFood</span>
               </div>
               <div className="py-3 space-y-3">
                 {billItems.length === 0 ? (
@@ -929,13 +852,6 @@ export const WaiterHandheldPOS: React.FC = () => {
                   <span>Tax (CGST + SGST)</span>
                   <span>{formatRupees(taxPaise)}</span>
                 </div>
-                <div className="flex items-center justify-between">
-                  <button onClick={() => setLoyaltyDiscount(!loyaltyDiscount)} className="flex items-center gap-1.5 font-semibold text-[#FF6A00] hover:underline">
-                    <Sparkles className="w-3.5 h-3.5" />
-                    <span>Discount (10% Loyalty)</span>
-                  </button>
-                  <span className="font-bold text-[#0F9D58] tabular-nums">-{formatRupees(discountPaise)}</span>
-                </div>
                 <div className="pt-2.5 border-t border-dashed border-slate-300 dark:border-[#1E3A5F] flex items-center justify-between text-base font-extrabold tabular-nums">
                   <span>Grand Total</span>
                   <span>{formatRupees(grandTotalPaise)}</span>
@@ -945,24 +861,33 @@ export const WaiterHandheldPOS: React.FC = () => {
 
             <div className={`rounded-2xl border p-4 shadow-sm flex flex-col justify-between ${cardSurface}`}>
               <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold tabular-nums">Scan BharatUPI to Pay {formatRupees(payableNowPaise)}</span>
+                <span className="text-sm font-extrabold tabular-nums">Pay {formatRupees(payableNowPaise)}</span>
                 <span className="px-2 py-0.5 rounded-md border border-[#E2E8F0] dark:border-[#1E3A5F] text-[10px] font-bold">BharatUPI</span>
               </div>
               <div className="my-4 flex flex-col items-center">
-                <div className="p-3 bg-white rounded-2xl border-2 border-[#0B1F3B] shadow-inner relative">
-                  <QrCode className="w-32 h-32 text-[#0B1F3B]" strokeWidth={1.75} />
-                  <div className="absolute inset-0 flex items-center justify-center">
-                    <div className="px-1.5 py-0.5 rounded bg-[#FF6A00] text-white text-[9px] font-extrabold shadow">ServeMyFood</div>
-                  </div>
+                <div className="p-3 bg-white rounded-2xl border-2 border-[#0B1F3B] shadow-inner flex items-center justify-center">
+                  {upiQrUri ? (
+                    <img
+                      src={`https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(upiQrUri)}`}
+                      alt="BharatUPI QR"
+                      className="w-32 h-32"
+                    />
+                  ) : (
+                    <QrCode className="w-32 h-32 text-[#0B1F3B]" strokeWidth={1.75} />
+                  )}
                 </div>
-                <p className={`text-[11px] mt-2 ${subtleText}`}>{upiQrUri ? "UPI Ready • Scan with any UPI app" : "Scan using BHIM, GPay, PhonePe, Paytm"}</p>
+                <p className={`text-[11px] mt-2 ${subtleText}`}>
+                  {upiQrUri ? "Scan with any UPI app" : "Scan using BHIM, GPay, PhonePe, Paytm"}
+                </p>
               </div>
               <div className="grid grid-cols-3 gap-2">
-                {[
-                  { id: "UPI QR", icon: QrCode },
-                  { id: "Cash", icon: Banknote },
-                  { id: "Card", icon: CreditCard },
-                ].map((pm) => {
+                {(
+                  [
+                    { id: "UPI QR", icon: QrCode },
+                    { id: "Cash", icon: Banknote },
+                    { id: "Card", icon: CreditCard },
+                  ] as const
+                ).map((pm) => {
                   const Icon = pm.icon;
                   return (
                     <button
@@ -992,24 +917,17 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* SCREEN 5: SHIFT */}
       {activeTab === "Shift" && (
-        <div className="flex-1 flex flex-col overflow-y-auto pb-24">
-          <header className="bg-[#0B1F3B] text-white px-4 py-4 space-y-3">
-            <div className="flex items-center gap-2 text-sm font-extrabold">
-              <UtensilsCrossed className="w-4 h-4 text-[#FF6A00]" />
-              <span>ServeMyFood • Waiter POS</span>
-            </div>
-            <div className="flex items-center justify-between pt-2 border-t border-[#1E3A5F]">
-              <div className="flex items-center gap-3">
-                <div className="w-10 h-10 rounded-full bg-[#FF6A00] flex items-center justify-center font-extrabold text-sm">{staffInitials}</div>
-                <div>
-                  <div className="text-sm font-extrabold">{staffName}</div>
-                  <div className="text-[11px] text-slate-300">{activeRole || "WAITER"} • {activeTenant?.tenant_name || "ServeMyFood"}</div>
-                </div>
+        <div className="flex-1 flex flex-col overflow-y-auto pb-20">
+          <header className="bg-[#0B1F3B] text-white px-4 py-4 flex items-center justify-between">
+            <div className="flex items-center gap-3">
+              <div className="w-10 h-10 rounded-full bg-[#FF6A00] flex items-center justify-center font-extrabold text-sm">{staffInitials}</div>
+              <div>
+                <div className="text-sm font-extrabold">{staffName}</div>
+                <div className="text-[11px] text-slate-300">{activeRole || "WAITER"} • {activeTenant?.tenant_name || "ServeMyFood"}</div>
               </div>
-              <span className="text-xs font-semibold text-slate-300 tabular-nums">Active Shift</span>
             </div>
+            <span className="px-2.5 py-1 rounded-full bg-[#0F9D58]/20 text-[#0F9D58] text-xs font-bold">Active Shift</span>
           </header>
 
           <div className="p-4">
@@ -1019,18 +937,16 @@ export const WaiterHandheldPOS: React.FC = () => {
                 <div className="text-2xl font-extrabold mt-1 tabular-nums">{tables.filter((t) => t.status !== "AVAILABLE").length}</div>
               </div>
               <div className={`rounded-2xl border p-3.5 ${cardSurface}`}>
-                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><Banknote className="w-3.5 h-3.5" /><span>Orders Served</span></div>
+                <div className={`text-xs font-semibold flex items-center gap-1.5 ${subtleText}`}><CheckCircle2 className="w-3.5 h-3.5" /><span>Orders Served</span></div>
                 <div className="text-2xl font-extrabold text-[#0F9D58] mt-1 tabular-nums">{servedCount}</div>
               </div>
             </div>
 
-            <h2 className="text-sm font-extrabold mb-3">Shift Settings & Preferences</h2>
+            <h2 className="text-sm font-extrabold mb-3">Shift Preferences</h2>
             <div className={`rounded-2xl border divide-y ${darkMode ? "divide-[#1E3A5F]" : "divide-[#E2E8F0]"} ${cardSurface}`}>
               {[
-                { icon: Coffee, title: "Tea Counter / Parcel Fast Mode", sub: "One-tap direct order without table allocation", value: teaFastMode, toggle: () => setTeaFastMode(!teaFastMode) },
-                { icon: Volume2, title: "Food Ready Sound Alerts", sub: "Chime when kitchen marks order as ready", value: soundAlerts, toggle: () => setSoundAlerts(!soundAlerts) },
-                { icon: Moon, title: "Dark Mode", sub: "Switch interface to deep navy (#071426) theme", value: darkMode, toggle: () => setDarkMode(!darkMode) },
-                { icon: Printer, title: "Auto-Print KOT on Fire", sub: "Print to kitchen thermal printer automatically", value: autoPrintKot, toggle: () => setAutoPrintKot(!autoPrintKot) },
+                { icon: Zap, title: "Tea Counter Fast Mode", sub: "One-tap direct order without guest count prompt", value: teaFastMode, toggle: () => setTeaFastMode(!teaFastMode) },
+                { icon: Moon, title: "Dark Mode", sub: "Switch interface to deep navy theme", value: darkMode, toggle: () => setDarkMode(!darkMode) },
               ].map((setting) => {
                 const Icon = setting.icon;
                 return (
@@ -1053,23 +969,32 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* Persistent Bottom Navigation */}
-      <nav className={`fixed bottom-0 inset-x-0 border-t px-2 py-2 grid grid-cols-5 gap-1 z-30 ${darkMode ? "bg-[#0B1F3B] border-[#1E3A5F]" : "bg-white border-[#E2E8F0]"}`}>
-        {[
-          { id: "Tables", label: "Tables", icon: LayoutGrid },
-          { id: "Order", label: "Order", icon: UtensilsCrossed },
-          { id: "KOTs", label: "KOTs", icon: ClipboardList, badge: readyKotCount },
-          { id: "Bill", label: "Bill", icon: Receipt },
-          { id: "Shift", label: "Shift", icon: Clock },
-        ].map((tab) => {
+      <nav className="fixed bottom-0 inset-x-0 bg-[#0B1F3B] border-t border-[#1E3A5F] px-2 py-2 grid grid-cols-5 gap-1 z-30">
+        {(
+          [
+            { id: "Tables", label: "Tables", icon: LayoutGrid },
+            { id: "Order", label: "Order", icon: UtensilsCrossed },
+            { id: "KOTs", label: "KOTs", icon: ClipboardList, badge: readyKotCount },
+            { id: "Bill", label: "Bill", icon: Receipt },
+            { id: "Shift", label: "Shift", icon: Clock },
+          ] as const
+        ).map((tab) => {
           const Icon = tab.icon;
           const active = activeTab === tab.id;
           return (
-            <button key={tab.id} onClick={() => setActiveTab(tab.id)} className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl ${active ? "text-[#FF6A00]" : subtleText}`}>
+            <button
+              key={tab.id}
+              onClick={() => setActiveTab(tab.id)}
+              className={`relative flex flex-col items-center justify-center py-1.5 rounded-xl ${
+                active ? "text-[#FF6A00]" : "text-slate-400 hover:text-white"
+              }`}
+            >
               <div className="relative">
                 <Icon className="w-5 h-5" />
-                {(tab.badge ?? 0) > 0 && (
-                  <span className="absolute -top-1.5 -right-2.5 px-1.5 py-0.2 rounded-full bg-[#FF6A00] text-white text-[9px] font-extrabold tabular-nums">{tab.badge}</span>
+                {"badge" in tab && tab.badge > 0 && (
+                  <span className="absolute -top-1.5 -right-2.5 px-1.5 rounded-full bg-[#FF6A00] text-white text-[9px] font-extrabold tabular-nums">
+                    {tab.badge}
+                  </span>
                 )}
               </div>
               <span className="text-[11px] font-bold mt-1">{tab.label}</span>
@@ -1078,29 +1003,17 @@ export const WaiterHandheldPOS: React.FC = () => {
         })}
       </nav>
 
-      {/* Seat Modal */}
       {seatModalTable && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
           <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl ${cardSurface}`}>
             <div className="flex items-center justify-between">
               <div>
                 <h3 className="text-base font-extrabold">Open {seatModalTable.label}</h3>
-                <p className={`text-xs ${subtleText}`}>Select guest count & order mode</p>
+                <p className={`text-xs ${subtleText}`}>Select number of guests</p>
               </div>
               <button onClick={() => setSeatModalTable(null)} className="p-1.5 rounded-full"><X className="w-4 h-4" /></button>
             </div>
             <div className="mt-4">
-              <label className="text-xs font-bold block mb-2">Order Mode</label>
-              <div className="grid grid-cols-2 gap-2">
-                {["Dine-In", "Parcel"].map((mode) => (
-                  <button key={mode} onClick={() => setModalOrderType(mode)} className={`py-2 px-2 rounded-xl border text-[11px] font-bold ${modalOrderType === mode ? "bg-[#FF6A00] border-[#FF6A00] text-white" : pillInactive}`}>
-                    {mode}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div className="mt-4">
-              <label className="text-xs font-bold block mb-2">Number of Guests</label>
               <div className="flex items-center justify-between p-2.5 rounded-xl border border-[#E2E8F0] dark:border-[#1E3A5F]">
                 <button onClick={() => setModalGuests(Math.max(1, modalGuests - 1))} className="w-9 h-9 rounded-lg bg-[#FF6A00] text-white flex items-center justify-center"><Minus className="w-4 h-4" /></button>
                 <span className="text-lg font-extrabold tabular-nums">{modalGuests} Guests</span>
@@ -1114,14 +1027,13 @@ export const WaiterHandheldPOS: React.FC = () => {
         </div>
       )}
 
-      {/* Customization Modal */}
       {customizingItem && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-end sm:items-center justify-center p-4">
           <div className={`w-full max-w-sm rounded-3xl border p-5 shadow-2xl ${cardSurface}`}>
             <div className="flex items-start justify-between">
               <div>
                 <h3 className="text-base font-extrabold">{customizingItem.name}</h3>
-                <p className={`text-xs ${subtleText}`}>Base Price: {formatRupees(customizingItem.base_price_paise)}</p>
+                <p className={`text-xs ${subtleText}`}>{formatRupees(customizingItem.base_price_paise)}</p>
               </div>
               <button onClick={() => setCustomizingItem(null)} className="p-1.5 rounded-full"><X className="w-4 h-4" /></button>
             </div>
@@ -1141,7 +1053,13 @@ export const WaiterHandheldPOS: React.FC = () => {
             </div>
             <div className="mt-4">
               <label className="text-xs font-bold block mb-1.5">Chef / Kitchen Note</label>
-              <input type="text" value={custNote} onChange={(e) => setCustNote(e.target.value)} placeholder="e.g., Less spicy, extra chutney..." className={`w-full border rounded-xl px-3 py-2 text-xs ${cardSurface}`} />
+              <input
+                type="text"
+                value={custNote}
+                onChange={(e) => setCustNote(e.target.value)}
+                placeholder="e.g., Less spicy, extra chutney..."
+                className={`w-full border rounded-xl px-3 py-2 text-xs ${cardSurface}`}
+              />
             </div>
             <button onClick={saveCustomization} className="mt-5 w-full py-3 rounded-xl bg-[#FF6A00] text-white text-xs font-extrabold shadow-lg flex items-center justify-center gap-1.5">
               <Check className="w-4 h-4" />
