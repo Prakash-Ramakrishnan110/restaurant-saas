@@ -144,7 +144,12 @@ class CreateOrderItemInputSerializer(serializers.Serializer):
     seat_number = serializers.IntegerField(
         required=False, allow_null=True, min_value=1, max_value=4
     )
+    variant_id = serializers.UUIDField(required=False, allow_null=True)
+    option_ids = serializers.ListField(
+        child=serializers.UUIDField(), required=False, allow_empty=True
+    )
     is_fired = serializers.BooleanField(default=True)
+    hold_mains = serializers.BooleanField(required=False, default=False)
     notes = serializers.CharField(required=False, allow_blank=True, default="", max_length=100)
 
 

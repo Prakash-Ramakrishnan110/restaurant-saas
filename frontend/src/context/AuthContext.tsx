@@ -11,6 +11,7 @@ import {
   getOrCreateDeviceId,
   isNativeApp,
   nativeTokenStorage,
+  repairSecureStorageIfNeeded,
 } from "../native/bridge";
 
 export interface UserProfile {
@@ -150,6 +151,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     let active = true;
     const initAuth = async () => {
       if (isNativeApp()) {
+        await repairSecureStorageIfNeeded();
         const storedRefresh = await nativeTokenStorage.getRefreshToken();
         if (!storedRefresh) {
           if (active) setIsLoading(false);

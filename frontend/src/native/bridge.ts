@@ -77,6 +77,55 @@ export function resolveMediaUrl(url?: string | null): string {
   return clean;
 }
 
+const SECURE_PROBE_KEY = "smf_secure_storage_probe";
+let secureStoreRepaired = false;
+
+function isCorruptedStoreError(err: unknown): boolean {
+  const msg = String((err as { message?: string })?.message || err || "").toLowerCase();
+  return (
+    msg.includes("invalid format") ||
+    msg.includes("keystore") ||
+    msg.includes("badpadding") ||
+    msg.includes("securityexception") ||
+    msg.includes("generalsecurity")
+  );
+}
+
+/**
+ * Probes the Android Keystore / EncryptedSharedPreferences backing store and
+ * clears it once if it is corrupted ("The data in the store is in an invalid
+ * format"). Only non-sensitive device keys live here; auth tokens are
+ * re-issued via refresh/login and offline orders are stored in IndexedDB +
+ * localStorage, so clearing is safe and never loses queued orders.
+ */
+export async function repairSecureStorageIfNeeded(): Promise<boolean> {
+  if (!Capacitor.isNativePlatform() || secureStoreRepaired) return false;
+  if (typeof window !== "undefined" && window.__SMF_NATIVE_SHIM__?.secureStorage) {
+    return false;
+  }
+  try {
+    const probe = `probe-${Date.now()}`;
+    await SecureStorage.set(SECURE_PROBE_KEY, probe);
+    const readBack = await SecureStorage.get(SECURE_PROBE_KEY);
+    if (readBack === probe) {
+      await SecureStorage.remove(SECURE_PROBE_KEY).catch(() => undefined);
+      return false;
+    }
+    throw new Error("Secure storage read-back mismatch");
+  } catch (err) {
+    if (!isCorruptedStoreError(err) && !String(err).includes("mismatch")) {
+      return false;
+    }
+    try {
+      await SecureStorage.clear();
+    } catch {
+      // Ignore secondary clear failures; fall through to localStorage anyway
+    }
+    secureStoreRepaired = true;
+    return true;
+  }
+}
+
 async function secureGet(key: string): Promise<string | null> {
   if (typeof window !== "undefined" && window.__SMF_NATIVE_SHIM__?.secureStorage) {
     return window.__SMF_NATIVE_SHIM__.secureStorage.get(key);
@@ -84,7 +133,18 @@ async function secureGet(key: string): Promise<string | null> {
   try {
     const val = await SecureStorage.get(key);
     if (typeof val === "string") return val;
-  } catch {
+  } catch (err) {
+    // Corrupted Keystore/EncryptedSharedPreferences: repair once, then retry
+    if (isCorruptedStoreError(err) && !secureStoreRepaired) {
+      secureStoreRepaired = true;
+      try {
+        await SecureStorage.clear();
+        const val = await SecureStorage.get(key);
+        if (typeof val === "string") return val;
+      } catch {
+        // Fall through to localStorage
+      }
+    }
     // Fall back to localStorage if Keystore/store is corrupted or unavailable
   }
   try {
@@ -217,6 +277,9 @@ export async function initNativeShell(handlers: {
   } catch {
     // Ignore
   }
+
+  // Self-heal a corrupted Android Keystore store before any token reads
+  await repairSecureStorageIfNeeded();
 
   const stateHandle = await CapApp.addListener("appStateChange", ({ isActive }) => {
     if (isActive) {

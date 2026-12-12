@@ -22,9 +22,24 @@ export interface FloorReadCacheData {
 }
 
 const QUEUE_STORAGE_KEY = "smf_offline_order_queue_v1";
+const LAST_SYNC_KEY = "smf_offline_last_sync_v1";
 const FLOOR_CACHE_PREFIX = "smf_floor_cache_v1_";
 const IDB_NAME = "servemyfood_offline_v1";
 const IDB_STORE_QUEUE = "order_queue";
+
+function isQueueEntry(value: unknown): value is OfflineOrderQueueEntry {
+  if (!value || typeof value !== "object") return false;
+  const e = value as Record<string, unknown>;
+  const p = e.payload as Record<string, unknown> | undefined;
+  return (
+    typeof e.client_order_id === "string" &&
+    e.client_order_id.length > 0 &&
+    typeof e.tenant_id === "string" &&
+    typeof e.created_at === "string" &&
+    !!p &&
+    Array.isArray(p.items)
+  );
+}
 
 function emitQueueUpdated(): void {
   if (typeof window !== "undefined") {
@@ -90,9 +105,41 @@ export function getOfflineOrderQueue(): OfflineOrderQueueEntry[] {
     const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    // Schema-validate entries; drop malformed rows but never silently wipe the queue
+    const valid = parsed.filter(isQueueEntry);
+    if (valid.length !== parsed.length) {
+      saveOfflineOrderQueue(valid);
+    }
+    return valid;
   } catch {
+    // Corrupted payload: quarantine raw value instead of destroying it, return empty queue
+    try {
+      const raw = localStorage.getItem(QUEUE_STORAGE_KEY);
+      if (raw) localStorage.setItem(`${QUEUE_STORAGE_KEY}:corrupt:${Date.now()}`, raw);
+      localStorage.removeItem(QUEUE_STORAGE_KEY);
+    } catch {
+      // Ignore
+    }
     return [];
+  }
+}
+
+export function getLastOfflineSyncAt(): string | null {
+  if (typeof localStorage === "undefined") return null;
+  try {
+    return localStorage.getItem(LAST_SYNC_KEY);
+  } catch {
+    return null;
+  }
+}
+
+export function recordOfflineSync(): void {
+  if (typeof localStorage === "undefined") return;
+  try {
+    localStorage.setItem(LAST_SYNC_KEY, new Date().toISOString());
+  } catch {
+    // Ignore
   }
 }
 
@@ -202,6 +249,7 @@ export async function replayOfflineOrders(): Promise<{ synced: number; conflicts
           ...entry.payload,
           idempotency_key: entry.client_order_id,
         });
+        recordOfflineSync();
         const idx = queue.findIndex((q) => q.client_order_id === entry.client_order_id);
         if (idx >= 0) {
           queue.splice(idx, 1);

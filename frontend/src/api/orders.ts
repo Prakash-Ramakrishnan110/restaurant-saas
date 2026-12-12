@@ -13,7 +13,10 @@ export interface OrderItemPayload {
   quantity: number;
   course?: "STARTER" | "MAIN" | "DESSERT" | "BEVERAGE";
   seat_number?: number | null;
+  variant_id?: string | null;
+  option_ids?: string[];
   is_fired?: boolean;
+  hold_mains?: boolean;
   notes?: string;
 }
 
