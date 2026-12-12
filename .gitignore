@@ -94,3 +94,7 @@ backups/
 config.bat
 
 # Local environment secrets
+backend/fusion_saas
+backend/fusion_saas_test
+.env
+nul
