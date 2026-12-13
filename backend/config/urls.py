@@ -42,6 +42,8 @@ invoice_router.register(r"", InvoiceViewSet, basename="invoices-standalone")
 customer_router = DefaultRouter()
 customer_router.register(r"", CustomerViewSet, basename="customers-standalone")
 
+from apps.orders.waiter_summary import WaiterSummaryView
+
 api_v1_patterns: list[Any] = [
     path("", include("apps.accounts.urls")),
     path("", include("apps.tenants.urls")),
@@ -50,6 +52,7 @@ api_v1_patterns: list[Any] = [
     path("subscriptions/", include("apps.subscriptions.urls")),
     path("menu/", include("apps.menu.urls")),
     path("orders/", include("apps.orders.urls")),
+    path("waiter/summary/", WaiterSummaryView.as_view(), name="waiter-summary"),
     path("events/", BranchEventFeedView.as_view(), name="branch-events-feed"),
     path("events/sound-defaults/", BranchSoundDefaultsView.as_view(), name="branch-sound-defaults"),
     path("inventory/", include("apps.inventory.urls")),
