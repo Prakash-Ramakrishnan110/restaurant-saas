@@ -106,4 +106,14 @@ export type WaiterTab = "home" | "tables" | "orders" | "requests" | "more";
 export type OrdersSubTab = "new" | "live" | "ready";
 export type RequestSubTab = "PENDING" | "ACKNOWLEDGED" | "RESOLVED";
 
+export interface Screen {
+  id: string;
+  type: "main" | "secondary";
+  tab?: WaiterTab;
+  title: string;
+  subtitle?: string;
+  rightAction?: React.ReactNode;
+  onBack?: () => void;
+}
+
 export type { Order, OrderItemPayload, ServiceRequest };

@@ -48,6 +48,7 @@ interface OrderTabProps {
   tenantId?: string | null;
   onSubmitted: () => void;
   showToast: (msg: string) => void;
+  onPushScreen?: (screen: Omit<import("./types").Screen, "id">) => void;
 }
 
 function dishName(item: { name: string; name_ta?: string }, isTa: boolean): string {
@@ -92,6 +93,7 @@ export const OrderTab: React.FC<OrderTabProps> = ({
   tenantId,
   onSubmitted,
   showToast,
+  onPushScreen: _onPushScreen,
 }) => {
   const { t, i18n } = useTranslation();
   const isTa = i18n.language?.startsWith("ta");

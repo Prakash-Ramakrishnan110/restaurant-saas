@@ -1,7 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
+import { App } from "@capacitor/app";
 import { apiClient } from "../api/client";
 import { useAuth } from "../context/AuthContext";
 import { useLiveSync, isLiveSyncConnected } from "../realtime/liveSync";
+import { isNativeApp } from "../native/bridge";
 import {
   getOfflineOrderQueue,
   replayOfflineOrders,
@@ -12,6 +14,7 @@ import {
   setSoundEnabled,
 } from "../utils/soundAlerts";
 import { WaiterHeader } from "./Header";
+import { SecondaryHeader } from "./SecondaryHeader";
 import { BottomNav } from "./BottomNav";
 import { Toast } from "./bits";
 import { HomeTab } from "./HomeTab";
@@ -23,6 +26,7 @@ import type {
   Order,
   OrdersSubTab,
   RequestSubTab,
+  Screen,
   ServiceRequest,
   WaiterMenuItem,
   WaiterSession,
@@ -37,6 +41,11 @@ export const WaiterApp: React.FC = () => {
   const [ordersSubTab, setOrdersSubTab] = useState<OrdersSubTab>("new");
   const [requestsSubTab, setRequestsSubTab] = useState<RequestSubTab>("PENDING");
   const [queueOpen, setQueueOpen] = useState(false);
+
+  // Navigation stack for secondary screens
+  const [screenStack, setScreenStack] = useState<Screen[]>([
+    { id: "root", type: "main", tab: "home", title: "Home" },
+  ]);
 
   const [isOnline, setIsOnline] = useState<boolean>(
     typeof navigator !== "undefined" ? navigator.onLine : true
@@ -56,6 +65,32 @@ export const WaiterApp: React.FC = () => {
 
   const [activeTableId, setActiveTableId] = useState<string | null>(null);
   const [orderMode, setOrderMode] = useState<"Dine-In" | "Parcel">("Dine-In");
+
+  // Navigation functions
+  const pushScreen = useCallback((screen: Omit<Screen, "id">) => {
+    setScreenStack((prev) => [
+      ...prev,
+      { ...screen, id: `screen-${Date.now()}` },
+    ]);
+  }, []);
+
+  const popScreen = useCallback(() => {
+    setScreenStack((prev) => {
+      if (prev.length <= 1) return prev;
+      const newStack = prev.slice(0, -1);
+      const top = newStack[newStack.length - 1];
+      if (top.tab) setActiveTab(top.tab);
+      return newStack;
+    });
+  }, []);
+
+  const navigateToTab = useCallback((tab: WaiterTab) => {
+    setActiveTab(tab);
+    setScreenStack([{ id: "root", type: "main", tab, title: tab.charAt(0).toUpperCase() + tab.slice(1) }]);
+  }, []);
+
+  const currentScreen = screenStack[screenStack.length - 1];
+  const isMainScreen = screenStack.length === 1;
 
   const showToast = useCallback((msg: string) => {
     setToastMessage(msg);
@@ -112,6 +147,22 @@ export const WaiterApp: React.FC = () => {
   useEffect(() => {
     void fetchData();
   }, [fetchData]);
+
+  // Android hardware back button support
+  useEffect(() => {
+    if (!isNativeApp()) return;
+
+    const backHandler = App.addListener("backButton", () => {
+      if (screenStack.length > 1) {
+        popScreen();
+      } else {
+        // On root screen, let default behavior (exit app or show confirmation)
+        void App.exitApp();
+      }
+    });
+
+    return () => void backHandler.then((h) => h.remove());
+  }, [screenStack.length, popScreen]);
 
   useLiveSync(() => {
     void fetchData();
@@ -196,114 +247,154 @@ export const WaiterApp: React.FC = () => {
     setActiveTableId(table.id);
     setOrderMode("Dine-In");
     setOrdersSubTab("new");
-    setActiveTab("orders");
+    navigateToTab("orders");
   };
 
   const navigate = (tab: WaiterTab, sub?: string) => {
-    setActiveTab(tab);
     if (sub === "new" || sub === "live" || sub === "ready") setOrdersSubTab(sub as OrdersSubTab);
     if (tab === "requests") setRequestsSubTab("PENDING");
+    navigateToTab(tab);
   };
 
   const outletName =
     activeBranch?.name || activeTenant?.tenant_name || "ServeMyFood";
   const staffName = user?.full_name || user?.email || "Staff";
+  const nativeApp = isNativeApp();
+
+  // Determine which header to show
+  const showGlobalHeader = nativeApp && isMainScreen;
+  const showSecondaryHeader = nativeApp && !isMainScreen;
+  const showBottomNav = nativeApp && isMainScreen;
 
   return (
     <div className="flex h-full min-h-0 flex-col bg-[#F5F7FA] text-slate-900">
-      <WaiterHeader
-        outletName={outletName}
-        staffName={staffName}
-        role={activeRole || "WAITER"}
-        isOnline={isOnline}
-        syncing={syncing}
-        liveState={liveState}
-        soundOn={soundOn}
-        queuedCount={queuedCount}
-        onToggleSound={handleToggleSound}
-        onSync={handleSync}
-        onOpenQueue={() => setQueueOpen(true)}
-      />
+      {showGlobalHeader && (
+        <WaiterHeader
+          outletName={outletName}
+          staffName={staffName}
+          role={activeRole || "WAITER"}
+          isOnline={isOnline}
+          syncing={syncing}
+          liveState={liveState}
+          soundOn={soundOn}
+          queuedCount={queuedCount}
+          onToggleSound={handleToggleSound}
+          onSync={handleSync}
+          onOpenQueue={() => setQueueOpen(true)}
+        />
+      )}
+      {showSecondaryHeader && currentScreen && (
+        <SecondaryHeader
+          title={currentScreen.title}
+          subtitle={currentScreen.subtitle}
+          rightAction={currentScreen.rightAction}
+          onBack={currentScreen.onBack || popScreen}
+        />
+      )}
 
       <main className="min-h-0 flex-1 overflow-hidden">
-        {activeTab === "home" && (
-          <div className="h-full overflow-y-auto">
-            <HomeTab
-              tables={tables}
-              activeOrders={activeOrders}
-              readyOrders={readyOrders}
-              pendingRequests={pendingRequests}
-              staffName={staffName}
-              onNavigate={navigate}
-            />
-          </div>
-        )}
-        {activeTab === "tables" && (
-          <div className="h-full overflow-y-auto">
-            <TablesTab
-              tables={tables}
-              sessions={sessions}
-              selectedTableId={activeTableId}
-              onSelectTable={handleSelectTable}
-              onChanged={fetchData}
-              showToast={showToast}
-            />
-          </div>
-        )}
-        {activeTab === "orders" && (
-          <OrderTab
-            tables={tables}
-            sessions={sessions}
-            menuItems={menuItems}
-            availabilityMap={availabilityMap}
-            activeTableId={activeTableId}
-            onSelectTable={handleSelectTable}
-            orderMode={orderMode}
-            onOrderModeChange={setOrderMode}
-            ordersSubTab={ordersSubTab}
-            onOrdersSubTabChange={setOrdersSubTab}
-            orders={orders}
-            activeBranchId={activeBranchId}
-            tenantId={activeTenant?.tenant_id}
-            onSubmitted={fetchData}
-            showToast={showToast}
-          />
-        )}
-        {activeTab === "requests" && (
-          <div className="h-full overflow-y-auto">
-            <RequestsTab
-              pending={pendingRequests}
-              acknowledged={acknowledgedRequests}
-              resolved={resolvedRequests}
-              activeSubTab={requestsSubTab}
-              onSubTabChange={setRequestsSubTab}
-              onChanged={fetchData}
-              showToast={showToast}
-            />
-          </div>
-        )}
-        {activeTab === "more" && (
-          <div className="h-full overflow-y-auto">
-            <MoreTab
-              staffName={staffName}
-              staffEmail={user?.email}
-              staffRole={activeRole || undefined}
-              outletName={outletName}
-              outletDetails={activeBranch?.venue_profile || activeTenant?.venue_profile || undefined}
-              onSignOut={() => void logout()}
-              showToast={showToast}
-            />
+        {isMainScreen ? (
+          <>
+            {activeTab === "home" && (
+              <div className="h-full overflow-y-auto">
+                <HomeTab
+                  tables={tables}
+                  activeOrders={activeOrders}
+                  readyOrders={readyOrders}
+                  pendingRequests={pendingRequests}
+                  staffName={staffName}
+                  onNavigate={navigate}
+                  onPushScreen={pushScreen}
+                />
+              </div>
+            )}
+            {activeTab === "tables" && (
+              <div className="h-full overflow-y-auto">
+                <TablesTab
+                  tables={tables}
+                  sessions={sessions}
+                  selectedTableId={activeTableId}
+                  onSelectTable={handleSelectTable}
+                  onChanged={fetchData}
+                  showToast={showToast}
+                  onPushScreen={pushScreen}
+                />
+              </div>
+            )}
+            {activeTab === "orders" && (
+              <OrderTab
+                tables={tables}
+                sessions={sessions}
+                menuItems={menuItems}
+                availabilityMap={availabilityMap}
+                activeTableId={activeTableId}
+                onSelectTable={handleSelectTable}
+                orderMode={orderMode}
+                onOrderModeChange={setOrderMode}
+                ordersSubTab={ordersSubTab}
+                onOrdersSubTabChange={setOrdersSubTab}
+                orders={orders}
+                activeBranchId={activeBranchId}
+                tenantId={activeTenant?.tenant_id}
+                onSubmitted={fetchData}
+                showToast={showToast}
+                onPushScreen={pushScreen}
+              />
+            )}
+            {activeTab === "requests" && (
+              <div className="h-full overflow-y-auto">
+                <RequestsTab
+                  pending={pendingRequests}
+                  acknowledged={acknowledgedRequests}
+                  resolved={resolvedRequests}
+                  activeSubTab={requestsSubTab}
+                  onSubTabChange={setRequestsSubTab}
+                  onChanged={fetchData}
+                  showToast={showToast}
+                  onPushScreen={pushScreen}
+                />
+              </div>
+            )}
+            {activeTab === "more" && (
+              <div className="h-full overflow-y-auto">
+                <MoreTab
+                  staffName={staffName}
+                  staffEmail={user?.email}
+                  staffRole={activeRole || undefined}
+                  outletName={outletName}
+                  outletDetails={activeBranch?.venue_profile || activeTenant?.venue_profile || undefined}
+                  onSignOut={() => void logout()}
+                  showToast={showToast}
+                  onPushScreen={pushScreen}
+                />
+              </div>
+            )}
+          </>
+        ) : (
+          // Secondary screen placeholder - in production, this would render actual secondary screens
+          <div className="h-full overflow-y-auto p-4">
+            <div className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+              <h2 className="text-lg font-extrabold text-slate-900">{currentScreen?.title}</h2>
+              {currentScreen?.subtitle && (
+                <p className="mt-1 text-sm font-semibold text-slate-500">{currentScreen.subtitle}</p>
+              )}
+              <p className="mt-4 text-sm text-slate-600">
+                This is a secondary screen. The back button above will return to the previous screen.
+              </p>
+            </div>
           </div>
         )}
       </main>
 
-      <BottomNav
-        active={activeTab}
-        onChange={setActiveTab}
-        requestsBadge={pendingRequests.length}
-        readyBadge={readyOrders.length}
-        ordersBadge={activeOrders.length}
-      />
+      {showBottomNav && (
+        <BottomNav
+          active={activeTab}
+          onChange={navigateToTab}
+          requestsBadge={pendingRequests.length}
+          readyBadge={readyOrders.length}
+          ordersBadge={activeOrders.length}
+        />
+      )}
 
       {/* Queued orders quick view */}
       {queueOpen && (

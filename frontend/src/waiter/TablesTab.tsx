@@ -22,6 +22,7 @@ interface TablesTabProps {
   onSelectTable: (table: WaiterTable) => void;
   onChanged: () => void;
   showToast: (msg: string) => void;
+  onPushScreen?: (screen: Omit<import("./types").Screen, "id">) => void;
 }
 
 const STATUS_FILTERS = ["ALL", "AVAILABLE", "OCCUPIED", "RESERVED", "CLEANING"] as const;
@@ -33,6 +34,7 @@ export const TablesTab: React.FC<TablesTabProps> = ({
   onSelectTable,
   onChanged,
   showToast,
+  onPushScreen: _onPushScreen,
 }) => {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");

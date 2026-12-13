@@ -55,6 +55,7 @@ export interface MoreTabProps {
   outletDetails?: string;
   onSignOut: () => void;
   showToast: (msg: string) => void;
+  onPushScreen?: (screen: Omit<import("./types").Screen, "id">) => void;
 }
 
 function Toggle({
@@ -121,6 +122,7 @@ export const MoreTab: React.FC<MoreTabProps> = ({
   outletDetails,
   onSignOut,
   showToast,
+  onPushScreen,
 }) => {
   const { t, i18n } = useTranslation();
   const { theme, setTheme } = useTheme();
@@ -398,6 +400,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 {staffRole ? ` · ${staffRole}` : ""}
               </span>
             }
+            onClick={() =>
+              onPushScreen?.({
+                type: "secondary",
+                title: t("waiter.more.staffProfile"),
+                subtitle: staffName,
+              })
+            }
           />
           <Row
             icon={<Store className="h-4 w-4" />}
@@ -407,6 +416,13 @@ export const MoreTab: React.FC<MoreTabProps> = ({
                 {outletName}
                 {outletDetails ? ` · ${outletDetails}` : ""}
               </span>
+            }
+            onClick={() =>
+              onPushScreen?.({
+                type: "secondary",
+                title: t("waiter.more.restaurantDetails"),
+                subtitle: outletName,
+              })
             }
           />
           <Row

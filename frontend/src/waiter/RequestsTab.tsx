@@ -15,6 +15,7 @@ interface RequestsTabProps {
   onSubTabChange: (tab: RequestSubTab) => void;
   onChanged: () => void;
   showToast: (msg: string) => void;
+  onPushScreen?: (screen: Omit<import("./types").Screen, "id">) => void;
 }
 
 const REQUEST_ICONS: Record<string, string> = {
@@ -33,6 +34,7 @@ export const RequestsTab: React.FC<RequestsTabProps> = ({
   onSubTabChange,
   onChanged,
   showToast,
+  onPushScreen: _onPushScreen,
 }) => {
   const { t } = useTranslation();
   const [busyId, setBusyId] = useState<string | null>(null);

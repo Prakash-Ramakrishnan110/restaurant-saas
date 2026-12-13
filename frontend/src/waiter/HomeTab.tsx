@@ -20,6 +20,7 @@ export interface HomeTabProps {
   pendingRequests: ServiceRequest[];
   staffName: string;
   onNavigate: (tab: "tables" | "orders" | "requests" | "more", sub?: string) => void;
+  onPushScreen?: (screen: Omit<import("./types").Screen, "id">) => void;
 }
 
 export const HomeTab: React.FC<HomeTabProps> = ({
@@ -29,6 +30,7 @@ export const HomeTab: React.FC<HomeTabProps> = ({
   pendingRequests,
   staffName,
   onNavigate,
+  onPushScreen: _onPushScreen,
 }) => {
   const { t } = useTranslation();
 
