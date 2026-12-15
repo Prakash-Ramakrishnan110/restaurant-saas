@@ -49,17 +49,23 @@ class _ServeMyFoodWaiterAppState extends State<ServeMyFoodWaiterApp> {
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
       themeMode: _darkMode ? ThemeMode.dark : ThemeMode.light,
-      home: _api.isLoggedIn
-          ? WaiterHomeShell(
-              api: _api,
-              darkMode: _darkMode,
-              onToggleDarkMode: () => setState(() => _darkMode = !_darkMode),
-              onLoggedOut: () => setState(() {}),
-            )
-          : LoginScreen(
+      home: !_api.isLoggedIn
+          ? LoginScreen(
               api: _api,
               onLoggedIn: () => setState(() {}),
-            ),
+            )
+          : _api.mustChangePassword
+              ? ChangePasswordScreen(
+                  api: _api,
+                  forced: true,
+                  onDone: () => setState(() {}),
+                )
+              : WaiterHomeShell(
+                  api: _api,
+                  darkMode: _darkMode,
+                  onToggleDarkMode: () => setState(() => _darkMode = !_darkMode),
+                  onLoggedOut: () => setState(() {}),
+                ),
     );
   }
 }
@@ -1153,12 +1159,34 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                     requestType: (r['request_type'] ?? 'WAITER').toString(),
                     status: (r['status'] ?? 'PENDING').toString(),
                     onAcknowledge: () async {
-                      await widget.api.acknowledgeRequest(r['id'].toString());
-                      await _refresh();
+                      try {
+                        await widget.api.acknowledgeRequest(r['id'].toString());
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Request acknowledged')),
+                        );
+                        await _refresh();
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+                        );
+                      }
                     },
                     onComplete: () async {
-                      await widget.api.completeRequest(r['id'].toString());
-                      await _refresh();
+                      try {
+                        await widget.api.completeRequest(r['id'].toString());
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Request marked done!')),
+                        );
+                        await _refresh();
+                      } catch (e) {
+                        if (!mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+                        );
+                      }
                     },
                   ),
                 );
@@ -1246,6 +1274,20 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                   _subPage = 'menu';
                 }),
               ),
+              ListTile(
+                leading: const Icon(Icons.lock_reset_rounded, color: AppColors.brandOrange),
+                title: const Text('Change Password'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute(
+                    builder: (_) => ChangePasswordScreen(
+                      api: widget.api,
+                      forced: false,
+                      onDone: () => Navigator.of(context).pop(),
+                    ),
+                  ),
+                ),
+              ),
             ],
           ),
         ),
@@ -1262,6 +1304,110 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
           ),
         ),
       ],
+    );
+  }
+}
+
+class ChangePasswordScreen extends StatefulWidget {
+  final ApiService api;
+  final bool forced;
+  final VoidCallback onDone;
+
+  const ChangePasswordScreen({
+    super.key,
+    required this.api,
+    required this.forced,
+    required this.onDone,
+  });
+
+  @override
+  State<ChangePasswordScreen> createState() => _ChangePasswordScreenState();
+}
+
+class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
+  final _currentCtrl = TextEditingController();
+  final _newCtrl = TextEditingController();
+  final _confirmCtrl = TextEditingController();
+  bool _saving = false;
+  String? _error;
+
+  Future<void> _submit() async {
+    if (_newCtrl.text != _confirmCtrl.text) {
+      setState(() => _error = 'New passwords do not match');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await widget.api.changePassword(_currentCtrl.text, _newCtrl.text);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Password updated!')),
+      );
+      widget.onDone();
+    } catch (e) {
+      setState(() => _error = e.toString().replaceFirst('Exception: ', ''));
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: AppColors.primaryNavy,
+        foregroundColor: Colors.white,
+        automaticallyImplyLeading: !widget.forced,
+        title: Text(widget.forced ? 'Set New Password' : 'Change Password'),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          if (widget.forced)
+            const Padding(
+              padding: EdgeInsets.only(bottom: 14),
+              child: Text(
+                'Please replace your temporary default password before continuing.',
+                style: TextStyle(color: AppColors.secondaryText),
+              ),
+            ),
+          TextField(
+            controller: _currentCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Current Password', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _newCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'New Password', border: OutlineInputBorder()),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _confirmCtrl,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Confirm New Password', border: OutlineInputBorder()),
+          ),
+          if (_error != null) ...[
+            const SizedBox(height: 12),
+            Text(_error!, style: const TextStyle(color: AppColors.error)),
+          ],
+          const SizedBox(height: 18),
+          SizedBox(
+            height: 50,
+            child: FilledButton(
+              onPressed: _saving ? null : _submit,
+              style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+              child: _saving
+                  ? const CircularProgressIndicator(color: AppColors.primaryNavy)
+                  : const Text('Update Password', style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w800)),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
