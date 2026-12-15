@@ -1180,9 +1180,19 @@ export const CustomersPage: React.FC = () => {
                 required
                 value={offerText}
                 onChange={(e) => setOfferText(e.target.value)}
-                placeholder="e.g. Flat 20% OFF on Pongal Combos from 3 PM to 6 PM today!"
+                placeholder="e.g. Set Dosa Combo ₹60 — 2 Set Dosa, Hot Sambar & Fresh Coconut Chutney!"
                 className="w-full rounded-lg border border-input bg-background px-3 py-2 text-sm"
               />
+              <div className="mt-2 rounded-lg border border-emerald-200 bg-emerald-50/70 p-2.5 text-xs text-slate-700 space-y-1">
+                <div className="font-bold text-emerald-900">WhatsApp Template Preview</div>
+                <div>🎉 Special Offer from your Restaurant!</div>
+                <div className="font-semibold text-slate-900">
+                  {offerText.trim() || "Your short offer line appears here"}
+                </div>
+                <div className="text-[11px] text-slate-500">
+                  Order now or visit us today to enjoy this offer! 🍽️✨ · Powered by ServeMyFood
+                </div>
+              </div>
             </div>
 
             <div>
