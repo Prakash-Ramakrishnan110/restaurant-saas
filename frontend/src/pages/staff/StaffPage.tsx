@@ -16,6 +16,7 @@ import {
   Utensils,
 } from "lucide-react";
 import { WaiterActivityCard } from "../../components/staff/WaiterActivityCard";
+import { TableWaiterAllocationCard } from "../../components/staff/TableWaiterAllocationCard";
 import {
   StaffAttendanceSection,
   StaffPayrollSection,
@@ -386,7 +387,12 @@ export const StaffPage: React.FC = () => {
         </div>
       </div>
 
-      {staffTab === "waiters" && <WaiterActivityCard />}
+      {staffTab === "waiters" && (
+        <div className="space-y-4">
+          <TableWaiterAllocationCard />
+          <WaiterActivityCard />
+        </div>
+      )}
       {staffTab === "attendance" && <StaffAttendanceSection canManage={canManage} />}
       {staffTab === "payroll" && <StaffPayrollSection canManage={canManage} />}
 

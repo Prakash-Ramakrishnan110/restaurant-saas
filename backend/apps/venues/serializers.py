@@ -131,6 +131,7 @@ class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
     ready_orders_count = serializers.SerializerMethodField()
     guest_count = serializers.SerializerMethodField()
     occupied_since = serializers.SerializerMethodField()
+    assigned_waiter_name = serializers.SerializerMethodField()
     is_active = serializers.BooleanField(default=True)
 
     class Meta:
@@ -153,6 +154,8 @@ class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
             "rotation",
             "shape",
             "group",
+            "assigned_waiter",
+            "assigned_waiter_name",
             "active_session_code",
             "ready_orders_count",
             "guest_count",
@@ -161,6 +164,11 @@ class DiningTableSerializer(serializers.ModelSerializer[DiningTable]):
             "updated_at",
         ]
         read_only_fields = ["id", "status", "group", "created_at", "updated_at"]
+
+    def get_assigned_waiter_name(self, obj: DiningTable) -> str:
+        if obj.assigned_waiter_id and obj.assigned_waiter and obj.assigned_waiter.user:
+            return obj.assigned_waiter.user.full_name or obj.assigned_waiter.user.email
+        return ""
 
     def validate(self, attrs: dict[str, Any]) -> dict[str, Any]:
         inst = self.instance if isinstance(self.instance, DiningTable) else None

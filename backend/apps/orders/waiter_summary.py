@@ -19,15 +19,20 @@ class WaiterSummaryView(APIView):
         orders_qs = Order.objects.all()
         requests_qs = ServiceRequest.objects.filter(status="PENDING")
 
-        assigned_sections = list(
-            StaffSectionAssignment.objects.filter(
-                membership__user=request.user
-            ).values_list("section_id", flat=True)
-        )
-        if assigned_sections:
-            tables_qs = tables_qs.filter(section_id__in=assigned_sections)
-            orders_qs = orders_qs.filter(table_session__table__section_id__in=assigned_sections)
-            requests_qs = requests_qs.filter(table__section_id__in=assigned_sections)
+        if tables_qs.filter(assigned_waiter__user=request.user).exists():
+            tables_qs = tables_qs.filter(assigned_waiter__user=request.user)
+            orders_qs = orders_qs.filter(table_session__table__assigned_waiter__user=request.user)
+            requests_qs = requests_qs.filter(table__assigned_waiter__user=request.user)
+        else:
+            assigned_sections = list(
+                StaffSectionAssignment.objects.filter(
+                    membership__user=request.user
+                ).values_list("section_id", flat=True)
+            )
+            if assigned_sections:
+                tables_qs = tables_qs.filter(section_id__in=assigned_sections)
+                orders_qs = orders_qs.filter(table_session__table__section_id__in=assigned_sections)
+                requests_qs = requests_qs.filter(table__section_id__in=assigned_sections)
 
         if tenant is not None:
             tables_qs = tables_qs.filter(branch__tenant=tenant)

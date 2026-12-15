@@ -286,13 +286,16 @@ class DiningTableViewSet(viewsets.ModelViewSet):
         if section_id:
             qs = qs.filter(section_id=section_id)
         if self.request.query_params.get("assigned_to_me") in ("1", "true"):
-            assigned_sections = list(
-                StaffSectionAssignment.objects.filter(
-                    membership__user=self.request.user
-                ).values_list("section_id", flat=True)
-            )
-            if assigned_sections:
-                qs = qs.filter(section_id__in=assigned_sections)
+            if DiningTable.objects.filter(assigned_waiter__user=self.request.user, is_active=True).exists():
+                qs = qs.filter(assigned_waiter__user=self.request.user)
+            else:
+                assigned_sections = list(
+                    StaffSectionAssignment.objects.filter(
+                        membership__user=self.request.user
+                    ).values_list("section_id", flat=True)
+                )
+                if assigned_sections:
+                    qs = qs.filter(section_id__in=assigned_sections)
         if area_id:
             qs = qs.filter(section__service_area_id=area_id)
         if branch_id:

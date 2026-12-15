@@ -196,6 +196,13 @@ class DiningTable(BranchOwnedModel):
         on_delete=models.SET_NULL,
         related_name="tables",
     )
+    assigned_waiter = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assigned_tables",
+    )
 
     class Meta:
         ordering = ["section__sort_order", "label_prefix", "label_number", "label"]
