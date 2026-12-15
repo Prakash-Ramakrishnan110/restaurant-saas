@@ -8,6 +8,7 @@ class ApiService {
   String? _accessToken;
   String? _refreshToken;
   bool sessionExpired = false;
+  bool mustChangePassword = false;
   String? userName;
   String? role;
   String? restaurantName;
@@ -31,10 +32,25 @@ class ApiService {
       };
 
   Future<void> login(String email, String password) async {
+    final prefs = await SharedPreferences.getInstance();
+    var deviceId = prefs.getString('device_id');
+    if (deviceId == null || deviceId.isEmpty) {
+      deviceId = 'android-${DateTime.now().millisecondsSinceEpoch}';
+      await prefs.setString('device_id', deviceId);
+    }
     final res = await http.post(
       Uri.parse('$baseUrl/auth/native/login/'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'email': email, 'password': password}),
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Client': 'android-staff',
+      },
+      body: jsonEncode({
+        'email': email,
+        'password': password,
+        'device_id': deviceId,
+        'app_version': '2.0.0',
+        'device_name': 'Android Waiter',
+      }),
     );
     if (res.statusCode != 200) {
       throw Exception('Login failed (${res.statusCode})');
@@ -45,6 +61,7 @@ class ApiService {
     sessionExpired = false;
     final user = (data['user'] as Map<String, dynamic>?) ?? {};
     userName = (user['full_name'] as String?) ?? email.split('@').first;
+    mustChangePassword = user['must_change_password'] == true;
     final memberships = (user['memberships'] as List?) ?? [];
     if (memberships.isNotEmpty) {
       final m = memberships.first as Map<String, dynamic>;
@@ -57,7 +74,6 @@ class ApiService {
       restaurantName = 'ServeMyFood';
     }
 
-    final prefs = await SharedPreferences.getInstance();
     if (_accessToken != null) await prefs.setString('access_token', _accessToken!);
     if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
     await prefs.setString('user_name', userName ?? 'Staff');
@@ -69,42 +85,79 @@ class ApiService {
   Future<void> logout() async {
     _accessToken = null;
     _refreshToken = null;
+    mustChangePassword = false;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('access_token');
     await prefs.remove('refresh_token');
   }
 
-  Future<bool> _tryRefreshToken() async {
-    if (_refreshToken == null || _refreshToken!.isEmpty) return false;
+  Future<void> changePassword(String currentPassword, String newPassword) async {
     final res = await http.post(
-      Uri.parse('$baseUrl/auth/native/refresh/'),
-      headers: {'Content-Type': 'application/json'},
-      body: jsonEncode({'refresh': _refreshToken}),
+      Uri.parse('$baseUrl/auth/change-password/'),
+      headers: _headers,
+      body: jsonEncode({
+        'current_password': currentPassword,
+        'new_password': newPassword,
+      }),
     );
-    if (res.statusCode != 200) return false;
-    final data = jsonDecode(res.body) as Map<String, dynamic>;
-    final newAccess = data['access'] as String?;
-    final newRefresh = data['refresh'] as String?;
-    if (newAccess == null || newAccess.isEmpty) return false;
-    _accessToken = newAccess;
-    if (newRefresh != null && newRefresh.isNotEmpty) {
-      _refreshToken = newRefresh;
+    if (res.statusCode >= 400) {
+      throw Exception('Password change failed (${res.statusCode})');
     }
+    mustChangePassword = false;
+  }
+
+  Future<bool>? _refreshInFlight;
+
+  Future<bool> _tryRefreshToken() async {
+    if (_refreshInFlight != null) return _refreshInFlight!;
+    _refreshInFlight = _doRefreshToken();
+    try {
+      return await _refreshInFlight!;
+    } finally {
+      _refreshInFlight = null;
+    }
+  }
+
+  Future<bool> _doRefreshToken() async {
+    if (_refreshToken == null || _refreshToken!.isEmpty) return false;
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('access_token', newAccess);
-    if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
-    return true;
+    final deviceId = prefs.getString('device_id') ?? 'android-waiter';
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/auth/native/refresh/'),
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Client': 'android-staff',
+        },
+        body: jsonEncode({'refresh': _refreshToken, 'device_id': deviceId}),
+      );
+      if (res.statusCode == 401 || res.statusCode == 400) {
+        sessionExpired = true;
+        await logout();
+        return false;
+      }
+      if (res.statusCode != 200) return false;
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final newAccess = data['access'] as String?;
+      final newRefresh = data['refresh'] as String?;
+      if (newAccess == null || newAccess.isEmpty) return false;
+      _accessToken = newAccess;
+      if (newRefresh != null && newRefresh.isNotEmpty) {
+        _refreshToken = newRefresh;
+      }
+      await prefs.setString('access_token', newAccess);
+      if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
+      return true;
+    } catch (_) {
+      // Transient network error: keep session, do not log out
+      return false;
+    }
   }
 
   Future<http.Response> _authedGet(String path) async {
     var res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
-    if (res.statusCode == 401) {
-      if (await _tryRefreshToken()) {
-        res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
-      } else {
-        sessionExpired = true;
-        await logout();
-      }
+    if (res.statusCode == 401 && await _tryRefreshToken()) {
+      res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
     }
     return res;
   }
@@ -148,11 +201,19 @@ class ApiService {
   }
 
   Future<void> acknowledgeRequest(String id) async {
-    await http.post(Uri.parse('$baseUrl/orders/service-requests/$id/acknowledge/'), headers: _headers);
+    final res = await http.post(
+      Uri.parse('$baseUrl/orders/service-requests/$id/acknowledge/'),
+      headers: _headers,
+    );
+    if (res.statusCode >= 400) throw Exception('Acknowledge failed (${res.statusCode})');
   }
 
   Future<void> completeRequest(String id) async {
-    await http.post(Uri.parse('$baseUrl/orders/service-requests/$id/complete/'), headers: _headers);
+    final res = await http.post(
+      Uri.parse('$baseUrl/orders/service-requests/$id/resolve/'),
+      headers: _headers,
+    );
+    if (res.statusCode >= 400) throw Exception('Resolve failed (${res.statusCode})');
   }
 
   Future<void> requestBill(String tableId, String tableLabel) async {

@@ -1642,9 +1642,6 @@ class CustomerViewSet(viewsets.ModelViewSet):
         if not tenant:
             return Customer.objects.none()
         qs = Customer.objects.filter(tenant=tenant)
-        branch_id = self.request.query_params.get("branch_id")
-        if branch_id:
-            qs = qs.filter(orders__branch_id=branch_id).distinct()
         phone = self.request.query_params.get("phone")
         if phone:
             qs = qs.filter(phone=phone)
