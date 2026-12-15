@@ -2,7 +2,6 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import HasBranchRole
 from apps.orders.models import Order, ServiceRequest
 from apps.venues.models import Table
 
@@ -10,10 +9,7 @@ from apps.venues.models import Table
 class WaiterSummaryView(APIView):
     """Server-computed summary counts for Waiter Dashboard & Tables filter chips."""
 
-    permission_classes = [
-        IsAuthenticated,
-        HasBranchRole("WAITER", "CASHIER", "BRANCH_MANAGER", "OWNER"),
-    ]
+    permission_classes = [IsAuthenticated]
 
     def get(self, request):
         tenant = getattr(request, "tenant", None)
