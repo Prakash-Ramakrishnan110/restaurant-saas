@@ -260,7 +260,9 @@ export const BillingPage: React.FC = () => {
           .catch(() => ({ data: [] })),
       ]);
       const openSessions = unwrapList<TableSessionInfo>(sessRes.data).filter(
-        (s) => s.status === "OPEN"
+        (s) =>
+          s.status === "OPEN" &&
+          (!usesTables || (Boolean(s.table) && s.table_label !== "N/A"))
       );
       const allBranchOrders = unwrapList<Order>(ordersRes.data);
       const openCounterOrAwaiting = allBranchOrders.filter(
