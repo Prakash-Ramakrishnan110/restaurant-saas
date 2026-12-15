@@ -288,7 +288,7 @@ class DiningTableViewSet(viewsets.ModelViewSet):
         if self.request.query_params.get("assigned_to_me") in ("1", "true"):
             assigned_sections = list(
                 StaffSectionAssignment.objects.filter(
-                    membership__user=self.request.user, is_active=True
+                    membership__user=self.request.user
                 ).values_list("section_id", flat=True)
             )
             if assigned_sections:

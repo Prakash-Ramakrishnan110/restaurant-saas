@@ -21,7 +21,7 @@ class WaiterSummaryView(APIView):
 
         assigned_sections = list(
             StaffSectionAssignment.objects.filter(
-                membership__user=request.user, is_active=True
+                membership__user=request.user
             ).values_list("section_id", flat=True)
         )
         if assigned_sections:
