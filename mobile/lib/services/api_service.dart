@@ -6,16 +6,21 @@ class ApiService {
   static const String baseUrl = 'https://servemyfood.fusionengine.in/api/v1';
 
   String? _accessToken;
+  String? _refreshToken;
+  bool sessionExpired = false;
   String? userName;
   String? role;
   String? restaurantName;
+  String? branchId;
 
   Future<void> loadSession() async {
     final prefs = await SharedPreferences.getInstance();
     _accessToken = prefs.getString('access_token');
+    _refreshToken = prefs.getString('refresh_token');
     userName = prefs.getString('user_name');
     role = prefs.getString('user_role');
     restaurantName = prefs.getString('restaurant_name');
+    branchId = prefs.getString('branch_id');
   }
 
   bool get isLoggedIn => _accessToken != null && _accessToken!.isNotEmpty;
@@ -27,7 +32,7 @@ class ApiService {
 
   Future<void> login(String email, String password) async {
     final res = await http.post(
-      Uri.parse('$baseUrl/auth/login/'),
+      Uri.parse('$baseUrl/auth/native/login/'),
       headers: {'Content-Type': 'application/json'},
       body: jsonEncode({'email': email, 'password': password}),
     );
@@ -36,6 +41,8 @@ class ApiService {
     }
     final data = jsonDecode(res.body) as Map<String, dynamic>;
     _accessToken = data['access'] as String?;
+    _refreshToken = data['refresh'] as String?;
+    sessionExpired = false;
     final user = (data['user'] as Map<String, dynamic>?) ?? {};
     userName = (user['full_name'] as String?) ?? email.split('@').first;
     final memberships = (user['memberships'] as List?) ?? [];
@@ -43,6 +50,8 @@ class ApiService {
       final m = memberships.first as Map<String, dynamic>;
       role = (m['role'] as String?) ?? 'WAITER';
       restaurantName = (m['tenant_name'] as String?) ?? 'ServeMyFood';
+      final branches = (m['branch_ids'] as List?) ?? [];
+      if (branches.isNotEmpty) branchId = branches.first.toString();
     } else {
       role = 'WAITER';
       restaurantName = 'ServeMyFood';
@@ -50,32 +59,77 @@ class ApiService {
 
     final prefs = await SharedPreferences.getInstance();
     if (_accessToken != null) await prefs.setString('access_token', _accessToken!);
+    if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
     await prefs.setString('user_name', userName ?? 'Staff');
     await prefs.setString('user_role', role ?? 'WAITER');
     await prefs.setString('restaurant_name', restaurantName ?? 'ServeMyFood');
+    if (branchId != null) await prefs.setString('branch_id', branchId!);
   }
 
   Future<void> logout() async {
     _accessToken = null;
+    _refreshToken = null;
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('access_token');
+    await prefs.remove('refresh_token');
+  }
+
+  Future<bool> _tryRefreshToken() async {
+    if (_refreshToken == null || _refreshToken!.isEmpty) return false;
+    final res = await http.post(
+      Uri.parse('$baseUrl/auth/native/refresh/'),
+      headers: {'Content-Type': 'application/json'},
+      body: jsonEncode({'refresh': _refreshToken}),
+    );
+    if (res.statusCode != 200) return false;
+    final data = jsonDecode(res.body) as Map<String, dynamic>;
+    final newAccess = data['access'] as String?;
+    final newRefresh = data['refresh'] as String?;
+    if (newAccess == null || newAccess.isEmpty) return false;
+    _accessToken = newAccess;
+    if (newRefresh != null && newRefresh.isNotEmpty) {
+      _refreshToken = newRefresh;
+    }
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('access_token', newAccess);
+    if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
+    return true;
+  }
+
+  Future<http.Response> _authedGet(String path) async {
+    var res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
+    if (res.statusCode == 401) {
+      if (await _tryRefreshToken()) {
+        res = await http.get(Uri.parse('$baseUrl$path'), headers: _headers);
+      } else {
+        sessionExpired = true;
+        await logout();
+      }
+    }
+    return res;
   }
 
   Future<Map<String, dynamic>> getSummary() async {
-    final res = await http.get(Uri.parse('$baseUrl/waiter/summary/'), headers: _headers);
+    final res = await _authedGet('/waiter/summary/');
     if (res.statusCode != 200) throw Exception('Summary error ${res.statusCode}');
     return jsonDecode(res.body) as Map<String, dynamic>;
   }
 
   Future<List<dynamic>> getTables() async {
-    final res = await http.get(Uri.parse('$baseUrl/venues/tables/'), headers: _headers);
+    final params = <String>[
+      if (branchId != null && branchId!.isNotEmpty) 'branch_id=$branchId',
+      if (role == 'WAITER') 'assigned_to_me=1',
+    ];
+    final q = params.isNotEmpty ? '?${params.join('&')}' : '';
+    final res = await _authedGet('/tables/$q');
     if (res.statusCode != 200) throw Exception('Tables error ${res.statusCode}');
     final body = jsonDecode(res.body);
     return body is List ? body : (body['results'] as List? ?? []);
   }
 
   Future<List<dynamic>> getOrders() async {
-    final res = await http.get(Uri.parse('$baseUrl/orders/'), headers: _headers);
+    final q = (branchId != null && branchId!.isNotEmpty) ? '?branch_id=$branchId' : '';
+    final res = await _authedGet('/orders/$q');
     if (res.statusCode != 200) throw Exception('Orders error ${res.statusCode}');
     final body = jsonDecode(res.body);
     return body is List ? body : (body['results'] as List? ?? []);
@@ -87,10 +141,7 @@ class ApiService {
   }
 
   Future<List<dynamic>> getRequests() async {
-    final res = await http.get(
-      Uri.parse('$baseUrl/orders/service-requests/?status=PENDING'),
-      headers: _headers,
-    );
+    final res = await _authedGet('/orders/service-requests/?status=PENDING');
     if (res.statusCode != 200) throw Exception('Requests error ${res.statusCode}');
     final body = jsonDecode(res.body);
     return body is List ? body : (body['results'] as List? ?? []);
@@ -102,5 +153,140 @@ class ApiService {
 
   Future<void> completeRequest(String id) async {
     await http.post(Uri.parse('$baseUrl/orders/service-requests/$id/complete/'), headers: _headers);
+  }
+
+  Future<void> requestBill(String tableId, String tableLabel) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/orders/service-requests/'),
+      headers: _headers,
+      body: jsonEncode({
+        if (branchId != null && branchId!.isNotEmpty) 'branch_id': branchId,
+        'table_id': tableId,
+        'request_type': 'BILL',
+        'notes': 'Bill requested by waiter for $tableLabel',
+      }),
+    );
+    if (res.statusCode >= 400) throw Exception('Bill request failed (${res.statusCode})');
+  }
+
+  Future<List<dynamic>> getMenuItems() async {
+    final q = (branchId != null && branchId!.isNotEmpty) ? '?branch_id=$branchId' : '';
+    final res = await _authedGet('/menu/items/$q');
+    if (res.statusCode != 200) throw Exception('Menu error ${res.statusCode}');
+    final body = jsonDecode(res.body);
+    return body is List ? body : (body['results'] as List? ?? []);
+  }
+
+  Future<String?> _ensureOpenSession(String tableId) async {
+    final res = await _authedGet('/table-sessions/?status=OPEN');
+    if (res.statusCode == 200) {
+      final body = jsonDecode(res.body);
+      final list = body is List ? body : (body['results'] as List? ?? []);
+      for (final s in list) {
+        final t = s['table'];
+        final tid = t is Map ? t['id']?.toString() : t?.toString();
+        if (tid == tableId) return s['id']?.toString();
+      }
+    }
+    final openRes = await http.post(
+      Uri.parse('$baseUrl/table-sessions/open/'),
+      headers: _headers,
+      body: jsonEncode({'table_id': tableId, 'guest_count': 2}),
+    );
+    if (openRes.statusCode < 400) {
+      final data = jsonDecode(openRes.body) as Map<String, dynamic>;
+      return data['id']?.toString();
+    }
+    return null;
+  }
+
+  Future<Map<String, dynamic>> createOrder({
+    required String? tableId,
+    String? fallbackBranchId,
+    required List<Map<String, dynamic>> items,
+    String notes = '',
+  }) async {
+    String? sessionId;
+    if (tableId != null && tableId.isNotEmpty) {
+      sessionId = await _ensureOpenSession(tableId);
+    }
+    final resolvedBranch = (branchId != null && branchId!.isNotEmpty) ? branchId : fallbackBranchId;
+    final payload = {
+      if (resolvedBranch != null && resolvedBranch.isNotEmpty) 'branch_id': resolvedBranch,
+      if (sessionId != null) 'table_session_id': sessionId,
+      'order_workflow': sessionId != null ? 'TABLE_SERVICE' : 'COUNTER_TOKEN',
+      'notes': notes,
+      'idempotency_key': 'flt-${DateTime.now().millisecondsSinceEpoch}',
+      'items': items,
+    };
+    try {
+      final res = await http.post(
+        Uri.parse('$baseUrl/orders/'),
+        headers: _headers,
+        body: jsonEncode(payload),
+      );
+      if (res.statusCode >= 400) throw Exception('Order failed (${res.statusCode}): ${res.body}');
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    } catch (e) {
+      if (e.toString().contains('Order failed')) rethrow;
+      await _enqueueOfflineOrder(payload);
+      return {'queued': true};
+    }
+  }
+
+  Future<void> _enqueueOfflineOrder(Map<String, dynamic> payload) async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList('offline_order_queue') ?? [];
+    raw.add(jsonEncode(payload));
+    await prefs.setStringList('offline_order_queue', raw);
+  }
+
+  Future<int> getOfflineQueueCount() async {
+    final prefs = await SharedPreferences.getInstance();
+    return (prefs.getStringList('offline_order_queue') ?? []).length;
+  }
+
+  Future<int> syncOfflineQueue() async {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getStringList('offline_order_queue') ?? [];
+    if (raw.isEmpty) return 0;
+    final remaining = <String>[];
+    int synced = 0;
+    for (final entry in raw) {
+      try {
+        final res = await http.post(
+          Uri.parse('$baseUrl/orders/'),
+          headers: _headers,
+          body: entry,
+        );
+        if (res.statusCode < 400) {
+          synced++;
+        } else {
+          remaining.add(entry);
+        }
+      } catch (_) {
+        remaining.add(entry);
+      }
+    }
+    await prefs.setStringList('offline_order_queue', remaining);
+    return synced;
+  }
+
+  Future<void> openTableSession(String tableId, int guestCount) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/table-sessions/open/'),
+      headers: _headers,
+      body: jsonEncode({'table_id': tableId, 'guest_count': guestCount}),
+    );
+    if (res.statusCode >= 400) throw Exception('Open table failed (${res.statusCode})');
+  }
+
+  Future<void> transferTable(String fromTableId, String toTableId) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/table-sessions/transfer/'),
+      headers: _headers,
+      body: jsonEncode({'from_table_id': fromTableId, 'to_table_id': toTableId}),
+    );
+    if (res.statusCode >= 400) throw Exception('Transfer failed (${res.statusCode})');
   }
 }

@@ -17,7 +17,9 @@ import {
   PauseCircle,
   PlayCircle,
   Clock,
+  CalendarClock,
 } from "lucide-react";
+import { ReservationsModal } from "../../components/venue/ReservationsModal";
 import { apiClient } from "../../api/client";
 import {
   ordersApi,
@@ -93,6 +95,8 @@ export const BillingPage: React.FC = () => {
 
   // Active Bills and Selection
   const [sessions, setSessions] = useState<TableSessionInfo[]>([]);
+  const [reservationsOpen, setReservationsOpen] = useState(false);
+  const [branchTables, setBranchTables] = useState<Array<{ id: string; label: string; capacity: number; branch?: string }>>([]);
   const [billRequests, setBillRequests] = useState<ServiceRequest[]>([]);
   const prevBillReqIdsRef = React.useRef<Set<string> | null>(null);
   const [awaitingPaymentOrders, setAwaitingPaymentOrders] = useState<Order[]>([]);
@@ -264,9 +268,17 @@ export const BillingPage: React.FC = () => {
           o.status !== "CANCELLED" &&
           o.status !== "BILLED" &&
           o.payment_status !== "PAID" &&
-          (o.status === "AWAITING_PAYMENT" ||
-            (o.order_workflow === "COUNTER_TOKEN" && !o.table_session_id))
+          o.status === "AWAITING_PAYMENT" &&
+          (!usesTables || o.order_workflow !== "COUNTER_TOKEN")
       );
+      if (usesTables) {
+        apiClient
+          .get<ListResponse<{ id: string; label: string; capacity: number; branch?: string }> | Array<{ id: string; label: string; capacity: number; branch?: string }>>("/tables/", {
+            params: activeBranchId ? { branch_id: activeBranchId } : {},
+          })
+          .then((r) => setBranchTables(unwrapList(r.data)))
+          .catch(() => {});
+      }
       const pendingBillReqs = unwrapList<ServiceRequest>(reqRes.data).filter(
         (r) => r.request_type === "BILL"
       );
@@ -1125,14 +1137,27 @@ export const BillingPage: React.FC = () => {
                 ? `Active Tables (${sessions.length})`
                 : `Open Counter Bills (${sessions.length})`}
             </span>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="min-h-[36px] text-xs"
-              onClick={fetchSessions}
-            >
-              Refresh
-            </Button>
+            <div className="flex items-center gap-1">
+              {usesTables && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="min-h-[36px] text-xs gap-1.5"
+                  onClick={() => setReservationsOpen(true)}
+                >
+                  <CalendarClock className="w-3.5 h-3.5" />
+                  Reservations
+                </Button>
+              )}
+              <Button
+                variant="ghost"
+                size="sm"
+                className="min-h-[36px] text-xs"
+                onClick={fetchSessions}
+              >
+                Refresh
+              </Button>
+            </div>
           </div>
 
           <div className="flex items-center gap-1.5 flex-wrap">
@@ -2223,6 +2248,14 @@ export const BillingPage: React.FC = () => {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ReservationsModal
+        open={reservationsOpen}
+        onOpenChange={setReservationsOpen}
+        tables={branchTables}
+        defaultBranchId={activeBranchId || undefined}
+        onTableStatusChanged={fetchSessions}
+      />
     </div>
   );
 };

@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.orders.models import Order, ServiceRequest
-from apps.venues.models import DiningTable
+from apps.venues.models import DiningTable, StaffSectionAssignment
 
 
 class WaiterSummaryView(APIView):
@@ -18,6 +18,16 @@ class WaiterSummaryView(APIView):
         tables_qs = DiningTable.objects.filter(is_active=True)
         orders_qs = Order.objects.all()
         requests_qs = ServiceRequest.objects.filter(status="PENDING")
+
+        assigned_sections = list(
+            StaffSectionAssignment.objects.filter(
+                membership__user=request.user, is_active=True
+            ).values_list("section_id", flat=True)
+        )
+        if assigned_sections:
+            tables_qs = tables_qs.filter(section_id__in=assigned_sections)
+            orders_qs = orders_qs.filter(table_session__table__section_id__in=assigned_sections)
+            requests_qs = requests_qs.filter(table__section_id__in=assigned_sections)
 
         if tenant is not None:
             tables_qs = tables_qs.filter(branch__tenant=tenant)

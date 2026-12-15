@@ -1,10 +1,20 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'services/api_service.dart';
+import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/waiter_widgets.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+  SystemChrome.setSystemUIOverlayStyle(
+    const SystemUiOverlayStyle(
+      statusBarColor: Colors.transparent,
+      statusBarIconBrightness: Brightness.light,
+      statusBarBrightness: Brightness.dark,
+    ),
+  );
   runApp(const ServeMyFoodWaiterApp());
 }
 
@@ -229,7 +239,7 @@ class WaiterHomeShell extends StatefulWidget {
 
 class _WaiterHomeShellState extends State<WaiterHomeShell> {
   int _tabIndex = 0;
-  String _subPage = 'dashboard'; // dashboard | tables | live
+  String _subPage = 'dashboard'; // dashboard | tables | live | new_order | menu
   bool _soundEnabled = true;
   bool _isOnline = true;
   bool _tamil = false;
@@ -238,11 +248,21 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
   List<dynamic> _tables = [];
   List<dynamic> _orders = [];
   List<dynamic> _requests = [];
+  List<dynamic> _menuItems = [];
+  String? _selectedTableId;
+  final Map<String, int> _cart = {};
+  final Map<String, String> _cartNotes = {};
+  String _menuSearch = '';
+  bool _submittingOrder = false;
+  int _lastReadyCount = 0;
+  int _lastRequestCount = 0;
+  int _offlineQueueCount = 0;
   Timer? _poller;
 
   @override
   void initState() {
     super.initState();
+    NotificationService.init();
     _refresh();
     _poller = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
   }
@@ -254,23 +274,80 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
   }
 
   Future<void> _refresh() async {
+    bool anySuccess = false;
     try {
-      final results = await Future.wait([
-        widget.api.getSummary(),
-        widget.api.getTables(),
-        widget.api.getOrders(),
-        widget.api.getRequests(),
-      ]);
-      if (!mounted) return;
+      final sum = await widget.api.getSummary();
+      anySuccess = true;
+      if (mounted) setState(() => _summary = sum);
+    } catch (_) {}
+    try {
+      final tbl = await widget.api.getTables();
+      anySuccess = true;
+      if (mounted) setState(() => _tables = tbl);
+    } catch (_) {}
+    try {
+      final ord = await widget.api.getOrders();
+      anySuccess = true;
+      final readyCount = ord.where((o) => o['status'] == 'READY').length;
+      if (readyCount > _lastReadyCount && _soundEnabled && mounted) {
+        final readyOrder = ord.firstWhere((o) => o['status'] == 'READY', orElse: () => {});
+        final target = (readyOrder['table_label'] ?? 'Counter').toString();
+        final msg = _tamil ? '$target ஆர்டர் தயாராக உள்ளது' : 'Order ready for $target';
+        SystemSound.play(SystemSoundType.alert);
+        HapticFeedback.heavyImpact();
+        NotificationService.showAlert(
+          id: 101,
+          title: 'Order Ready to Serve',
+          body: msg,
+          tamil: _tamil,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: AppColors.success),
+        );
+      }
+      _lastReadyCount = readyCount;
+      if (mounted) setState(() => _orders = ord);
+    } catch (_) {}
+    try {
+      final req = await widget.api.getRequests();
+      anySuccess = true;
+      if (req.length > _lastRequestCount && _soundEnabled && mounted) {
+        final latestReq = req.isNotEmpty ? req.first as Map<String, dynamic> : {};
+        final target = (latestReq['table_label'] ?? 'Table').toString();
+        final msg = _tamil ? '$target புதிய கோரிக்கை' : 'New guest request for $target';
+        SystemSound.play(SystemSoundType.alert);
+        HapticFeedback.heavyImpact();
+        NotificationService.showAlert(
+          id: 102,
+          title: 'New Guest Request',
+          body: msg,
+          tamil: _tamil,
+        );
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(msg), backgroundColor: AppColors.brandOrange),
+        );
+      }
+      _lastRequestCount = req.length;
+      if (mounted) setState(() => _requests = req);
+    } catch (_) {}
+    try {
+      final menu = await widget.api.getMenuItems();
+      anySuccess = true;
+      if (mounted) setState(() => _menuItems = menu);
+    } catch (_) {}
+    if (widget.api.sessionExpired && mounted) {
+      widget.onLoggedOut();
+      return;
+    }
+    if (anySuccess) {
+      await widget.api.syncOfflineQueue();
+    }
+    final qCount = await widget.api.getOfflineQueueCount();
+    if (mounted) {
       setState(() {
-        _isOnline = true;
-        _summary = results[0] as Map<String, dynamic>;
-        _tables = results[1] as List<dynamic>;
-        _orders = results[2] as List<dynamic>;
-        _requests = results[3] as List<dynamic>;
+        _isOnline = anySuccess;
+        _offlineQueueCount = qCount;
       });
-    } catch (_) {
-      if (mounted) setState(() => _isOnline = false);
     }
   }
 
@@ -340,11 +417,11 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                     )
                   : GridView.builder(
                       padding: const EdgeInsets.all(16),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 3,
-                        mainAxisSpacing: 10,
-                        crossAxisSpacing: 10,
-                        childAspectRatio: 0.95,
+                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: MediaQuery.of(context).size.width > 600 ? 3 : 2,
+                        mainAxisSpacing: 12,
+                        crossAxisSpacing: 12,
+                        mainAxisExtent: 120,
                       ),
                       itemCount: _tables.length,
                       itemBuilder: (_, i) {
@@ -353,7 +430,146 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                           label: (t['label'] ?? 'T').toString(),
                           status: (t['status'] ?? 'AVAILABLE').toString(),
                           capacity: (t['capacity'] as int?) ?? 4,
-                          onTap: () {},
+                          onTap: () {
+                            int guestCount = 2;
+                            final isAvailable = (t['status'] ?? 'AVAILABLE').toString().toUpperCase() == 'AVAILABLE';
+                            final otherAvailable = _tables
+                                .where((x) => x['id'] != t['id'] && (x['status'] ?? '').toString().toUpperCase() == 'AVAILABLE')
+                                .toList();
+                            showModalBottomSheet(
+                              context: context,
+                              builder: (ctx) => StatefulBuilder(
+                                builder: (ctx, setSheetState) => Padding(
+                                  padding: const EdgeInsets.all(20),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        (t['label'] ?? 'Table').toString(),
+                                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text('Status: ${t['status'] ?? 'AVAILABLE'} • ${(t['capacity'] as int?) ?? 4} Seats'),
+                                      if (isAvailable) ...[
+                                        const SizedBox(height: 12),
+                                        Row(
+                                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                          children: [
+                                            const Text('Guests', style: TextStyle(fontWeight: FontWeight.w700)),
+                                            Row(
+                                              children: [
+                                                IconButton(
+                                                  icon: const Icon(Icons.remove_circle_outline),
+                                                  onPressed: () => setSheetState(() {
+                                                    if (guestCount > 1) guestCount--;
+                                                  }),
+                                                ),
+                                                Text('$guestCount', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                                IconButton(
+                                                  icon: const Icon(Icons.add_circle_outline),
+                                                  onPressed: () => setSheetState(() {
+                                                    if (guestCount < 20) guestCount++;
+                                                  }),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: 46,
+                                          child: OutlinedButton(
+                                            onPressed: () async {
+                                              Navigator.pop(ctx);
+                                              try {
+                                                await widget.api.openTableSession(t['id'].toString(), guestCount);
+                                                await _refresh();
+                                              } catch (e) {
+                                                if (!mounted) return;
+                                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                              }
+                                            },
+                                            child: Text('Open Table ($guestCount Guests)'),
+                                          ),
+                                        ),
+                                      ] else if (otherAvailable.isNotEmpty) ...[
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: 46,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () async {
+                                              Navigator.pop(ctx);
+                                              final target = otherAvailable.first;
+                                              try {
+                                                await widget.api.transferTable(t['id'].toString(), target['id'].toString());
+                                                if (!mounted) return;
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Transferred to ${target['label']}')),
+                                                );
+                                                await _refresh();
+                                              } catch (e) {
+                                                if (!mounted) return;
+                                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                              }
+                                            },
+                                            icon: const Icon(Icons.swap_horiz_rounded),
+                                            label: Text('Transfer to ${otherAvailable.first['label']}'),
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: FilledButton(
+                                          onPressed: () {
+                                            Navigator.pop(ctx);
+                                            setState(() {
+                                              _selectedTableId = t['id']?.toString();
+                                              _subPage = 'new_order';
+                                            });
+                                          },
+                                          style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                          child: const Text(
+                                            'New Order for Table',
+                                            style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(height: 10),
+                                      SizedBox(
+                                        width: double.infinity,
+                                        height: 48,
+                                        child: OutlinedButton.icon(
+                                          onPressed: () async {
+                                            Navigator.pop(ctx);
+                                            try {
+                                              await widget.api.requestBill(
+                                                t['id'].toString(),
+                                                (t['label'] ?? 'Table').toString(),
+                                              );
+                                              if (!mounted) return;
+                                              ScaffoldMessenger.of(context).showSnackBar(
+                                                SnackBar(content: Text('Bill requested for ${t['label'] ?? 'Table'}')),
+                                              );
+                                              await _refresh();
+                                            } catch (e) {
+                                              if (!mounted) return;
+                                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                                            }
+                                          },
+                                          icon: const Icon(Icons.receipt_long_rounded),
+                                          label: const Text('Request Bill'),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
                         );
                       },
                     ),
@@ -382,11 +598,13 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                       itemBuilder: (_, i) {
                         final o = _orders[i] as Map<String, dynamic>;
                         final items = (o['items'] as List?) ?? [];
+                        final wf = (o['order_workflow'] ?? '').toString();
+                        final sourceTag = wf == 'COUNTER_TOKEN' ? 'Counter' : (o['is_qr_order'] == true ? 'QR' : 'Waiter');
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: LiveOrderCard(
-                            orderNumber: (o['order_number'] ?? '#').toString(),
-                            tableLabel: (o['table_label'] ?? 'Counter').toString(),
+                            orderNumber: '${o['order_number'] ?? '#'} • $sourceTag',
+                            tableLabel: (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString(),
                             itemCount: items.length,
                             status: (o['status'] ?? 'PLACED').toString(),
                           ),
@@ -394,6 +612,341 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                       },
                     ),
             ),
+          ],
+        );
+      }
+
+      if (_subPage == 'new_order' || _subPage == 'menu') {
+        final isOrderMode = _subPage == 'new_order';
+        final filteredMenu = _menuItems.where((m) {
+          final name = (m['name'] ?? '').toString().toLowerCase();
+          return _menuSearch.isEmpty || name.contains(_menuSearch.toLowerCase());
+        }).toList();
+        final totalItems = _cart.values.fold<int>(0, (s, q) => s + q);
+
+        return Column(
+          children: [
+            WaiterPageHeader(
+              title: isOrderMode ? 'New Order' : 'Menu',
+              onBack: () => setState(() => _subPage = 'dashboard'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: TextField(
+                onChanged: (v) => setState(() => _menuSearch = v),
+                decoration: const InputDecoration(
+                  hintText: 'Search menu items...',
+                  prefixIcon: Icon(Icons.search),
+                  border: OutlineInputBorder(),
+                  isDense: true,
+                ),
+              ),
+            ),
+            Expanded(
+              child: filteredMenu.isEmpty
+                  ? const EmptyStateWidget(
+                      icon: Icons.restaurant_menu_rounded,
+                      title: 'No menu items',
+                      subtitle: 'Menu items for this branch will appear here.',
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: filteredMenu.length,
+                      itemBuilder: (_, i) {
+                        final item = filteredMenu[i] as Map<String, dynamic>;
+                        final id = item['id'].toString();
+                        final qty = _cart[id] ?? 0;
+                        final pricePaise = (item['base_price_paise'] as int?) ?? 0;
+                        final rawImg = (item['image_thumb'] ??
+                                item['image_card'] ??
+                                item['image_original'] ??
+                                item['image_url'] ??
+                                '')
+                            .toString();
+                        final imgUrl = rawImg.startsWith('http')
+                            ? rawImg
+                            : (rawImg.isNotEmpty ? 'https://servemyfood.fusionengine.in$rawImg' : '');
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            child: Row(
+                              children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: imgUrl.isNotEmpty
+                                      ? Image.network(
+                                          imgUrl,
+                                          width: 52,
+                                          height: 52,
+                                          fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => Container(
+                                            width: 52,
+                                            height: 52,
+                                            color: AppColors.background,
+                                            child: const Icon(Icons.fastfood_rounded, color: AppColors.brandOrange),
+                                          ),
+                                        )
+                                      : Container(
+                                          width: 52,
+                                          height: 52,
+                                          color: AppColors.background,
+                                          child: const Icon(Icons.fastfood_rounded, color: AppColors.brandOrange),
+                                        ),
+                                ),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        (item['name'] ?? 'Dish').toString(),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+                                      ),
+                                      const SizedBox(height: 2),
+                                      Text(
+                                        '₹${(pricePaise / 100).toStringAsFixed(0)}',
+                                        style: const TextStyle(fontWeight: FontWeight.w700, color: AppColors.brandOrange),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                const SizedBox(width: 6),
+                                if (!isOrderMode)
+                                  FilledButton(
+                                    onPressed: () => setState(() {
+                                      _cart[id] = qty + 1;
+                                      _subPage = 'new_order';
+                                    }),
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: AppColors.brandOrange,
+                                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                                      minimumSize: const Size(0, 38),
+                                    ),
+                                    child: const Text('Add', style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
+                                  )
+                                else if (qty == 0)
+                                  OutlinedButton(
+                                    onPressed: () => setState(() => _cart[id] = 1),
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                                      minimumSize: const Size(0, 38),
+                                    ),
+                                    child: const Text('+ Add'),
+                                  )
+                                else
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(Icons.remove_circle_outline),
+                                        onPressed: () => setState(() {
+                                          if (qty <= 1) {
+                                            _cart.remove(id);
+                                            _cartNotes.remove(id);
+                                          } else {
+                                            _cart[id] = qty - 1;
+                                          }
+                                        }),
+                                      ),
+                                      Text('$qty', style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                                      IconButton(
+                                        visualDensity: VisualDensity.compact,
+                                        icon: const Icon(Icons.add_circle, color: AppColors.brandOrange),
+                                        onPressed: () => setState(() => _cart[id] = qty + 1),
+                                      ),
+                                    ],
+                                  ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+            ),
+            if (isOrderMode && totalItems > 0)
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: Theme.of(context).cardColor,
+                  border: const Border(top: BorderSide(color: AppColors.border)),
+                ),
+                child: SizedBox(
+                  width: double.infinity,
+                  height: 50,
+                  child: FilledButton(
+                    onPressed: _submittingOrder
+                        ? null
+                        : () {
+                            showModalBottomSheet(
+                              context: context,
+                              isScrollControlled: true,
+                              builder: (sheetCtx) => StatefulBuilder(
+                                builder: (sheetCtx, setSheetState) {
+                                  final selectedEntries = _cart.entries.toList();
+                                  return DraggableScrollableSheet(
+                                    expand: false,
+                                    initialChildSize: 0.72,
+                                    maxChildSize: 0.92,
+                                    builder: (_, scrollCtrl) => Padding(
+                                      padding: EdgeInsets.only(
+                                        left: 16,
+                                        right: 16,
+                                        top: 16,
+                                        bottom: MediaQuery.of(sheetCtx).viewInsets.bottom + 16,
+                                      ),
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Selected Items (${selectedEntries.fold<int>(0, (s, e) => s + e.value)})',
+                                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                                          ),
+                                          const SizedBox(height: 12),
+                                          Expanded(
+                                            child: ListView.builder(
+                                              controller: scrollCtrl,
+                                              itemCount: selectedEntries.length,
+                                              itemBuilder: (_, idx) {
+                                                final entry = selectedEntries[idx];
+                                                final dish = _menuItems.cast<Map<String, dynamic>>().firstWhere(
+                                                      (m) => m['id'].toString() == entry.key,
+                                                      orElse: () => {'name': 'Item', 'base_price_paise': 0},
+                                                    );
+                                                final note = _cartNotes[entry.key] ?? '';
+                                                return Card(
+                                                  margin: const EdgeInsets.only(bottom: 10),
+                                                  child: Padding(
+                                                    padding: const EdgeInsets.all(12),
+                                                    child: Column(
+                                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                                      children: [
+                                                        Row(
+                                                          children: [
+                                                            Expanded(
+                                                              child: Text(
+                                                                '${entry.value}x ${dish['name']}',
+                                                                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                                                              ),
+                                                            ),
+                                                            IconButton(
+                                                              icon: const Icon(Icons.delete_outline, color: AppColors.error),
+                                                              onPressed: () {
+                                                                setState(() {
+                                                                  _cart.remove(entry.key);
+                                                                  _cartNotes.remove(entry.key);
+                                                                });
+                                                                setSheetState(() {});
+                                                                if (_cart.isEmpty) Navigator.pop(sheetCtx);
+                                                              },
+                                                            ),
+                                                          ],
+                                                        ),
+                                                        Wrap(
+                                                          spacing: 8,
+                                                          children: ['Mild', 'Medium', 'Spicy'].map((spice) {
+                                                            final active = note.contains(spice);
+                                                            return ChoiceChip(
+                                                              label: Text(spice),
+                                                              selected: active,
+                                                              onSelected: (_) {
+                                                                setState(() => _cartNotes[entry.key] = spice);
+                                                                setSheetState(() {});
+                                                              },
+                                                            );
+                                                          }).toList(),
+                                                        ),
+                                                        const SizedBox(height: 8),
+                                                        TextFormField(
+                                                          initialValue: note,
+                                                          decoration: const InputDecoration(
+                                                            hintText: 'Custom note (e.g. No onion, extra spicy)',
+                                                            border: OutlineInputBorder(),
+                                                            isDense: true,
+                                                          ),
+                                                          onChanged: (v) => _cartNotes[entry.key] = v.trim(),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                );
+                                              },
+                                            ),
+                                          ),
+                                          const SizedBox(height: 10),
+                                          SizedBox(
+                                            width: double.infinity,
+                                            height: 50,
+                                            child: FilledButton(
+                                              onPressed: _submittingOrder
+                                                  ? null
+                                                  : () async {
+                                                      Navigator.pop(sheetCtx);
+                                                      setState(() => _submittingOrder = true);
+                                                      try {
+                                                        final firstItem = _menuItems.isNotEmpty ? _menuItems.first as Map<String, dynamic> : null;
+                                                        final res = await widget.api.createOrder(
+                                                          tableId: _selectedTableId,
+                                                          fallbackBranchId: firstItem?['branch_id']?.toString(),
+                                                          items: _cart.entries
+                                                              .map((e) => {
+                                                                    'menu_item_id': e.key,
+                                                                    'quantity': e.value,
+                                                                    'course': 'MAIN',
+                                                                    'is_fired': true,
+                                                                    if ((_cartNotes[e.key] ?? '').isNotEmpty) 'notes': _cartNotes[e.key],
+                                                                  })
+                                                              .toList(),
+                                                        );
+                                                        if (!mounted) return;
+                                                        final queued = res['queued'] == true;
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          SnackBar(
+                                                            content: Text(queued ? 'Saved offline — will auto-sync when online' : 'Order sent to kitchen!'),
+                                                          ),
+                                                        );
+                                                        setState(() {
+                                                          _cart.clear();
+                                                          _cartNotes.clear();
+                                                          _subPage = 'live';
+                                                        });
+                                                        await _refresh();
+                                                      } catch (e) {
+                                                        if (!mounted) return;
+                                                        ScaffoldMessenger.of(context).showSnackBar(
+                                                          SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+                                                        );
+                                                      } finally {
+                                                        if (mounted) setState(() => _submittingOrder = false);
+                                                      }
+                                                    },
+                                              style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                              child: Text(
+                                                _submittingOrder ? 'Submitting...' : 'Confirm & Submit to Kitchen',
+                                                style: const TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w800),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            );
+                          },
+                    style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                    child: Text(
+                      'Review & Customize ($totalItems Items)',
+                      style: const TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w800),
+                    ),
+                  ),
+                ),
+              ),
           ],
         );
       }
@@ -412,7 +965,9 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                     style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
                   ),
                   Text(
-                    _isOnline ? 'Synced • Live updates active' : 'Offline • Retrying sync',
+                    _isOnline
+                        ? (_offlineQueueCount > 0 ? 'Synced • $_offlineQueueCount pending' : 'Synced • Live updates active')
+                        : (_offlineQueueCount > 0 ? 'Offline • $_offlineQueueCount queued' : 'Offline • Retrying sync'),
                     style: TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -522,7 +1077,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                 label: 'New Order',
                 icon: Icons.add_circle_outline_rounded,
                 highlighted: true,
-                onTap: () => setState(() => _subPage = 'tables'),
+                onTap: () => setState(() => _subPage = 'new_order'),
               ),
               QuickActionCard(
                 label: 'Live Orders',
@@ -542,7 +1097,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
               QuickActionCard(
                 label: 'Menu',
                 icon: Icons.restaurant_menu_rounded,
-                onTap: () => setState(() => _subPage = 'tables'),
+                onTap: () => setState(() => _subPage = 'menu'),
               ),
             ],
           ),
@@ -633,6 +1188,63 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                 title: const Text('Language'),
                 trailing: Text(_tamil ? 'தமிழ்' : 'English'),
                 onTap: () => setState(() => _tamil = !_tamil),
+              ),
+              ListTile(
+                leading: const Icon(Icons.record_voice_over_rounded, color: AppColors.brandOrange),
+                title: const Text('Test Sound & Voice'),
+                trailing: const Icon(Icons.play_arrow_rounded),
+                onTap: () {
+                  final msg = _tamil ? 'மேசை 1 ஆர்டர் தயாராக உள்ளது' : 'Order ready for Table 1';
+                  NotificationService.showAlert(
+                    id: 999,
+                    title: 'Test Voice Alert',
+                    body: msg,
+                    tamil: _tamil,
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const Icon(Icons.table_restaurant_rounded, color: AppColors.brandOrange),
+                title: const Text('Tables & Sections'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => setState(() {
+                  _tabIndex = 0;
+                  _subPage = 'tables';
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.add_circle_outline_rounded, color: AppColors.brandOrange),
+                title: const Text('New Order'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => setState(() {
+                  _tabIndex = 0;
+                  _subPage = 'new_order';
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.receipt_long_rounded, color: AppColors.brandOrange),
+                title: const Text('Live Orders'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => setState(() {
+                  _tabIndex = 0;
+                  _subPage = 'live';
+                }),
+              ),
+              ListTile(
+                leading: const Icon(Icons.restaurant_menu_rounded, color: AppColors.brandOrange),
+                title: const Text('Menu'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => setState(() {
+                  _tabIndex = 0;
+                  _subPage = 'menu';
+                }),
               ),
             ],
           ),
