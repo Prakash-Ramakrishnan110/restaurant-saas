@@ -377,9 +377,15 @@ def send_whatsapp_special_offer(
     template_name = (
         getattr(settings, "WHATSAPP_OFFER_TEMPLATE_NAME", "") or "servemyfood_special_offer"
     )
+    import re
+
+    clean_offer = re.sub(r"[\r\n\t]+", " | ", offer_text or "Special Offer today!")
+    clean_offer = clean_offer.replace("*", "")
+    clean_offer = re.sub(r"\s{2,}", " ", clean_offer).strip(" |")
+
     body_params = [
         (restaurant_name or "ServeMyFood")[:60],
-        (offer_text or "Special Offer today!")[:240],
+        (clean_offer or "Special Offer today!")[:240],
     ]
 
     header_components: list[dict[str, Any]] | None = None
