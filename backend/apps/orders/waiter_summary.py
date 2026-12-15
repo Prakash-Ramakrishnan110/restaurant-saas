@@ -3,7 +3,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.orders.models import Order, ServiceRequest
-from apps.venues.models import Table
+from apps.venues.models import DiningTable
 
 
 class WaiterSummaryView(APIView):
@@ -15,7 +15,7 @@ class WaiterSummaryView(APIView):
         tenant = getattr(request, "tenant", None)
         branch_id = request.query_params.get("branch") or request.query_params.get("branch_id")
 
-        tables_qs = Table.objects.filter(is_active=True)
+        tables_qs = DiningTable.objects.filter(is_active=True)
         orders_qs = Order.objects.all()
         requests_qs = ServiceRequest.objects.filter(status="PENDING")
 
