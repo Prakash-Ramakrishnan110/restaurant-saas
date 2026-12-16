@@ -1,9 +1,13 @@
 import 'dart:convert';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 class ApiService {
   static const String baseUrl = 'https://servemyfood.fusionengine.in/api/v1';
+  static const FlutterSecureStorage _secureStorage = FlutterSecureStorage(
+    aOptions: AndroidOptions(encryptedSharedPreferences: true),
+  );
 
   String? _accessToken;
   String? _refreshToken;
@@ -14,10 +18,53 @@ class ApiService {
   String? restaurantName;
   String? branchId;
 
+  Future<String?> _readSecure(String key) async {
+    try {
+      return await _secureStorage.read(key: key);
+    } catch (_) {
+      try {
+        await _secureStorage.deleteAll();
+      } catch (_) {}
+      return null;
+    }
+  }
+
+  Future<void> _writeSecure(String key, String value) async {
+    try {
+      await _secureStorage.write(key: key, value: value);
+    } catch (_) {
+      try {
+        await _secureStorage.deleteAll();
+        await _secureStorage.write(key: key, value: value);
+      } catch (_) {}
+    }
+  }
+
+  Future<void> _deleteSecure(String key) async {
+    try {
+      await _secureStorage.delete(key: key);
+    } catch (_) {}
+  }
+
   Future<void> loadSession() async {
     final prefs = await SharedPreferences.getInstance();
-    _accessToken = prefs.getString('access_token');
-    _refreshToken = prefs.getString('refresh_token');
+    _accessToken = await _readSecure('access_token');
+    _refreshToken = await _readSecure('refresh_token');
+
+    // One-time migration from plain SharedPreferences to EncryptedSharedPreferences
+    final legacyAccess = prefs.getString('access_token');
+    final legacyRefresh = prefs.getString('refresh_token');
+    if ((_accessToken == null || _accessToken!.isEmpty) && legacyAccess != null && legacyAccess.isNotEmpty) {
+      _accessToken = legacyAccess;
+      await _writeSecure('access_token', legacyAccess);
+    }
+    if ((_refreshToken == null || _refreshToken!.isEmpty) && legacyRefresh != null && legacyRefresh.isNotEmpty) {
+      _refreshToken = legacyRefresh;
+      await _writeSecure('refresh_token', legacyRefresh);
+    }
+    if (legacyAccess != null) await prefs.remove('access_token');
+    if (legacyRefresh != null) await prefs.remove('refresh_token');
+
     userName = prefs.getString('user_name');
     role = prefs.getString('user_role');
     restaurantName = prefs.getString('restaurant_name');
@@ -74,8 +121,8 @@ class ApiService {
       restaurantName = 'ServeMyFood';
     }
 
-    if (_accessToken != null) await prefs.setString('access_token', _accessToken!);
-    if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
+    if (_accessToken != null) await _writeSecure('access_token', _accessToken!);
+    if (_refreshToken != null) await _writeSecure('refresh_token', _refreshToken!);
     await prefs.setString('user_name', userName ?? 'Staff');
     await prefs.setString('user_role', role ?? 'WAITER');
     await prefs.setString('restaurant_name', restaurantName ?? 'ServeMyFood');
@@ -86,6 +133,8 @@ class ApiService {
     _accessToken = null;
     _refreshToken = null;
     mustChangePassword = false;
+    await _deleteSecure('access_token');
+    await _deleteSecure('refresh_token');
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('access_token');
     await prefs.remove('refresh_token');
@@ -145,8 +194,8 @@ class ApiService {
       if (newRefresh != null && newRefresh.isNotEmpty) {
         _refreshToken = newRefresh;
       }
-      await prefs.setString('access_token', newAccess);
-      if (_refreshToken != null) await prefs.setString('refresh_token', _refreshToken!);
+      await _writeSecure('access_token', newAccess);
+      if (_refreshToken != null) await _writeSecure('refresh_token', _refreshToken!);
       return true;
     } catch (_) {
       // Transient network error: keep session, do not log out

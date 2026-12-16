@@ -1574,10 +1574,10 @@ class OrdersDelayReportView(APIView):
 
 
 class ServiceRequestViewSet(viewsets.ModelViewSet):
-    """Customer Call Bell and service requests."""
+    """Staff Call Bell and service requests (authenticated staff only; public QR uses PublicQRServiceRequestView)."""
 
     serializer_class = ServiceRequestSerializer
-    permission_classes = [AllowAny]
+    permission_classes = [IsAuthenticated, HasTenantPermission(Permission.TABLE_VIEW)]
 
     def get_queryset(self):
         tenant = getattr(self.request, "tenant", None)
@@ -1593,8 +1593,9 @@ class ServiceRequestViewSet(viewsets.ModelViewSet):
         return qs
 
     def create(self, request: Request, *args: Any, **kwargs: Any) -> Response:
+        tenant = getattr(request, "tenant", None)
         table_id = request.data.get("table_id")
-        table = DiningTable.objects.filter(id=table_id).first()
+        table = DiningTable.objects.filter(id=table_id, tenant=tenant).first()
         if not table:
             raise ValidationError({"table_id": "Table not found."})
 
