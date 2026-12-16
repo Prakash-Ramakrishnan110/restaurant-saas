@@ -118,6 +118,9 @@ export const BranchesPage: React.FC = () => {
       venue_profile: "CASUAL_DINING",
       address: "",
       phone: "",
+      upi_enabled: true,
+      upi_id: "",
+      require_upi_reference: true,
     });
     setIsFormDirty(false);
     setIsAddOpen(true);
