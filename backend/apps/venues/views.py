@@ -580,16 +580,22 @@ class TableSessionViewSet(
             amount_paise = int(bill["total_paise"])
             label = f"Table {bill['table_label']}"
 
-        upi_uri = build_upi_payment_uri(
-            upi_id=session.branch.upi_id,
-            payee_name=session.branch.name,
-            amount_paise=amount_paise,
-            transaction_ref=f"{session.session_code}-{label}",
+        effective_upi = (session.branch.upi_id or "").strip() if getattr(session.branch, "upi_enabled", True) else ""
+        upi_uri = (
+            build_upi_payment_uri(
+                upi_id=effective_upi,
+                payee_name=session.branch.name,
+                amount_paise=amount_paise,
+                transaction_ref=f"{session.session_code}-{label}",
+            )
+            if effective_upi
+            else ""
         )
         return Response(
             {
+                "upi_enabled": bool(effective_upi),
                 "upi_uri": upi_uri,
-                "upi_id": session.branch.upi_id,
+                "upi_id": effective_upi,
                 "amount_paise": amount_paise,
                 "label": label,
                 "require_upi_reference": bool(session.branch.require_upi_reference),

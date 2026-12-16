@@ -350,4 +350,39 @@ class ApiService {
     );
     if (res.statusCode >= 400) throw Exception('Transfer failed (${res.statusCode})');
   }
+
+  Future<Map<String, dynamic>?> getTableUpiQr(String tableId) async {
+    final res = await _authedGet('/table-sessions/?status=OPEN');
+    if (res.statusCode != 200) return null;
+    final body = jsonDecode(res.body);
+    final list = body is List ? body : (body['results'] as List? ?? []);
+    String? sessionId;
+    for (final s in list) {
+      final t = s['table'];
+      final tid = t is Map ? t['id']?.toString() : t?.toString();
+      if (tid == tableId) {
+        sessionId = s['id']?.toString();
+        break;
+      }
+    }
+    if (sessionId == null) return null;
+    final qrRes = await _authedGet('/table-sessions/$sessionId/upi-qr/');
+    if (qrRes.statusCode != 200) return null;
+    final qrData = jsonDecode(qrRes.body) as Map<String, dynamic>;
+    qrData['session_id'] = sessionId;
+    return qrData;
+  }
+
+  Future<void> settleTableUpi(String sessionId, int amountPaise, String? reference) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/orders/billing/$sessionId/settle/'),
+      headers: _headers,
+      body: jsonEncode({
+        'payment_method': 'UPI',
+        'amount_tendered_paise': amountPaise,
+        if (reference != null && reference.trim().isNotEmpty) 'payment_reference': reference.trim(),
+      }),
+    );
+    if (res.statusCode >= 400) throw Exception('Settlement failed (${res.statusCode})');
+  }
 }

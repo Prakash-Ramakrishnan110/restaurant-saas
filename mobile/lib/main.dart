@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'services/api_service.dart';
 import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
@@ -570,6 +571,88 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                           label: const Text('Request Bill'),
                                         ),
                                       ),
+                                      if (!isAvailable) ...[
+                                        const SizedBox(height: 10),
+                                        SizedBox(
+                                          width: double.infinity,
+                                          height: 48,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () async {
+                                              Navigator.pop(ctx);
+                                              final qrData = await widget.api.getTableUpiQr(t['id'].toString());
+                                              if (!mounted) return;
+                                              if (qrData == null || qrData['upi_enabled'] != true || (qrData['upi_uri'] ?? '').toString().isEmpty) {
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  const SnackBar(content: Text('Business UPI QR is not enabled for this branch.')),
+                                                );
+                                                return;
+                                              }
+                                              final refCtrl = TextEditingController();
+                                              final amtPaise = (qrData['amount_paise'] as int?) ?? 0;
+                                              final reqRef = qrData['require_upi_reference'] == true;
+                                              showDialog(
+                                                context: context,
+                                                builder: (qCtx) => AlertDialog(
+                                                  title: Text('UPI Pay · ${qrData['label'] ?? t['label']}'),
+                                                  content: SingleChildScrollView(
+                                                    child: Column(
+                                                      mainAxisSize: MainAxisSize.min,
+                                                      children: [
+                                                        Text(
+                                                          '₹${(amtPaise / 100).toStringAsFixed(2)}',
+                                                          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                                                        ),
+                                                        const SizedBox(height: 8),
+                                                        QrImageView(data: qrData['upi_uri'].toString(), size: 190),
+                                                        const SizedBox(height: 6),
+                                                        Text('${qrData['upi_id']}', style: const TextStyle(fontSize: 12, color: AppColors.secondaryText)),
+                                                        const SizedBox(height: 10),
+                                                        TextField(
+                                                          controller: refCtrl,
+                                                          decoration: InputDecoration(
+                                                            labelText: reqRef ? '12-digit UPI Ref *' : 'UPI Ref (optional)',
+                                                            border: const OutlineInputBorder(),
+                                                            isDense: true,
+                                                          ),
+                                                        ),
+                                                      ],
+                                                    ),
+                                                  ),
+                                                  actions: [
+                                                    TextButton(onPressed: () => Navigator.pop(qCtx), child: const Text('Close')),
+                                                    FilledButton(
+                                                      onPressed: () async {
+                                                        try {
+                                                          await widget.api.settleTableUpi(
+                                                            qrData['session_id'].toString(),
+                                                            amtPaise,
+                                                            refCtrl.text,
+                                                          );
+                                                          if (!mounted) return;
+                                                          Navigator.pop(qCtx);
+                                                          ScaffoldMessenger.of(context).showSnackBar(
+                                                            const SnackBar(content: Text('UPI Payment Confirmed!'), backgroundColor: AppColors.success),
+                                                          );
+                                                          await _refresh();
+                                                        } catch (e) {
+                                                          if (!mounted) return;
+                                                          ScaffoldMessenger.of(context).showSnackBar(
+                                                            SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+                                                          );
+                                                        }
+                                                      },
+                                                      style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+                                                      child: const Text('Confirm Paid'),
+                                                    ),
+                                                  ],
+                                                ),
+                                              );
+                                            },
+                                            icon: const Icon(Icons.qr_code_2_rounded),
+                                            label: const Text('Show UPI QR'),
+                                          ),
+                                        ),
+                                      ],
                                     ],
                                   ),
                                 ),

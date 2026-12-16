@@ -527,6 +527,7 @@ class BranchSerializer(serializers.ModelSerializer):
             "venue_profile",
             "is_active",
             "operating_hours",
+            "upi_enabled",
             "upi_id",
             "require_upi_reference",
             "created_at",
