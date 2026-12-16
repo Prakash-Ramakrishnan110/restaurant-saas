@@ -1,4 +1,5 @@
 import React, { useEffect, useState, useCallback, useRef } from "react";
+import { CookingPrepVectorScene } from "../../components/common/KitchenAnimations";
 import { useParams, Link } from "react-router-dom";
 import {
   CheckCircle2,
@@ -539,32 +540,17 @@ export const PublicOrderTrackerPage: React.FC = () => {
                 </div>
               </div>
 
-              {/* Full-card Cooking Animation while PLACED or PREPARING */}
+              {/* 60fps Vector Cooking Animation while PLACED or PREPARING */}
               {(order.status === "PLACED" || order.status === "PREPARING") && (
-                <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-border shadow-sm">
-                  <video
-                    src="/illustrations/cooking.mp4"
-                    poster="/illustrations/chef-preparing.jpg"
-                    autoPlay
-                    loop
-                    muted
-                    playsInline
-                    preload="metadata"
-                    className="w-full h-full object-cover object-[50%_18%]"
-                  />
-                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
-                    <span className="text-xs sm:text-sm font-extrabold text-white drop-shadow">
-                      {lang === "TA" ? "உங்கள் உணவு தயாராகிறது..." : "Freshly preparing your order..."}
-                    </span>
-                    {typeof order.estimated_wait_minutes === "number" &&
-                      order.estimated_wait_minutes > 0 && (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#FF6A00] text-white text-xs font-extrabold shadow">
-                          <Clock className="h-3 w-3" />
-                          ~{order.estimated_wait_minutes} mins
-                        </span>
-                      )}
-                  </div>
-                </div>
+                <CookingPrepVectorScene
+                  compact
+                  label={lang === "TA" ? "உங்கள் உணவு தயாராகிறது..." : "Freshly preparing your order..."}
+                  badgeText={
+                    typeof order.estimated_wait_minutes === "number" && order.estimated_wait_minutes > 0
+                      ? `~${order.estimated_wait_minutes} mins`
+                      : undefined
+                  }
+                />
               )}
 
               {/* Live Kitchen Wait-Time Estimate */}

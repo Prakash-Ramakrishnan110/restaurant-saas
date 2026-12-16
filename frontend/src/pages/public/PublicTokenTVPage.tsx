@@ -19,6 +19,7 @@ import { PublicTokenTVResponse, publicQrApi } from "../../api/publicQr";
 import { formatRupees } from "../../utils/currency";
 import { playTokenCallAlert } from "../../utils/soundAlerts";
 import { soundEngine } from "../../sound/engine";
+import { CookingPrepVectorScene, ReadyPickupVectorScene } from "../../components/common/KitchenAnimations";
 
 const COPY = {
   EN: {
@@ -407,31 +408,6 @@ export const PublicTokenTVPage: React.FC = () => {
           </section>
         )}
 
-        {/* KEYFRAMES FOR COOKING & READY ANIMATIONS */}
-        <style>{`
-          @keyframes tvSteamRise {
-            0% { transform: translateY(6px) scale(0.9); opacity: 0; }
-            45% { opacity: 0.75; }
-            100% { transform: translateY(-16px) scale(1.15); opacity: 0; }
-          }
-          @keyframes tvChefBob {
-            0%, 100% { transform: translateY(0px); }
-            50% { transform: translateY(-4px); }
-          }
-          @keyframes tvBellRing {
-            0%, 70%, 100% { transform: rotate(0deg); }
-            75% { transform: rotate(12deg); }
-            82% { transform: rotate(-10deg); }
-            89% { transform: rotate(7deg); }
-            95% { transform: rotate(-4deg); }
-          }
-          .tv-steam-1 { animation: tvSteamRise 2.4s ease-in-out infinite; }
-          .tv-steam-2 { animation: tvSteamRise 2.4s ease-in-out 0.8s infinite; }
-          .tv-steam-3 { animation: tvSteamRise 2.4s ease-in-out 1.6s infinite; }
-          .tv-chef-bob { animation: tvChefBob 3s ease-in-out infinite; }
-          .tv-bell-ring { animation: tvBellRing 3.2s ease-in-out infinite; transform-origin: top center; }
-        `}</style>
-
         {/* SPLIT BOARD: READY vs PREPARING */}
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* READY COLUMN */}
@@ -463,24 +439,7 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.ready_tokens.length === 0 ? (
-              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-emerald-500/25">
-                <video
-                  src="/illustrations/prepration.mp4"
-                  poster="/illustrations/food-ready.jpg"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="absolute inset-0 w-full h-full object-cover"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
-                  <Bell className="h-4 w-4 text-emerald-400 tv-bell-ring" />
-                  <p className="text-sm sm:text-base font-extrabold text-white drop-shadow">
-                    {t.noneReady}
-                  </p>
-                </div>
-              </div>
+              <ReadyPickupVectorScene label={t.noneReady} darkMode={darkMode} />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 {data.ready_tokens.map((tok) => (
@@ -545,24 +504,7 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25">
-                <video
-                  src="/illustrations/cooking.mp4"
-                  poster="/illustrations/chef-preparing.jpg"
-                  autoPlay
-                  loop
-                  muted
-                  playsInline
-                  preload="metadata"
-                  className="absolute inset-0 w-full h-full object-cover object-[50%_18%]"
-                />
-                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
-                  <Flame className="h-4 w-4 text-[#FF6A00] animate-pulse" />
-                  <p className="text-sm sm:text-base font-extrabold text-white drop-shadow">
-                    {t.nonePrep}
-                  </p>
-                </div>
-              </div>
+              <CookingPrepVectorScene label={t.nonePrep} darkMode={darkMode} />
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
                 {data.preparing_tokens.map((tok) => (
