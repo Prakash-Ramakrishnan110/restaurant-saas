@@ -359,6 +359,149 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
     }
   }
 
+  bool _isOrderFromQr(Map<String, dynamic> o) {
+    if (o['is_qr_order'] == true) return true;
+    final src = (o['source'] ?? o['order_source'] ?? '').toString().toUpperCase();
+    return src == 'QR';
+  }
+
+  String? _resolveTableIdForOrder(Map<String, dynamic> o) {
+    final direct = o['table_id']?.toString();
+    if (direct != null && direct.isNotEmpty) return direct;
+    final rawLabel = (o['table_label'] ?? '').toString().trim();
+    if (rawLabel.isEmpty) return null;
+    final normalized = rawLabel.replaceFirst(RegExp(r'^Table\s+', caseSensitive: false), '').trim().toLowerCase();
+    for (final t in _tables) {
+      final tm = t as Map<String, dynamic>;
+      final tLabel = (tm['label'] ?? '').toString().trim().toLowerCase();
+      if (tLabel == rawLabel.toLowerCase() || tLabel == normalized) {
+        final id = tm['id']?.toString();
+        if (id != null && id.isNotEmpty) return id;
+      }
+    }
+    return null;
+  }
+
+  Future<void> _requestBillForTable(String tableId, String tableLabel) async {
+    try {
+      await widget.api.requestBill(tableId, tableLabel);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Bill requested for $tableLabel')),
+      );
+      await _refresh();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  void _openUnpaidOrderOptions(Map<String, dynamic> o) {
+    final isQr = _isOrderFromQr(o);
+    final totalPaise = (o['total_paise'] as int?) ?? 0;
+    final tableLabel = (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString();
+    final tableId = _resolveTableIdForOrder(o);
+    final items = (o['items'] as List?) ?? [];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    tableLabel,
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                StatusBadge(
+                  label: isQr ? 'QR Order' : 'Waiter Order',
+                  color: isQr ? AppColors.reservedPurple : AppColors.brandOrange,
+                ),
+              ],
+            ),
+            const SizedBox(height: 4),
+            Text(
+              '${o['order_number'] ?? '#'} • ₹${(totalPaise / 100).toStringAsFixed(2)} • Unpaid',
+              style: const TextStyle(color: AppColors.secondaryText, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const Divider(height: 12),
+                  itemBuilder: (_, idx) {
+                    final item = items[idx] as Map<String, dynamic>;
+                    final name = (item['item_name'] ?? item['menu_item_name'] ?? item['name'] ?? 'Item').toString();
+                    final qty = item['quantity'] ?? 1;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${qty}x $name',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (tableId != null && tableId.isNotEmpty) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openUpiQrForTable(tableId, tableLabel);
+                  },
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                  icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy),
+                  label: const Text(
+                    'Show UPI QR',
+                    style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _requestBillForTable(tableId, tableLabel);
+                  },
+                  icon: const Icon(Icons.receipt_long_rounded),
+                  label: const Text('Request Bill'),
+                ),
+              ),
+            ] else ...[
+              const Text(
+                'Counter / Token order — collect payment at Counter Billing.',
+                style: TextStyle(color: AppColors.secondaryText, fontSize: 13),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _openUpiQrForTable(String tableId, String tableLabel) async {
     final qrData = await widget.api.getTableUpiQr(tableId);
     if (!mounted) return;
@@ -993,11 +1136,11 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
 
       if (_subPage == 'unpaid') {
         final unpaidOrders = _orders.where((o) {
-          final st = (o['status'] ?? '').toString().toUpperCase();
-          final pay = (o['payment_status'] ?? '').toString().toUpperCase();
+          final om = o as Map<String, dynamic>;
+          final st = (om['status'] ?? '').toString().toUpperCase();
+          final pay = (om['payment_status'] ?? '').toString().toUpperCase();
           if (st == 'BILLED' || st == 'CANCELLED' || pay == 'PAID') return false;
-          final isQr = o['is_qr_order'] == true ||
-              (o['order_source'] ?? '').toString().toUpperCase() == 'QR';
+          final isQr = _isOrderFromQr(om);
           if (_unpaidFilter == 'QR') return isQr;
           if (_unpaidFilter == 'WAITER') return !isQr;
           return true;
@@ -1039,77 +1182,66 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                       itemCount: unpaidOrders.length,
                       itemBuilder: (_, i) {
                         final o = unpaidOrders[i] as Map<String, dynamic>;
-                        final isQr = o['is_qr_order'] == true ||
-                            (o['order_source'] ?? '').toString().toUpperCase() == 'QR';
+                        final isQr = _isOrderFromQr(o);
                         final totalPaise = (o['total_paise'] as int?) ?? 0;
                         final tableLabel = (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString();
-                        final tableId = o['table_id']?.toString();
+                        final tableId = _resolveTableIdForOrder(o);
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Text(tableLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
-                                    StatusBadge(
-                                      label: isQr ? 'QR Order' : 'Waiter Order',
-                                      color: isQr ? AppColors.reservedPurple : AppColors.brandOrange,
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  '${o['order_number'] ?? '#'} • ₹${(totalPaise / 100).toStringAsFixed(2)} • Unpaid',
-                                  style: const TextStyle(color: AppColors.secondaryText, fontSize: 13, fontWeight: FontWeight.w600),
-                                ),
-                                if (tableId != null && tableId.isNotEmpty) ...[
-                                  const SizedBox(height: 10),
+                          clipBehavior: Clip.antiAlias,
+                          child: InkWell(
+                            onTap: () => _openUnpaidOrderOptions(o),
+                            child: Padding(
+                              padding: const EdgeInsets.all(14),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                                     children: [
-                                      Expanded(
-                                        child: SizedBox(
-                                          height: 42,
-                                          child: OutlinedButton.icon(
-                                            onPressed: () async {
-                                              try {
-                                                await widget.api.requestBill(tableId, tableLabel);
-                                                if (!mounted) return;
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text('Bill requested for $tableLabel')),
-                                                );
-                                                await _refresh();
-                                              } catch (e) {
-                                                if (!mounted) return;
-                                                ScaffoldMessenger.of(context).showSnackBar(
-                                                  SnackBar(content: Text(e.toString())),
-                                                );
-                                              }
-                                            },
-                                            icon: const Icon(Icons.receipt_long_rounded, size: 17),
-                                            label: const Text('Bill', style: TextStyle(fontSize: 13)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: SizedBox(
-                                          height: 42,
-                                          child: FilledButton.icon(
-                                            onPressed: () => _openUpiQrForTable(tableId, tableLabel),
-                                            style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
-                                            icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
-                                            label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
-                                          ),
-                                        ),
+                                      Text(tableLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                      StatusBadge(
+                                        label: isQr ? 'QR Order' : 'Waiter Order',
+                                        color: isQr ? AppColors.reservedPurple : AppColors.brandOrange,
                                       ),
                                     ],
                                   ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    '${o['order_number'] ?? '#'} • ₹${(totalPaise / 100).toStringAsFixed(2)} • Unpaid',
+                                    style: const TextStyle(color: AppColors.secondaryText, fontSize: 13, fontWeight: FontWeight.w600),
+                                  ),
+                                  if (tableId != null && tableId.isNotEmpty) ...[
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 42,
+                                            child: OutlinedButton.icon(
+                                              onPressed: () => _requestBillForTable(tableId, tableLabel),
+                                              icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                                              label: const Text('Bill', style: TextStyle(fontSize: 13)),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 42,
+                                            child: FilledButton.icon(
+                                              onPressed: () => _openUpiQrForTable(tableId, tableLabel),
+                                              style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                              icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
+                                              label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         );
@@ -1141,7 +1273,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                         final o = _orders[i] as Map<String, dynamic>;
                         final items = (o['items'] as List?) ?? [];
                         final wf = (o['order_workflow'] ?? '').toString();
-                        final sourceTag = wf == 'COUNTER_TOKEN' ? 'Counter' : (o['is_qr_order'] == true ? 'QR' : 'Waiter');
+                        final sourceTag = wf == 'COUNTER_TOKEN' ? 'Counter' : (_isOrderFromQr(o) ? 'QR' : 'Waiter');
                         return Padding(
                           padding: const EdgeInsets.only(bottom: 10),
                           child: LiveOrderCard(
