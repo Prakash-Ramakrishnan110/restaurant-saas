@@ -614,11 +614,274 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                 ),
               ),
             ] else ...[
-              const Text(
-                'Counter / Token order — collect payment at Counter Billing.',
-                style: TextStyle(color: AppColors.secondaryText, fontSize: 13),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openUpiQrForOrder(o);
+                  },
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                  icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy),
+                  label: const Text(
+                    'Show UPI QR',
+                    style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _confirmCashForOrder(o);
+                  },
+                  icon: const Icon(Icons.payments_rounded),
+                  label: const Text('Collect Hand Cash'),
+                ),
               ),
             ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmCashForOrder(Map<String, dynamic> o) async {
+    final orderId = (o['id'] ?? '').toString();
+    if (orderId.isEmpty) return;
+    final totalPaise = (o['total_paise'] as int?) ?? 0;
+    final label = (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString();
+    final phoneCtrl = TextEditingController(text: (o['guest_phone'] ?? '').toString());
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dCtx) => AlertDialog(
+        title: Text('Cash Received • $label'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              '₹${(totalPaise / 100).toStringAsFixed(2)}',
+              style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: AppColors.primaryNavy),
+            ),
+            const SizedBox(height: 6),
+            const Text('Confirm Hand Cash received? This will pass the order to Kitchen & Token TV.'),
+            const SizedBox(height: 12),
+            TextField(
+              controller: phoneCtrl,
+              keyboardType: TextInputType.phone,
+              decoration: const InputDecoration(
+                labelText: 'Customer WhatsApp (optional)',
+                border: OutlineInputBorder(),
+                isDense: true,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(dCtx, false), child: const Text('Cancel')),
+          FilledButton(
+            onPressed: () => Navigator.pop(dCtx, true),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+            child: const Text('Confirm Cash Paid'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      final waSent = await widget.api.settleOrder(
+        orderId,
+        'CASH',
+        totalPaise,
+        whatsappPhone: phoneCtrl.text,
+      );
+      if (!mounted) return;
+      await _refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            waSent
+                ? 'Cash Paid ($label) • Sent to Kitchen & WhatsApp bill delivered!'
+                : 'Cash Paid ($label) • Sent to Kitchen & Token TV!',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+    }
+  }
+
+  Future<void> _openUpiQrForOrder(Map<String, dynamic> o) async {
+    final orderId = (o['id'] ?? '').toString();
+    if (orderId.isEmpty) return;
+    final label = (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString();
+    final qrData = await widget.api.getOrderUpiQr(orderId);
+    if (!mounted) return;
+    if (qrData == null || qrData['upi_enabled'] != true || (qrData['upi_uri'] ?? '').toString().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business UPI QR is not enabled for this branch.')),
+      );
+      return;
+    }
+    final refCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(text: (qrData['customer_phone'] ?? '').toString());
+    final amtPaise = (qrData['amount_paise'] as int?) ?? 0;
+    final reqRef = qrData['require_upi_reference'] == true;
+    showDialog(
+      context: context,
+      builder: (qCtx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.primaryNavy,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.brandOrange,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'BharatUPI Pay',
+                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          '${qrData['label'] ?? label}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '₹${(amtPaise / 100).toStringAsFixed(2)}',
+                    style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: AppColors.primaryNavy),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: const Color(0xFFE2E8F0)),
+                    ),
+                    child: QrImageView(
+                      data: qrData['upi_uri'].toString(),
+                      version: QrVersions.auto,
+                      size: 190,
+                      backgroundColor: Colors.white,
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    '${qrData['upi_vpa'] ?? ''}',
+                    style: const TextStyle(fontSize: 12, color: AppColors.secondaryText, fontWeight: FontWeight.w600),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: refCtrl,
+                    decoration: InputDecoration(
+                      labelText: reqRef ? 'UPI Ref / UTR (Required)' : 'UPI Ref (optional)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Customer WhatsApp (optional)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextButton(
+                          onPressed: () => Navigator.pop(qCtx),
+                          child: const Text('Close'),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton(
+                          style: FilledButton.styleFrom(backgroundColor: AppColors.success),
+                          onPressed: () async {
+                            if (reqRef && refCtrl.text.trim().isEmpty) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('Please enter UPI Reference / UTR.')),
+                              );
+                              return;
+                            }
+                            try {
+                              final waSent = await widget.api.settleOrder(
+                                orderId,
+                                'UPI',
+                                amtPaise,
+                                reference: refCtrl.text,
+                                whatsappPhone: phoneCtrl.text,
+                              );
+                              if (!mounted) return;
+                              Navigator.pop(qCtx);
+                              await _refresh();
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    waSent
+                                        ? 'UPI Paid ($label) • Sent to Kitchen & WhatsApp bill delivered!'
+                                        : 'UPI Paid ($label) • Sent to Kitchen & Token TV!',
+                                  ),
+                                ),
+                              );
+                            } catch (e) {
+                              if (!mounted) return;
+                              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(e.toString())));
+                            }
+                          },
+                          child: const Text('Confirm Paid'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -1354,6 +1617,34 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                             height: 42,
                                             child: FilledButton.icon(
                                               onPressed: () => _openUpiQrForTable(tableId, tableLabel),
+                                              style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                              icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
+                                              label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ] else ...[
+                                    const SizedBox(height: 10),
+                                    Row(
+                                      children: [
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 42,
+                                            child: OutlinedButton.icon(
+                                              onPressed: () => _confirmCashForOrder(o),
+                                              icon: const Icon(Icons.payments_rounded, size: 17),
+                                              label: const Text('Cash Paid', style: TextStyle(fontSize: 13)),
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: SizedBox(
+                                            height: 42,
+                                            child: FilledButton.icon(
+                                              onPressed: () => _openUpiQrForOrder(o),
                                               style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
                                               icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
                                               label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),

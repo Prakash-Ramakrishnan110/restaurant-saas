@@ -407,6 +407,52 @@ class OrderViewSet(viewsets.ModelViewSet):
         )
         return Response(result, status=status.HTTP_200_OK)
 
+    @action(detail=True, methods=["get"], url_path="upi-qr")
+    def upi_qr(self, request: Request, pk: str | None = None) -> Response:
+        """Build server-authoritative UPI payment URI for a single counter/parcel order."""
+        from apps.orders.services import calculate_order_bill
+        from apps.orders.upi_utils import build_upi_payment_uri
+
+        order = self.get_object()
+        bill = calculate_order_bill(order)
+        amount_paise = int(bill.get("total_paise") or order.total_paise or 0)
+        label = (
+            f"Token #{order.token_number}"
+            if order.token_number
+            else (order.order_number or "Counter Order")
+        )
+        effective_upi = (
+            (order.branch.upi_id or "").strip()
+            if getattr(order.branch, "upi_enabled", True)
+            else ""
+        )
+        upi_uri = (
+            build_upi_payment_uri(
+                upi_id=effective_upi,
+                payee_name=order.branch.name,
+                amount_paise=amount_paise,
+                transaction_ref=order.order_number or label,
+            )
+            if effective_upi
+            else ""
+        )
+        return Response(
+            {
+                "order_id": str(order.id),
+                "upi_enabled": bool(effective_upi),
+                "upi_vpa": effective_upi,
+                "upi_uri": upi_uri,
+                "amount_paise": amount_paise,
+                "label": label,
+                "merchant_name": order.branch.name,
+                "customer_phone": str(getattr(order, "guest_phone", "") or "").strip(),
+                "require_upi_reference": bool(
+                    getattr(order.branch, "require_upi_reference", False)
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
+
     @action(detail=False, methods=["get"], url_path="delivery-riders")
     def delivery_riders(self, request: Request) -> Response:
         """List active staff members eligible for delivery assignment (DELIVERY role first)."""
@@ -652,7 +698,7 @@ class BillingViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated, HasTenantPermission(Permission.BILLING_MANAGE)]
 
     def get_permissions(self) -> list[Any]:
-        if getattr(self, "action", None) in ("session_bill", "settle"):
+        if getattr(self, "action", None) in ("session_bill", "settle", "settle_order"):
             return [IsAuthenticated(), HasTenantPermission(Permission.TABLE_VIEW)()]
         return [IsAuthenticated(), HasTenantPermission(Permission.BILLING_MANAGE)()]
 
@@ -691,7 +737,15 @@ class BillingViewSet(viewsets.ViewSet):
         data = serializer.validated_data
 
         payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
-        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
+        is_counter_cash = (
+            payment_method == PaymentMethod.CASH
+            and order.order_workflow == OrderWorkflow.COUNTER_TOKEN
+        )
+        if (
+            payment_method != PaymentMethod.UPI
+            and not is_counter_cash
+            and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self)
+        ):
             raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
 
         membership = Membership.objects.filter(
@@ -841,7 +895,15 @@ class BillingViewSet(viewsets.ViewSet):
         data = serializer.validated_data
 
         payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
-        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
+        is_counter_cash = (
+            payment_method == PaymentMethod.CASH
+            and order.order_workflow == OrderWorkflow.COUNTER_TOKEN
+        )
+        if (
+            payment_method != PaymentMethod.UPI
+            and not is_counter_cash
+            and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self)
+        ):
             raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
 
         membership = Membership.objects.filter(
@@ -1274,6 +1336,52 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             review_url=review_qr_url,
         )
         return Response(result, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["get"], url_path="upi-qr")
+    def upi_qr(self, request: Request, pk: str | None = None) -> Response:
+        """Build server-authoritative UPI payment URI for a single counter/parcel order."""
+        from apps.orders.services import calculate_order_bill
+        from apps.orders.upi_utils import build_upi_payment_uri
+
+        order = self.get_object()
+        bill = calculate_order_bill(order)
+        amount_paise = int(bill.get("total_paise") or order.total_paise or 0)
+        label = (
+            f"Token #{order.token_number}"
+            if order.token_number
+            else (order.order_number or "Counter Order")
+        )
+        effective_upi = (
+            (order.branch.upi_id or "").strip()
+            if getattr(order.branch, "upi_enabled", True)
+            else ""
+        )
+        upi_uri = (
+            build_upi_payment_uri(
+                upi_id=effective_upi,
+                payee_name=order.branch.name,
+                amount_paise=amount_paise,
+                transaction_ref=order.order_number or label,
+            )
+            if effective_upi
+            else ""
+        )
+        return Response(
+            {
+                "order_id": str(order.id),
+                "upi_enabled": bool(effective_upi),
+                "upi_vpa": effective_upi,
+                "upi_uri": upi_uri,
+                "amount_paise": amount_paise,
+                "label": label,
+                "merchant_name": order.branch.name,
+                "customer_phone": str(getattr(order, "guest_phone", "") or "").strip(),
+                "require_upi_reference": bool(
+                    getattr(order.branch, "require_upi_reference", False)
+                ),
+            },
+            status=status.HTTP_200_OK,
+        )
 
     @action(detail=True, methods=["get", "post"], url_path="refunds")
     def refunds(self, request: Request, pk: str | None = None) -> Response:

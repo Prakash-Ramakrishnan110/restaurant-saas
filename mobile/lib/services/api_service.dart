@@ -462,4 +462,46 @@ class ApiService {
     }
     return false;
   }
+
+  Future<Map<String, dynamic>?> getOrderUpiQr(String orderId) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/orders/$orderId/upi-qr/'),
+      headers: _headers,
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    return null;
+  }
+
+  Future<bool> settleOrder(
+    String orderId,
+    String paymentMethod,
+    int amountPaise, {
+    String? reference,
+    String? whatsappPhone,
+  }) async {
+    final res = await http.post(
+      Uri.parse('$baseUrl/orders/billing/order/$orderId/settle/'),
+      headers: _headers,
+      body: jsonEncode({
+        'payment_method': paymentMethod,
+        'amount_tendered_paise': amountPaise,
+        if (reference != null && reference.trim().isNotEmpty) 'payment_reference': reference.trim(),
+      }),
+    );
+    if (res.statusCode >= 400) throw Exception('Settlement failed (${res.statusCode})');
+    final inv = jsonDecode(res.body) as Map<String, dynamic>;
+    final invoiceId = inv['id']?.toString();
+    final phone = (whatsappPhone ?? '').trim();
+    if (invoiceId != null && phone.isNotEmpty) {
+      final waRes = await http.post(
+        Uri.parse('$baseUrl/orders/invoices/$invoiceId/send-whatsapp/'),
+        headers: _headers,
+        body: jsonEncode({'phone': phone}),
+      );
+      return waRes.statusCode < 400;
+    }
+    return false;
+  }
 }
