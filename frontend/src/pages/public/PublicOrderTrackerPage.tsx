@@ -539,6 +539,20 @@ export const PublicOrderTrackerPage: React.FC = () => {
                 </div>
               </div>
 
+              {/* Live Kitchen Wait-Time Estimate */}
+              {typeof order.estimated_wait_minutes === "number" &&
+                order.estimated_wait_minutes > 0 &&
+                (order.status === "PLACED" || order.status === "PREPARING") && (
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-200 text-xs font-bold">
+                    <Clock className="h-3.5 w-3.5 text-[#FF6A00]" />
+                    <span>
+                      {lang === "TA"
+                        ? `சுமார் ${order.estimated_wait_minutes} நிமிடங்களில் தயாராகும்`
+                        : `Est. ready in ~${order.estimated_wait_minutes} mins`}
+                    </span>
+                  </div>
+                )}
+
               {/* Big Counter Token Banner (1.5) */}
               {order.token_number !== null && (
                 <div

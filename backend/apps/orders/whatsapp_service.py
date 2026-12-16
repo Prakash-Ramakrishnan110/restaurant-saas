@@ -456,3 +456,36 @@ def send_whatsapp_table_reservation(
         body_parameters=body_params,
         header_components=header_components,
     )
+
+
+def send_whatsapp_text(*, phone: str, message: str) -> dict[str, Any]:
+    """Send a plain-text WhatsApp message within an open 24h customer-service window."""
+    if not is_whatsapp_configured():
+        return {"sent": False, "reason": "WHATSAPP_NOT_CONFIGURED"}
+
+    to_phone = normalize_whatsapp_phone(phone)
+    token = (getattr(settings, "WHATSAPP_ACCESS_TOKEN", "") or "").strip()
+    phone_id = (getattr(settings, "WHATSAPP_PHONE_NUMBER_ID", "") or "").strip()
+    url = f"https://graph.facebook.com/v22.0/{phone_id}/messages"
+    payload = {
+        "messaging_product": "whatsapp",
+        "to": to_phone,
+        "type": "text",
+        "text": {"body": message[:4000]},
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {token}",
+            "Content-Type": "application/json",
+        },
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            body = json.loads(resp.read().decode("utf-8"))
+        return {"sent": True, "response": body}
+    except Exception as exc:
+        logger.warning("WhatsApp text send failed: %s", exc)
+        return {"sent": False, "reason": str(exc)}

@@ -2742,3 +2742,95 @@ class WaiterActivityView(APIView):
             key=lambda r: (-r["active_tables_count"], -r["today_orders_count"], r["name"].lower())
         )
         return Response({"waiters": results}, status=status.HTTP_200_OK)
+
+
+class DailyClosingWhatsAppView(APIView):
+    """Build and optionally send today's Owner Daily Closing Summary via WhatsApp."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request: Request) -> Response:
+        from django.db.models import Count, Sum
+        from apps.orders.whatsapp_service import is_whatsapp_configured, normalize_whatsapp_phone, send_whatsapp_text
+
+        tenant = getattr(request, "tenant", None)
+        membership = getattr(request, "membership", None)
+        role = str(getattr(membership, "role", "") or "").upper()
+        if not tenant or role not in {"OWNER", "BRANCH_MANAGER"}:
+            raise PermissionDenied("Only Owners and Branch Managers can send closing summaries.")
+
+        branch_id = request.data.get("branch_id") or request.headers.get("X-Branch-ID")
+        today = timezone.localdate()
+
+        inv_qs = BillInvoice.objects.filter(
+            tenant=tenant,
+            is_settled=True,
+            created_at__date=today,
+        )
+        ord_qs = Order.objects.filter(tenant=tenant, placed_at__date=today)
+        if branch_id:
+            inv_qs = inv_qs.filter(branch_id=branch_id)
+            ord_qs = ord_qs.filter(branch_id=branch_id)
+
+        totals = inv_qs.aggregate(
+            total_paise=Sum("total_paise"),
+            bill_count=Count("id"),
+        )
+        total_paise = int(totals.get("total_paise") or 0)
+        bill_count = int(totals.get("bill_count") or 0)
+
+        method_rows = inv_qs.values("payment_method").annotate(amt=Sum("total_paise"))
+        method_map = {str(r["payment_method"] or "CASH").upper(): int(r["amt"] or 0) for r in method_rows}
+        cash_paise = method_map.get("CASH", 0)
+        upi_paise = method_map.get("UPI", 0)
+        card_paise = method_map.get("CARD", 0)
+
+        unpaid_count = ord_qs.exclude(
+            status__in=[OrderStatus.CANCELLED, OrderStatus.COMPLETED]
+        ).exclude(payment_status=OrderPaymentStatus.PAID).count()
+        cancelled_count = ord_qs.filter(status=OrderStatus.CANCELLED).count()
+
+        top_items = (
+            OrderItem.objects.filter(order__in=ord_qs.exclude(status=OrderStatus.CANCELLED))
+            .values("item_name")
+            .annotate(qty=Sum("quantity"))
+            .order_by("-qty")[:3]
+        )
+        top_lines = [
+            f"  {idx + 1}. {it['item_name']} ({int(it['qty'] or 0)})"
+            for idx, it in enumerate(top_items)
+        ]
+
+        venue_name = getattr(tenant, "name", None) or "ServeMyFood"
+        summary_lines = [
+            f"📊 *{venue_name} — Daily Closing ({today.strftime('%d %b %Y')})*",
+            f"💰 Total Sales: ₹{total_paise / 100:,.2f} ({bill_count} bills)",
+            f"💵 Cash: ₹{cash_paise / 100:,.2f} | 📱 UPI: ₹{upi_paise / 100:,.2f} | 💳 Card: ₹{card_paise / 100:,.2f}",
+            f"⏳ Unpaid/Open: {unpaid_count} | ❌ Cancelled: {cancelled_count}",
+        ]
+        if top_lines:
+            summary_lines.append("🔥 *Top Dishes:*")
+            summary_lines.extend(top_lines)
+        summary_text = "\n".join(summary_lines)
+
+        raw_phone = str(request.data.get("phone") or "").strip()
+        whatsapp_sent = False
+        whatsapp_url = ""
+        if raw_phone:
+            digits = normalize_whatsapp_phone(raw_phone)
+            from urllib.parse import quote
+            whatsapp_url = f"https://wa.me/{digits}?text={quote(summary_text)}"
+            if is_whatsapp_configured():
+                res = send_whatsapp_text(phone=raw_phone, message=summary_text)
+                whatsapp_sent = bool(res.get("sent"))
+
+        return Response(
+            {
+                "summary_text": summary_text,
+                "whatsapp_sent": whatsapp_sent,
+                "whatsapp_url": whatsapp_url,
+                "total_paise": total_paise,
+                "bill_count": bill_count,
+            },
+            status=status.HTTP_200_OK,
+        )

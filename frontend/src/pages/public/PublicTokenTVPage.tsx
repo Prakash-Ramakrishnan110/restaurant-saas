@@ -463,17 +463,23 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.ready_tokens.length === 0 ? (
-              <div className="py-8 flex-1 flex flex-col items-center justify-center text-center gap-3">
-                <div className="relative flex items-center justify-center">
-                  <span className="absolute inline-flex h-20 w-20 rounded-full bg-emerald-400/20 animate-ping" />
+              <div className="py-4 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
+                <div className="relative flex flex-col items-center">
+                  <span className="absolute -top-2 -right-2 z-10 inline-flex h-8 w-8 rounded-full bg-emerald-500 text-white items-center justify-center shadow-md">
+                    <Bell className="h-4 w-4 tv-bell-ring" />
+                  </span>
                   <div
-                    className={`relative w-16 h-16 rounded-2xl flex items-center justify-center ${
+                    className={`rounded-2xl overflow-hidden border p-1.5 ${
                       darkMode
-                        ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                        : "bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-sm"
+                        ? "bg-white border-emerald-500/35 shadow-lg shadow-emerald-500/10"
+                        : "bg-white border-emerald-200/80 shadow-sm"
                     }`}
                   >
-                    <Bell className="h-8 w-8 tv-bell-ring" />
+                    <img
+                      src="/illustrations/food-ready.jpg"
+                      alt="Fresh dishes ready for pickup"
+                      className="h-28 sm:h-32 w-auto object-contain rounded-xl"
+                    />
                   </div>
                 </div>
                 <p
@@ -522,6 +528,12 @@ export const PublicTokenTVPage: React.FC = () => {
                 >
                   <Clock className="h-6 w-6 text-[#FF6A00]" />
                   <span>{t.preparingTitle}</span>
+                  {(data?.preparing_tokens.length || 0) > 0 && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-extrabold bg-[#FF6A00]/15 text-[#FF6A00]">
+                      <Flame className="h-3.5 w-3.5 animate-pulse" />
+                      ~{data?.estimated_wait_minutes || 10} min
+                    </span>
+                  )}
                 </h2>
                 <span
                   className={`px-3.5 py-1 rounded-full text-sm font-black ${

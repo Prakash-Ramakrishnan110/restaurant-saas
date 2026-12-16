@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import { TrendingUp, Calendar, RefreshCw, GitBranch } from "lucide-react";
+import { TrendingUp, Calendar, RefreshCw, GitBranch, MessageSquare } from "lucide-react";
+import { apiClient } from "../../api/client";
 import { Button } from "../../components/ui/button";
 import {
   Card,
@@ -28,6 +29,10 @@ export const SalesReportsPage: React.FC = () => {
   const [endDate, setEndDate] = useState<string>(() => new Date().toISOString().split("T")[0]);
   const [isLoading, setIsLoading] = useState(true);
   const [report, setReport] = useState<RangeReportResponse | null>(null);
+  const [waOpen, setWaOpen] = useState(false);
+  const [waPhone, setWaPhone] = useState("");
+  const [waBusy, setWaBusy] = useState(false);
+  const [waMsg, setWaMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const fetchReport = async (start: string, end: string) => {
@@ -81,6 +86,33 @@ export const SalesReportsPage: React.FC = () => {
     }
   };
 
+  const handleSendClosingWhatsApp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!waPhone.trim()) return;
+    setWaBusy(true);
+    setWaMsg(null);
+    try {
+      const { data } = await apiClient.post<{
+        summary_text: string;
+        whatsapp_sent: boolean;
+        whatsapp_url: string;
+      }>("/orders/closing-whatsapp/", {
+        phone: waPhone.trim(),
+        branch_id: !isAllBranches && activeBranchId ? activeBranchId : undefined,
+      });
+      if (data.whatsapp_sent) {
+        setWaMsg("Daily closing summary sent to WhatsApp!");
+      } else if (data.whatsapp_url) {
+        window.open(data.whatsapp_url, "_blank", "noopener,noreferrer");
+        setWaMsg("Opened WhatsApp with today's closing summary.");
+      }
+    } catch (err: any) {
+      setWaMsg(err?.response?.data?.detail || "Could not send closing summary.");
+    } finally {
+      setWaBusy(false);
+    }
+  };
+
   return (
     <div className="space-y-6">
       {/* Top Header & Sub-navigation */}
@@ -96,8 +128,19 @@ export const SalesReportsPage: React.FC = () => {
           </p>
         </div>
 
-        {/* Tab Pills */}
-        <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
+        {/* Tab Pills + Closing WhatsApp Action */}
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => setWaOpen((v) => !v)}
+            className="h-9 text-xs font-bold border-emerald-300 text-emerald-700 hover:bg-emerald-50"
+          >
+            <MessageSquare className="w-3.5 h-3.5 mr-1.5" />
+            Owner Closing WhatsApp
+          </Button>
+          <div className="flex items-center gap-2 bg-muted p-1 rounded-lg">
           <Link
             to="/reports/sales"
             className="px-3 py-1.5 text-xs font-bold rounded-md bg-background text-foreground shadow-sm"
@@ -117,7 +160,34 @@ export const SalesReportsPage: React.FC = () => {
             Payments
           </Link>
         </div>
+        </div>
       </div>
+
+      {waOpen && (
+        <Card className="border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/20">
+          <CardContent className="p-4">
+            <form onSubmit={handleSendClosingWhatsApp} className="flex flex-col sm:flex-row sm:items-center gap-3">
+              <div className="flex-1">
+                <p className="text-xs font-bold text-foreground">
+                  Send Today&apos;s Owner Closing Summary (Sales, Cash vs UPI, Top 3 Dishes)
+                </p>
+                {waMsg && <p className="text-xs font-semibold text-emerald-700 mt-1">{waMsg}</p>}
+              </div>
+              <input
+                type="tel"
+                required
+                value={waPhone}
+                onChange={(e) => setWaPhone(e.target.value)}
+                placeholder="Owner WhatsApp (e.g. 9876543210)"
+                className="h-9 px-3 rounded-lg border border-input bg-background text-xs w-full sm:w-56"
+              />
+              <Button type="submit" size="sm" disabled={waBusy} className="h-9 text-xs bg-emerald-600 hover:bg-emerald-700 text-white">
+                {waBusy ? "Sending..." : "Send Summary"}
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+      )}
 
       {/* Date Range Selector Bar */}
       <Card>

@@ -308,6 +308,24 @@ export const PublicQRPage: React.FC = () => {
     return map;
   }, [menu]);
 
+  const upsellItems = useMemo(() => {
+    if (!menu || cart.items.length === 0) return [];
+    const inCart = new Set(cart.items.map((c) => c.menu_item_id));
+    const addonKeywords = /(beverage|drink|coffee|tea|chai|juice|shake|lassi|dessert|sweet|ice|side|snack|starter|papad|addon|add-on)/i;
+    const candidates: Array<{ item: PublicMenuItem; score: number }> = [];
+    menu.categories.forEach((cat) => {
+      const catBoost = addonKeywords.test(cat.name) ? 2 : 0;
+      cat.items.forEach((it) => {
+        if (!it.is_available || inCart.has(it.id)) return;
+        const itemBoost = addonKeywords.test(it.name) ? 2 : 0;
+        const priceBoost = it.price_paise <= 15000 ? 1 : 0;
+        candidates.push({ item: it, score: catBoost + itemBoost + priceBoost });
+      });
+    });
+    candidates.sort((a, b) => b.score - a.score || a.item.price_paise - b.item.price_paise);
+    return candidates.slice(0, 3).map((c) => c.item);
+  }, [menu, cart.items]);
+
   const computeCartLinePaise = useCallback(
     (line: StoredCartItem): number => {
       const item = itemLookup.get(line.menu_item_id);
@@ -1839,6 +1857,38 @@ export const PublicQRPage: React.FC = () => {
                     >
                       {copy.parcel}
                     </button>
+                  </div>
+                </div>
+              )}
+
+              {upsellItems.length > 0 && (
+                <div className="pt-2 space-y-2">
+                  <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
+                    {lang === "TA" ? "உணவுடன் சேர்த்து ஆர்டர் செய்யுங்கள்" : "Complete your meal"}
+                  </p>
+                  <div className="flex gap-2.5 overflow-x-auto pb-1">
+                    {upsellItems.map((u) => (
+                      <div
+                        key={u.id}
+                        className="shrink-0 w-44 rounded-xl border border-border bg-muted/30 p-2.5 flex flex-col justify-between gap-2"
+                      >
+                        <div>
+                          <div className="text-xs font-bold text-foreground line-clamp-1">
+                            {u.name}
+                          </div>
+                          <div className="text-xs font-extrabold text-[#FF6A00] mt-0.5">
+                            {formatRupees(u.price_paise)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleQuickAdd(u)}
+                          className="w-full min-h-[34px] rounded-lg bg-[#0B1F3B] text-white text-xs font-bold hover:opacity-90 transition-opacity"
+                        >
+                          + {copy.addToCart}
+                        </button>
+                      </div>
+                    ))}
                   </div>
                 </div>
               )}

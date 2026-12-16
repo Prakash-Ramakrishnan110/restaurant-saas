@@ -210,6 +210,7 @@ export interface PublicOrderTrackerResponse {
   rejected_reason: string;
   show_bill?: boolean;
   total_paise: number;
+  estimated_wait_minutes?: number;
   next_visit_offer_enabled?: boolean;
   next_visit_offer_text?: string;
   next_visit_coupon?: NextVisitCouponData | null;
@@ -257,6 +258,7 @@ export interface PublicOrderReceiptResponse {
   sgst_paise?: number;
   tax_paise?: number;
   total_paise: number;
+  estimated_wait_minutes?: number;
   items: PublicOrderReceiptItem[];
 }
 
@@ -290,6 +292,7 @@ export interface PublicTokenTVResponse {
   now_calling: PublicTokenTVTokenItem | null;
   ready_tokens: PublicTokenTVTokenItem[];
   preparing_tokens: PublicTokenTVTokenItem[];
+  estimated_wait_minutes?: number;
   menu_showcase?: PublicTokenTVMenuItem[];
 }
 

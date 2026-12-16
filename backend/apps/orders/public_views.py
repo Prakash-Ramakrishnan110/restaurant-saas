@@ -942,6 +942,7 @@ class PublicOrderTrackerView(APIView):
                     "rejected_reason": serializers.CharField(),
                     "show_bill": serializers.BooleanField(),
                     "total_paise": serializers.IntegerField(),
+                    "estimated_wait_minutes": serializers.IntegerField(),
                     "placed_at": serializers.CharField(allow_null=True),
                     "ready_at": serializers.CharField(allow_null=True),
                     "served_at": serializers.CharField(allow_null=True),
@@ -981,6 +982,14 @@ class PublicOrderTrackerView(APIView):
             False if loyalty_payload.get("loyalty_program_active") else offer_enabled
         )
 
+        estimated_wait_minutes = 0
+        if order.status in {OrderStatus.PLACED, OrderStatus.PREPARING}:
+            active_q = Order.objects.filter(
+                branch=order.branch,
+                status__in=[OrderStatus.PLACED, OrderStatus.PREPARING],
+            ).count()
+            estimated_wait_minutes = max(5, min(45, 5 + max(0, active_q - 1) * 4))
+
         return Response(
             {
                 "display_name": display_name,
@@ -998,6 +1007,7 @@ class PublicOrderTrackerView(APIView):
                 "rejected_reason": order.rejected_reason,
                 "show_bill": show_bill,
                 "total_paise": order.total_paise,
+                "estimated_wait_minutes": estimated_wait_minutes,
                 "next_visit_offer_enabled": effective_offer_enabled,
                 "next_visit_offer_text": offer_text,
                 "next_visit_coupon": coupon_payload,
@@ -1789,6 +1799,7 @@ class PublicTokenTVView(APIView):
                     "now_calling": now_calling,
                     "ready_tokens": ready_list[:24],
                     "preparing_tokens": preparing_list[:24],
+                    "estimated_wait_minutes": max(5, min(45, 5 + len(preparing_list) * 4)) if preparing_list else 5,
                     "menu_showcase": menu_showcase,
                 },
                 status=status.HTTP_200_OK,
