@@ -373,9 +373,14 @@ class ApiService {
     return qrData;
   }
 
-  Future<void> settleTableUpi(String sessionId, int amountPaise, String? reference) async {
+  Future<bool> settleTableUpi(
+    String sessionId,
+    int amountPaise,
+    String? reference, {
+    String? whatsappPhone,
+  }) async {
     final res = await http.post(
-      Uri.parse('$baseUrl/orders/billing/$sessionId/settle/'),
+      Uri.parse('$baseUrl/orders/billing/session/$sessionId/settle/'),
       headers: _headers,
       body: jsonEncode({
         'payment_method': 'UPI',
@@ -384,5 +389,17 @@ class ApiService {
       }),
     );
     if (res.statusCode >= 400) throw Exception('Settlement failed (${res.statusCode})');
+    final inv = jsonDecode(res.body) as Map<String, dynamic>;
+    final invoiceId = inv['id']?.toString();
+    final phone = (whatsappPhone ?? '').trim();
+    if (invoiceId != null && phone.isNotEmpty) {
+      final waRes = await http.post(
+        Uri.parse('$baseUrl/orders/invoices/$invoiceId/send-whatsapp/'),
+        headers: _headers,
+        body: jsonEncode({'phone': phone}),
+      );
+      return waRes.statusCode < 400;
+    }
+    return false;
   }
 }

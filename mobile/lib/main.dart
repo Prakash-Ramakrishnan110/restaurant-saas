@@ -260,6 +260,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
   final Map<String, int> _cart = {};
   final Map<String, String> _cartNotes = {};
   String _menuSearch = '';
+  String _unpaidFilter = 'ALL'; // ALL | QR | WAITER
   bool _submittingOrder = false;
   int _lastReadyCount = 0;
   int _lastRequestCount = 0;
@@ -356,6 +357,203 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
         _offlineQueueCount = qCount;
       });
     }
+  }
+
+  Future<void> _openUpiQrForTable(String tableId, String tableLabel) async {
+    final qrData = await widget.api.getTableUpiQr(tableId);
+    if (!mounted) return;
+    if (qrData == null || qrData['upi_enabled'] != true || (qrData['upi_uri'] ?? '').toString().isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Business UPI QR is not enabled for this branch.')),
+      );
+      return;
+    }
+    final refCtrl = TextEditingController();
+    final phoneCtrl = TextEditingController(
+      text: (qrData['customer_phone'] ?? '').toString(),
+    );
+    final amtPaise = (qrData['amount_paise'] as int?) ?? 0;
+    final reqRef = qrData['require_upi_reference'] == true;
+    showDialog(
+      context: context,
+      builder: (qCtx) => Dialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: double.infinity,
+              color: AppColors.primaryNavy,
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      color: AppColors.brandOrange,
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy, size: 20),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'BharatUPI Pay',
+                          style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          '${qrData['label'] ?? tableLabel}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Color(0xFFCBD5E1), fontSize: 12),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.all(18),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    '₹${(amtPaise / 100).toStringAsFixed(2)}',
+                    style: const TextStyle(
+                      fontSize: 28,
+                      fontWeight: FontWeight.w900,
+                      color: AppColors.primaryNavy,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border, width: 1.5),
+                    ),
+                    child: QrImageView(data: qrData['upi_uri'].toString(), size: 185),
+                  ),
+                  const SizedBox(height: 8),
+                  const Text(
+                    'Scan with GPay, PhonePe, Paytm, BHIM',
+                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: AppColors.secondaryText),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    '${qrData['upi_id']}',
+                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: AppColors.primaryText),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: refCtrl,
+                    decoration: InputDecoration(
+                      labelText: reqRef ? '12-digit UPI Ref *' : 'UPI Ref (optional)',
+                      border: const OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: phoneCtrl,
+                    keyboardType: TextInputType.phone,
+                    decoration: const InputDecoration(
+                      labelText: 'Guest WhatsApp (auto-send bill)',
+                      hintText: '10-digit mobile (optional)',
+                      border: OutlineInputBorder(),
+                      isDense: true,
+                    ),
+                  ),
+                  const SizedBox(height: 14),
+                  SizedBox(
+                    width: double.infinity,
+                    height: 48,
+                    child: FilledButton(
+                      onPressed: () async {
+                        try {
+                          final waSent = await widget.api.settleTableUpi(
+                            qrData['session_id'].toString(),
+                            amtPaise,
+                            refCtrl.text,
+                            whatsappPhone: phoneCtrl.text,
+                          );
+                          if (!mounted) return;
+                          Navigator.pop(qCtx);
+                          await _refresh();
+                          if (!mounted) return;
+                          showDialog(
+                            context: context,
+                            builder: (pCtx) => Dialog(
+                              backgroundColor: Colors.white,
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                              child: Padding(
+                                padding: const EdgeInsets.all(24),
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const Icon(Icons.check_circle_rounded, color: AppColors.success, size: 58),
+                                    const SizedBox(height: 12),
+                                    const Text(
+                                      'Payment Completed',
+                                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: AppColors.primaryNavy),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Text(
+                                      '₹${(amtPaise / 100).toStringAsFixed(2)} received via UPI\n${qrData['label'] ?? tableLabel} is now free${waSent ? '\nWhatsApp bill sent!' : ''}',
+                                      textAlign: TextAlign.center,
+                                      style: const TextStyle(color: AppColors.secondaryText, fontSize: 13),
+                                    ),
+                                    const SizedBox(height: 18),
+                                    SizedBox(
+                                      width: double.infinity,
+                                      height: 46,
+                                      child: FilledButton(
+                                        onPressed: () => Navigator.pop(pCtx),
+                                        style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                        child: const Text(
+                                          'Done',
+                                          style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          );
+                        } catch (e) {
+                          if (!mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text(e.toString()), backgroundColor: AppColors.error),
+                          );
+                        }
+                      },
+                      style: FilledButton.styleFrom(
+                        backgroundColor: AppColors.success,
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      child: const Text('Confirm Paid', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () => Navigator.pop(qCtx),
+                    child: const Text('Close'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -785,6 +983,135 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                               ),
                             );
                           },
+                        );
+                      },
+                    ),
+            ),
+          ],
+        );
+      }
+
+      if (_subPage == 'unpaid') {
+        final unpaidOrders = _orders.where((o) {
+          final st = (o['status'] ?? '').toString().toUpperCase();
+          final pay = (o['payment_status'] ?? '').toString().toUpperCase();
+          if (st == 'BILLED' || st == 'CANCELLED' || pay == 'PAID') return false;
+          final isQr = o['is_qr_order'] == true ||
+              (o['order_source'] ?? '').toString().toUpperCase() == 'QR';
+          if (_unpaidFilter == 'QR') return isQr;
+          if (_unpaidFilter == 'WAITER') return !isQr;
+          return true;
+        }).toList();
+
+        return Column(
+          children: [
+            WaiterPageHeader(
+              title: 'Pending Payments (${unpaidOrders.length})',
+              onBack: () => setState(() => _subPage = 'dashboard'),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              child: Row(
+                children: ['ALL', 'QR', 'WAITER'].map((f) {
+                  final selected = _unpaidFilter == f;
+                  final label = f == 'ALL' ? 'All' : (f == 'QR' ? 'QR Orders' : 'Waiter Orders');
+                  return Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: ChoiceChip(
+                      label: Text(label),
+                      selected: selected,
+                      selectedColor: AppColors.brandOrange,
+                      onSelected: (_) => setState(() => _unpaidFilter = f),
+                    ),
+                  );
+                }).toList(),
+              ),
+            ),
+            Expanded(
+              child: unpaidOrders.isEmpty
+                  ? const EmptyStateWidget(
+                      icon: Icons.check_circle_outline_rounded,
+                      title: 'No pending payments',
+                      subtitle: 'All QR and Waiter orders are paid.',
+                    )
+                  : ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: unpaidOrders.length,
+                      itemBuilder: (_, i) {
+                        final o = unpaidOrders[i] as Map<String, dynamic>;
+                        final isQr = o['is_qr_order'] == true ||
+                            (o['order_source'] ?? '').toString().toUpperCase() == 'QR';
+                        final totalPaise = (o['total_paise'] as int?) ?? 0;
+                        final tableLabel = (o['table_label'] ?? 'Token #${o['token_number'] ?? '--'}').toString();
+                        final tableId = o['table_id']?.toString();
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 10),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    Text(tableLabel, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                    StatusBadge(
+                                      label: isQr ? 'QR Order' : 'Waiter Order',
+                                      color: isQr ? AppColors.reservedPurple : AppColors.brandOrange,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${o['order_number'] ?? '#'} • ₹${(totalPaise / 100).toStringAsFixed(2)} • Unpaid',
+                                  style: const TextStyle(color: AppColors.secondaryText, fontSize: 13, fontWeight: FontWeight.w600),
+                                ),
+                                if (tableId != null && tableId.isNotEmpty) ...[
+                                  const SizedBox(height: 10),
+                                  Row(
+                                    children: [
+                                      Expanded(
+                                        child: SizedBox(
+                                          height: 42,
+                                          child: OutlinedButton.icon(
+                                            onPressed: () async {
+                                              try {
+                                                await widget.api.requestBill(tableId, tableLabel);
+                                                if (!mounted) return;
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text('Bill requested for $tableLabel')),
+                                                );
+                                                await _refresh();
+                                              } catch (e) {
+                                                if (!mounted) return;
+                                                ScaffoldMessenger.of(context).showSnackBar(
+                                                  SnackBar(content: Text(e.toString())),
+                                                );
+                                              }
+                                            },
+                                            icon: const Icon(Icons.receipt_long_rounded, size: 17),
+                                            label: const Text('Bill', style: TextStyle(fontSize: 13)),
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      Expanded(
+                                        child: SizedBox(
+                                          height: 42,
+                                          child: FilledButton.icon(
+                                            onPressed: () => _openUpiQrForTable(tableId, tableLabel),
+                                            style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                                            icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
+                                            label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
                         );
                       },
                     ),
@@ -1313,6 +1640,11 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                 label: 'Menu',
                 icon: Icons.restaurant_menu_rounded,
                 onTap: () => setState(() => _subPage = 'menu'),
+              ),
+              QuickActionCard(
+                label: 'Unpaid Bills',
+                icon: Icons.payments_outlined,
+                onTap: () => setState(() => _subPage = 'unpaid'),
               ),
             ],
           ),
