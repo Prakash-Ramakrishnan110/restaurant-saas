@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from "react";
+import QRCode from "qrcode";
 import { useSearchParams, useNavigate } from "react-router-dom";
 import {
   Receipt,
@@ -144,6 +145,8 @@ export const BillingPage: React.FC = () => {
   const [nativeUpiQrOpen, setNativeUpiQrOpen] = useState<boolean>(false);
   const [nativeUpiUri, setNativeUpiUri] = useState<string>("");
   const [nativeRequireUpiRef, setNativeRequireUpiRef] = useState<boolean>(true);
+  const [desktopUpiQrImg, setDesktopUpiQrImg] = useState<string>("");
+  const [desktopUpiId, setDesktopUpiId] = useState<string>("");
   const [nativeRefreshing, setNativeRefreshing] = useState<boolean>(false);
   const [selectedItemIndices, setSelectedItemIndices] = useState<number[]>([]);
   const [mergeTargetSessionId, setMergeTargetSessionId] = useState<string>("");
@@ -433,6 +436,77 @@ export const BillingPage: React.FC = () => {
     }
   };
 
+  useEffect(() => {
+    let cancelled = false;
+    const syncUpiQr = async () => {
+      if (paymentMethod !== "UPI" || !billData || (!selectedOrderId && !selectedSessionId)) {
+        setDesktopUpiQrImg("");
+        setDesktopUpiId("");
+        return;
+      }
+      try {
+        let endpoint = "";
+        if (selectedOrderId) {
+          endpoint = `/orders/${selectedOrderId}/upi-qr/`;
+        } else {
+          const tableObj = branchTables.find(
+            (t) =>
+              t.label === billData.table_label ||
+              `Table ${t.label}` === billData.table_label
+          );
+          if (tableObj?.id) {
+            endpoint = `/tables/${tableObj.id}/upi-qr/`;
+          }
+        }
+        if (!endpoint) return;
+        const res = await apiClient.get<{
+          upi_enabled?: boolean;
+          upi_uri?: string;
+          upi_vpa?: string;
+          upi_id?: string;
+          amount_paise?: number;
+          label?: string;
+        }>(endpoint);
+        if (cancelled) return;
+        const uri = res.data?.upi_uri || "";
+        const vpa = res.data?.upi_vpa || res.data?.upi_id || "";
+        setDesktopUpiId(vpa);
+        if (uri) {
+          const dataUrl = await QRCode.toDataURL(uri, { width: 220, margin: 1 });
+          if (!cancelled) setDesktopUpiQrImg(dataUrl);
+          try {
+            const ch = new BroadcastChannel("smf_customer_qr");
+            ch.postMessage({
+              status: "pending",
+              venueName: activeTenant?.tenant_name || "ServeMyFood",
+              label:
+                res.data?.label ||
+                (selectedOrderId ? billData.table_label : `Table ${billData.table_label}`),
+              amountPaise: res.data?.amount_paise || grandTotalPaise,
+              upiUri: uri,
+              upiId: vpa,
+            });
+            ch.close();
+          } catch {
+            // ignore BroadcastChannel errors
+          }
+        } else {
+          setDesktopUpiQrImg("");
+        }
+      } catch {
+        if (!cancelled) {
+          setDesktopUpiQrImg("");
+          setDesktopUpiId("");
+        }
+      }
+    };
+    void syncUpiQr();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paymentMethod, selectedOrderId, selectedSessionId, billData?.table_label, grandTotalPaise]);
+
   const handleSettle = async () => {
     if ((!selectedSessionId && !selectedOrderId) || !billData) return;
     setSettling(true);
@@ -498,6 +572,15 @@ export const BillingPage: React.FC = () => {
           .filter((r) => billData.table_label && r.table_label === billData.table_label)
           .map((r) => ordersApi.resolveServiceRequest(r.id).catch(() => null))
       );
+      if (paymentMethod === "UPI") {
+        try {
+          const ch = new BroadcastChannel("smf_customer_qr");
+          ch.postMessage({ status: "paid", amountPaise: grandTotalPaise });
+          ch.close();
+        } catch {
+          // ignore BroadcastChannel errors
+        }
+      }
       if (selectedSessionId) {
         resumeBillingSession(activeTenant?.tenant_id, selectedSessionId);
       }
@@ -1590,6 +1673,33 @@ export const BillingPage: React.FC = () => {
                     );
                   })}
                 </div>
+
+                {/* UPI QR Preview Box */}
+                {paymentMethod === "UPI" && (
+                  <div className="p-3.5 rounded-lg border border-border bg-muted/20 flex flex-col items-center text-center gap-2">
+                    {desktopUpiQrImg ? (
+                      <>
+                        <img
+                          src={desktopUpiQrImg}
+                          alt="UPI Payment QR"
+                          className="w-40 h-40 rounded-xl bg-white p-1.5 border border-border"
+                        />
+                        {desktopUpiId && (
+                          <span className="text-xs font-mono font-semibold text-muted-foreground">
+                            {desktopUpiId}
+                          </span>
+                        )}
+                        <span className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+                          Synced to Customer Display • {formatRupees(grandTotalPaise)}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-xs text-muted-foreground">
+                        Enable Business UPI ID in Branch Settings to show exact-amount QR.
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {/* Cash Tender Calculation */}
                 {paymentMethod === "CASH" && (
