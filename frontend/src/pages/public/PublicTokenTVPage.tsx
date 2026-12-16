@@ -463,32 +463,23 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.ready_tokens.length === 0 ? (
-              <div className="py-4 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
-                <div className="relative flex flex-col items-center">
-                  <span className="absolute -top-2 -right-2 z-10 inline-flex h-8 w-8 rounded-full bg-emerald-500 text-white items-center justify-center shadow-md">
-                    <Bell className="h-4 w-4 tv-bell-ring" />
-                  </span>
-                  <div
-                    className={`rounded-2xl overflow-hidden border p-1.5 ${
-                      darkMode
-                        ? "bg-white border-emerald-500/35 shadow-lg shadow-emerald-500/10"
-                        : "bg-white border-emerald-200/80 shadow-sm"
-                    }`}
-                  >
-                    <img
-                      src="/illustrations/food-ready.jpg"
-                      alt="Fresh dishes ready for pickup"
-                      className="h-28 sm:h-32 w-auto object-contain rounded-xl"
-                    />
-                  </div>
+              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-emerald-500/25">
+                <video
+                  src="/illustrations/prepration.mp4"
+                  poster="/illustrations/food-ready.jpg"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
+                  <Bell className="h-4 w-4 text-emerald-400 tv-bell-ring" />
+                  <p className="text-sm sm:text-base font-extrabold text-white drop-shadow">
+                    {t.noneReady}
+                  </p>
                 </div>
-                <p
-                  className={`text-base sm:text-lg font-bold ${
-                    darkMode ? "text-slate-300" : "text-slate-600"
-                  }`}
-                >
-                  {t.noneReady}
-                </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -554,35 +545,23 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div className="py-4 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
-                <div className="relative flex flex-col items-center">
-                  {/* Rising animated steam wisps */}
-                  <div className="flex items-center gap-3 -mb-2 z-10 pointer-events-none">
-                    <span className="tv-steam-1 inline-block w-2 h-4 rounded-full bg-[#FF6A00]/45 blur-[1px]" />
-                    <span className="tv-steam-2 inline-block w-2.5 h-5 rounded-full bg-amber-400/55 blur-[1px]" />
-                    <span className="tv-steam-3 inline-block w-2 h-4 rounded-full bg-[#FF6A00]/45 blur-[1px]" />
-                  </div>
-                  <div
-                    className={`tv-chef-bob rounded-2xl overflow-hidden border p-1.5 ${
-                      darkMode
-                        ? "bg-white border-amber-500/30 shadow-lg shadow-amber-500/10"
-                        : "bg-white border-amber-200/80 shadow-sm"
-                    }`}
-                  >
-                    <img
-                      src="/illustrations/chef-preparing.jpg"
-                      alt="Chef preparing fresh food"
-                      className="h-28 sm:h-32 w-auto object-contain rounded-xl"
-                    />
-                  </div>
+              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25">
+                <video
+                  src="/illustrations/cooking.mp4"
+                  poster="/illustrations/chef-preparing.jpg"
+                  autoPlay
+                  loop
+                  muted
+                  playsInline
+                  preload="metadata"
+                  className="absolute inset-0 w-full h-full object-cover"
+                />
+                <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
+                  <Flame className="h-4 w-4 text-[#FF6A00] animate-pulse" />
+                  <p className="text-sm sm:text-base font-extrabold text-white drop-shadow">
+                    {t.nonePrep}
+                  </p>
                 </div>
-                <p
-                  className={`text-base sm:text-lg font-bold ${
-                    darkMode ? "text-slate-300" : "text-slate-600"
-                  }`}
-                >
-                  {t.nonePrep}
-                </p>
               </div>
             ) : (
               <div className="grid grid-cols-2 sm:grid-cols-3 xl:grid-cols-4 gap-4">
