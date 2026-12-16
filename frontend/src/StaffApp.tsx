@@ -70,6 +70,10 @@ const InvoicesHistoryPage = lazyNamed(
 const AccountPage = lazyNamed(() => import("./pages/settings/AccountPage"), "AccountPage");
 const KDSPage = lazyNamed(() => import("./pages/kds/KDSPage"), "KDSPage");
 const BillingPage = lazyNamed(() => import("./pages/billing/BillingPage"), "BillingPage");
+const CustomerQrDisplayPage = lazyNamed(
+  () => import("./pages/billing/CustomerQrDisplayPage"),
+  "CustomerQrDisplayPage"
+);
 const ShiftCloseoutPage = lazyNamed(
   () => import("./pages/billing/ShiftCloseoutPage"),
   "ShiftCloseoutPage"
@@ -416,6 +420,7 @@ export const StaffApp: React.FC = () => {
                     </ProtectedRoute>
                   }
                 />
+                <Route path="/customer-qr" element={<CustomerQrDisplayPage />} />
                 <Route
                   path="/orders/billing"
                   element={

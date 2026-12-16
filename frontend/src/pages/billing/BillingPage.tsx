@@ -738,6 +738,18 @@ export const BillingPage: React.FC = () => {
                   const res = await ordersApi.getTableSessionUpiQr(selectedSessionId);
                   setNativeUpiUri(res.data.upi_uri);
                   setNativeRequireUpiRef(res.data.require_upi_reference);
+                  try {
+                    const ch = new BroadcastChannel("smf_customer_qr");
+                    ch.postMessage({
+                      status: "pending",
+                      venueName: activeTenant?.tenant_name || "ServeMyFood",
+                      label: billData?.table_label ? `Table ${billData.table_label}` : "Bill Payment",
+                      amountPaise: res.data.amount_paise || grandTotalPaise,
+                      upiUri: res.data.upi_uri,
+                      upiId: res.data.upi_id,
+                    });
+                    ch.close();
+                  } catch {}
                 } catch {
                   setNativeUpiUri("");
                   setNativeRequireUpiRef(true);
@@ -831,6 +843,11 @@ export const BillingPage: React.FC = () => {
                     notes: "",
                   });
                   setNativeUpiQrOpen(false);
+                  try {
+                    const ch = new BroadcastChannel("smf_customer_qr");
+                    ch.postMessage({ status: "paid", amountPaise: grandTotalPaise });
+                    ch.close();
+                  } catch {}
                   setSettledInvoice(res.data);
                   setSelectedSessionId(null);
                   setBillData(null);
@@ -1151,6 +1168,17 @@ export const BillingPage: React.FC = () => {
                   Reservations
                 </Button>
               )}
+              <Button
+                variant="outline"
+                size="sm"
+                className="min-h-[36px] text-xs gap-1.5"
+                onClick={() =>
+                  window.open("/customer-qr", "smf_customer_qr_win", "width=460,height=680")
+                }
+              >
+                <QrCode className="w-3.5 h-3.5" />
+                Customer Display
+              </Button>
               <Button
                 variant="ghost"
                 size="sm"
