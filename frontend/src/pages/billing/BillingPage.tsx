@@ -448,15 +448,10 @@ export const BillingPage: React.FC = () => {
         let endpoint = "";
         if (selectedOrderId) {
           endpoint = `/orders/${selectedOrderId}/upi-qr/`;
-        } else {
-          const tableObj = branchTables.find(
-            (t) =>
-              t.label === billData.table_label ||
-              `Table ${t.label}` === billData.table_label
-          );
-          if (tableObj?.id) {
-            endpoint = `/tables/${tableObj.id}/upi-qr/`;
-          }
+        } else if (selectedSessionId) {
+          endpoint = `/table-sessions/${selectedSessionId}/upi-qr/${
+            selectedSeat !== null ? `?seat=${selectedSeat}` : ""
+          }`;
         }
         if (!endpoint) return;
         const res = await apiClient.get<{
