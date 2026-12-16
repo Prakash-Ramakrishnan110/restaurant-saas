@@ -588,6 +588,9 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                                 return;
                                               }
                                               final refCtrl = TextEditingController();
+                                              final phoneCtrl = TextEditingController(
+                                                text: (qrData['customer_phone'] ?? '').toString(),
+                                              );
                                               final amtPaise = (qrData['amount_paise'] as int?) ?? 0;
                                               final reqRef = qrData['require_upi_reference'] == true;
                                               showDialog(
@@ -677,6 +680,17 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                                                 isDense: true,
                                                               ),
                                                             ),
+                                                            const SizedBox(height: 10),
+                                                            TextField(
+                                                              controller: phoneCtrl,
+                                                              keyboardType: TextInputType.phone,
+                                                              decoration: const InputDecoration(
+                                                                labelText: 'Guest WhatsApp (auto-send bill)',
+                                                                hintText: '10-digit mobile (optional)',
+                                                                border: OutlineInputBorder(),
+                                                                isDense: true,
+                                                              ),
+                                                            ),
                                                             const SizedBox(height: 14),
                                                             SizedBox(
                                                               width: double.infinity,
@@ -684,10 +698,11 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                                               child: FilledButton(
                                                                 onPressed: () async {
                                                                   try {
-                                                                    await widget.api.settleTableUpi(
+                                                                    final waSent = await widget.api.settleTableUpi(
                                                                       qrData['session_id'].toString(),
                                                                       amtPaise,
                                                                       refCtrl.text,
+                                                                      whatsappPhone: phoneCtrl.text,
                                                                     );
                                                                     if (!mounted) return;
                                                                     Navigator.pop(qCtx);
@@ -711,7 +726,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                                                               ),
                                                                               const SizedBox(height: 6),
                                                                               Text(
-                                                                                '₹${(amtPaise / 100).toStringAsFixed(2)} received via UPI\n${qrData['label'] ?? t['label']} is now free',
+                                                                                '₹${(amtPaise / 100).toStringAsFixed(2)} received via UPI\n${qrData['label'] ?? t['label']} is now free${waSent ? '\nWhatsApp bill sent!' : ''}',
                                                                                 textAlign: TextAlign.center,
                                                                                 style: const TextStyle(color: AppColors.secondaryText, fontSize: 13),
                                                                               ),

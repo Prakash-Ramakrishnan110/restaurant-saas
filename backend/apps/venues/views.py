@@ -591,6 +591,15 @@ class TableSessionViewSet(
             if effective_upi
             else ""
         )
+        from apps.orders.models import Order
+
+        guest_phone = (
+            Order.objects.filter(table_session=session)
+            .exclude(guest_phone="")
+            .values_list("guest_phone", flat=True)
+            .first()
+            or ""
+        )
         return Response(
             {
                 "upi_enabled": bool(effective_upi),
@@ -598,6 +607,7 @@ class TableSessionViewSet(
                 "upi_id": effective_upi,
                 "amount_paise": amount_paise,
                 "label": label,
+                "customer_phone": guest_phone,
                 "require_upi_reference": bool(session.branch.require_upi_reference),
             }
         )
