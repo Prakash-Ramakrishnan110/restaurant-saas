@@ -410,12 +410,10 @@ class OrderViewSet(viewsets.ModelViewSet):
     @action(detail=True, methods=["get"], url_path="upi-qr")
     def upi_qr(self, request: Request, pk: str | None = None) -> Response:
         """Build server-authoritative UPI payment URI for a single counter/parcel order."""
-        from apps.orders.services import calculate_order_bill
         from apps.orders.upi_utils import build_upi_payment_uri
 
         order = self.get_object()
-        bill = calculate_order_bill(order)
-        amount_paise = int(bill.get("total_paise") or order.total_paise or 0)
+        amount_paise = int(order.total_paise or 0)
         label = (
             f"Token #{order.token_number}"
             if order.token_number
@@ -1324,12 +1322,10 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     @action(detail=True, methods=["get"], url_path="upi-qr")
     def upi_qr(self, request: Request, pk: str | None = None) -> Response:
         """Build server-authoritative UPI payment URI for a single counter/parcel order."""
-        from apps.orders.services import calculate_order_bill
         from apps.orders.upi_utils import build_upi_payment_uri
 
         order = self.get_object()
-        bill = calculate_order_bill(order)
-        amount_paise = int(bill.get("total_paise") or order.total_paise or 0)
+        amount_paise = int(order.total_paise or 0)
         label = (
             f"Token #{order.token_number}"
             if order.token_number
