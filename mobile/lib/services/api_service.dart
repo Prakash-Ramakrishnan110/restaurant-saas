@@ -373,6 +373,17 @@ class ApiService {
     return qrData;
   }
 
+  Future<Map<String, dynamic>?> getSessionBill(String sessionId) async {
+    final res = await http.get(
+      Uri.parse('$baseUrl/orders/billing/session/$sessionId/'),
+      headers: _headers,
+    );
+    if (res.statusCode == 200) {
+      return jsonDecode(res.body) as Map<String, dynamic>;
+    }
+    return null;
+  }
+
   Future<bool> settleTableUpi(
     String sessionId,
     int amountPaise,

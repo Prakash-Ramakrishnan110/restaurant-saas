@@ -382,6 +382,129 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
     return null;
   }
 
+  Future<void> _openBillSheetForTable(
+    String tableId,
+    String tableLabel, {
+    Map<String, dynamic>? order,
+  }) async {
+    final qrData = await widget.api.getTableUpiQr(tableId);
+    if (!mounted) return;
+    final sessionId = (qrData?['session_id'] ?? order?['table_session_id'] ?? '').toString();
+    Map<String, dynamic>? billData;
+    if (sessionId.isNotEmpty) {
+      billData = await widget.api.getSessionBill(sessionId);
+      if (!mounted) return;
+    }
+
+    final totalPaise = (billData?['total_paise'] as int?) ??
+        (qrData?['amount_paise'] as int?) ??
+        (order?['total_paise'] as int?) ??
+        0;
+    final subtotalPaise = (billData?['subtotal_paise'] as int?) ?? totalPaise;
+    final taxPaise = (billData?['tax_paise'] as int?) ?? 0;
+    final upiEnabled = qrData?['upi_enabled'] == true && (qrData?['upi_uri'] ?? '').toString().isNotEmpty;
+    final items = (billData?['items'] as List?) ?? (order?['items'] as List?) ?? [];
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      builder: (ctx) => Padding(
+        padding: const EdgeInsets.fromLTRB(20, 20, 20, 24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Text(
+                    'Bill • $tableLabel',
+                    style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                  ),
+                ),
+                Text(
+                  '₹${(totalPaise / 100).toStringAsFixed(2)}',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: AppColors.primaryNavy),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Subtotal ₹${(subtotalPaise / 100).toStringAsFixed(2)} • Tax ₹${(taxPaise / 100).toStringAsFixed(2)}',
+              style: const TextStyle(color: AppColors.secondaryText, fontSize: 13, fontWeight: FontWeight.w600),
+            ),
+            if (items.isNotEmpty) ...[
+              const SizedBox(height: 12),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxHeight: 180),
+                child: ListView.separated(
+                  shrinkWrap: true,
+                  itemCount: items.length,
+                  separatorBuilder: (_, __) => const Divider(height: 12),
+                  itemBuilder: (_, idx) {
+                    final item = items[idx] as Map<String, dynamic>;
+                    final name = (item['item_name'] ?? item['menu_item_name'] ?? item['name'] ?? 'Item').toString();
+                    final qty = item['quantity'] ?? 1;
+                    final linePaise = (item['subtotal_paise'] as int?) ?? 0;
+                    return Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${qty}x $name',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                        if (linePaise > 0)
+                          Text(
+                            '₹${(linePaise / 100).toStringAsFixed(2)}',
+                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
+                          ),
+                      ],
+                    );
+                  },
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            if (upiEnabled) ...[
+              SizedBox(
+                width: double.infinity,
+                height: 48,
+                child: FilledButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _openUpiQrForTable(tableId, tableLabel);
+                  },
+                  style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
+                  icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy),
+                  label: const Text(
+                    'Show UPI QR & Confirm Paid',
+                    style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            SizedBox(
+              width: double.infinity,
+              height: 48,
+              child: OutlinedButton.icon(
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  _requestBillForTable(tableId, tableLabel);
+                },
+                icon: const Icon(Icons.print_rounded),
+                label: const Text('Send to Cashier (Cash / Print Bill)'),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Future<void> _requestBillForTable(String tableId, String tableLabel) async {
     try {
       await widget.api.requestBill(tableId, tableLabel);
@@ -1219,7 +1342,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                           child: SizedBox(
                                             height: 42,
                                             child: OutlinedButton.icon(
-                                              onPressed: () => _requestBillForTable(tableId, tableLabel),
+                                              onPressed: () => _openBillSheetForTable(tableId, tableLabel, order: o),
                                               icon: const Icon(Icons.receipt_long_rounded, size: 17),
                                               label: const Text('Bill', style: TextStyle(fontSize: 13)),
                                             ),

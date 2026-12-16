@@ -651,6 +651,11 @@ class BillingViewSet(viewsets.ViewSet):
     serializer_class = BillInvoiceSerializer
     permission_classes = [IsAuthenticated, HasTenantPermission(Permission.BILLING_MANAGE)]
 
+    def get_permissions(self) -> list[Any]:
+        if getattr(self, "action", None) in ("session_bill", "settle"):
+            return [IsAuthenticated(), HasTenantPermission(Permission.TABLE_VIEW)()]
+        return [IsAuthenticated(), HasTenantPermission(Permission.BILLING_MANAGE)()]
+
     @action(detail=False, methods=["get"], url_path="session/(?P<session_id>[^/.]+)")
     def session_bill(self, request: Request, session_id: str | None = None) -> Response:
         tenant = getattr(request, "tenant", None)
@@ -684,6 +689,10 @@ class BillingViewSet(viewsets.ViewSet):
         serializer = SettleBillSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
+
+        payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
+        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
+            raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
 
         membership = Membership.objects.filter(
             tenant=tenant, user_id=request.user.pk, is_active=True
@@ -831,6 +840,10 @@ class BillingViewSet(viewsets.ViewSet):
         serializer.is_valid(raise_exception=True)
         data = serializer.validated_data
 
+        payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
+        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
+            raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
+
         membership = Membership.objects.filter(
             tenant=tenant, user_id=request.user.pk, is_active=True
         ).first()
@@ -972,7 +985,7 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
     permission_classes = [IsAuthenticated, HasTenantPermission(Permission.BILLING_MANAGE)]
 
     def get_permissions(self) -> list[Any]:
-        if self.action == "last_for_table":
+        if self.action in ("last_for_table", "send_whatsapp"):
             return [IsAuthenticated(), HasTenantPermission(Permission.TABLE_VIEW)()]
         return [IsAuthenticated(), HasTenantPermission(Permission.BILLING_MANAGE)()]
 

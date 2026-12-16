@@ -1183,7 +1183,7 @@ def settle_bill(
     ac_charge_paise: int | None = None,
 ) -> BillInvoice:
     """Settles an active table bill, processes guest loyalty points, generates invoice, and frees the table."""
-    from apps.orders.models import Customer
+    from apps.orders.models import Customer, ServiceRequest, ServiceRequestStatus
 
     prev_tenant = get_current_tenant()
     token = (
@@ -1348,6 +1348,15 @@ def settle_bill(
         if table_session.table:
             table_session.table.status = TableStatus.AVAILABLE
             table_session.table.save(update_fields=["status"])
+            ServiceRequest.objects.filter(
+                tenant=table_session.tenant,
+                table=table_session.table,
+                status__in=[ServiceRequestStatus.OPEN, ServiceRequestStatus.ACKNOWLEDGED],
+            ).update(
+                status=ServiceRequestStatus.RESOLVED,
+                resolved_at=timezone.now(),
+                resolved_by=user_membership,
+            )
 
         if customer_obj is not None:
             customer_obj.visit_count += 1
