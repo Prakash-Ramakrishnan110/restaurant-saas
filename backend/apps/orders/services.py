@@ -1351,11 +1351,9 @@ def settle_bill(
             ServiceRequest.objects.filter(
                 tenant=table_session.tenant,
                 table=table_session.table,
-                status__in=[ServiceRequestStatus.OPEN, ServiceRequestStatus.ACKNOWLEDGED],
+                status__in=[ServiceRequestStatus.PENDING, ServiceRequestStatus.ACKNOWLEDGED],
             ).update(
                 status=ServiceRequestStatus.RESOLVED,
-                resolved_at=timezone.now(),
-                resolved_by=user_membership,
             )
 
         if customer_obj is not None:
