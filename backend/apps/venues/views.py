@@ -1226,10 +1226,19 @@ class TableReservationViewSet(viewsets.ModelViewSet):
         if instance.guest_phone:
             try:
                 from django.utils import timezone as dj_tz
+                from apps.orders.models import Customer
                 from apps.orders.whatsapp_service import (
                     is_whatsapp_configured,
                     send_whatsapp_table_reservation,
                 )
+
+                clean_phone = "".join(ch for ch in str(instance.guest_phone) if ch.isdigit())[-10:]
+                if len(clean_phone) == 10 and tenant is not None:
+                    Customer.objects.get_or_create(
+                        tenant=tenant,
+                        phone=clean_phone,
+                        defaults={"name": instance.guest_name or "Guest", "consent_given": True},
+                    )
 
                 if is_whatsapp_configured():
                     local_dt = dj_tz.localtime(instance.reserved_for)
