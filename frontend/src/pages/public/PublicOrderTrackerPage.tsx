@@ -541,7 +541,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
 
               {/* Full-card Cooking Animation while PLACED or PREPARING */}
               {(order.status === "PLACED" || order.status === "PREPARING") && (
-                <div className="relative w-full h-44 sm:h-52 rounded-2xl overflow-hidden border border-border shadow-sm">
+                <div className="relative w-full h-48 sm:h-56 rounded-2xl overflow-hidden border border-border shadow-sm bg-[#ECECEC]">
                   <video
                     src="/illustrations/cooking.mp4"
                     poster="/illustrations/chef-preparing.jpg"
@@ -550,7 +550,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                     muted
                     playsInline
                     preload="metadata"
-                    className="w-full h-full object-cover"
+                    className="w-full h-full object-contain"
                   />
                   <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
                     <span className="text-xs sm:text-sm font-extrabold text-white drop-shadow">

@@ -505,12 +505,12 @@ export const PublicTokenTVPage: React.FC = () => {
 
           {/* PREPARING COLUMN */}
           <section
-            className={`rounded-3xl p-5 sm:p-7 border transition-colors ${
+            className={`rounded-3xl p-4 sm:p-5 border transition-colors flex flex-col min-h-0 overflow-hidden ${
               darkMode ? "bg-[#0B1F3B] border-white/15" : "bg-white border-slate-200 shadow-md"
             }`}
             data-testid="tv-preparing-section"
           >
-            <div className="pb-4 mb-4 space-y-2.5">
+            <div className="shrink-0 pb-3 mb-3 space-y-2">
               <div className="flex items-center justify-between gap-2">
                 <h2
                   className={`text-xl sm:text-3xl font-black flex items-center gap-2.5 ${
@@ -545,7 +545,7 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25">
+              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25 bg-[#ECECEC]">
                 <video
                   src="/illustrations/cooking.mp4"
                   poster="/illustrations/chef-preparing.jpg"
@@ -554,7 +554,7 @@ export const PublicTokenTVPage: React.FC = () => {
                   muted
                   playsInline
                   preload="metadata"
-                  className="absolute inset-0 w-full h-full object-cover"
+                  className="absolute inset-0 w-full h-full object-contain"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
                   <Flame className="h-4 w-4 text-[#FF6A00] animate-pulse" />
