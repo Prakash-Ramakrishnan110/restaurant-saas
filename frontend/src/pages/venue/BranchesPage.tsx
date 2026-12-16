@@ -35,6 +35,9 @@ export interface BranchItem {
   address: string;
   phone: string;
   is_active: boolean;
+  upi_enabled?: boolean;
+  upi_id?: string;
+  require_upi_reference?: boolean;
   operating_hours?: Record<string, any>;
 }
 
@@ -66,6 +69,9 @@ export const BranchesPage: React.FC = () => {
     venue_profile: "CASUAL_DINING",
     address: "",
     phone: "",
+    upi_enabled: true,
+    upi_id: "",
+    require_upi_reference: true,
   });
   const [isFormDirty, setIsFormDirty] = useState<boolean>(false);
 
@@ -124,6 +130,9 @@ export const BranchesPage: React.FC = () => {
       venue_profile: branch.venue_profile || "CASUAL_DINING",
       address: branch.address || "",
       phone: branch.phone || "",
+      upi_enabled: branch.upi_enabled !== false,
+      upi_id: branch.upi_id || "",
+      require_upi_reference: branch.require_upi_reference !== false,
     });
     setIsFormDirty(false);
     setIsEditOpen(true);
@@ -556,6 +565,48 @@ export const BranchesPage: React.FC = () => {
                   }}
                   className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
                 />
+              </div>
+              <div className="rounded-lg border border-border p-3 space-y-2.5 bg-muted/20">
+                <label className="flex items-center gap-2 font-semibold text-foreground cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={formData.upi_enabled}
+                    onChange={(e) => {
+                      setFormData({ ...formData, upi_enabled: e.target.checked });
+                      setIsFormDirty(true);
+                    }}
+                  />
+                  Enable Business UPI QR for this Branch
+                </label>
+                {formData.upi_enabled && (
+                  <>
+                    <div>
+                      <label className="font-semibold block mb-1 text-foreground">
+                        Business UPI ID
+                      </label>
+                      <input
+                        value={formData.upi_id}
+                        onChange={(e) => {
+                          setFormData({ ...formData, upi_id: e.target.value });
+                          setIsFormDirty(true);
+                        }}
+                        placeholder="e.g. prakashstop@okicici"
+                        className="w-full rounded-md border border-input bg-card p-2.5 min-h-[44px]"
+                      />
+                    </div>
+                    <label className="flex items-center gap-2 text-muted-foreground cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={formData.require_upi_reference}
+                        onChange={(e) => {
+                          setFormData({ ...formData, require_upi_reference: e.target.checked });
+                          setIsFormDirty(true);
+                        }}
+                      />
+                      Require 12-digit UPI Reference on Confirm Paid
+                    </label>
+                  </>
+                )}
               </div>
             </div>
             <DialogFooter>
