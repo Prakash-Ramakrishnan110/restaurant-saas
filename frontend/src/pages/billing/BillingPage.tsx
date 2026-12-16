@@ -270,8 +270,7 @@ export const BillingPage: React.FC = () => {
           o.status !== "CANCELLED" &&
           o.status !== "BILLED" &&
           o.payment_status !== "PAID" &&
-          o.status === "AWAITING_PAYMENT" &&
-          (!usesTables || o.order_workflow !== "COUNTER_TOKEN")
+          o.status === "AWAITING_PAYMENT"
       );
       if (usesTables) {
         apiClient

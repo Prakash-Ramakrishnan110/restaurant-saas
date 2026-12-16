@@ -760,7 +760,10 @@ class PublicQROrderCreateView(APIView):
 
             if ordering_mode == QROrderingMode.ORDER_WITH_APPROVAL:
                 initial_status = OrderStatus.PENDING_APPROVAL
-            elif payment_timing == PaymentTiming.PAY_FIRST:
+            elif (
+                payment_timing == PaymentTiming.PAY_FIRST
+                or order_workflow == OrderWorkflow.COUNTER_TOKEN
+            ):
                 initial_status = OrderStatus.AWAITING_PAYMENT
             else:
                 initial_status = OrderStatus.PLACED

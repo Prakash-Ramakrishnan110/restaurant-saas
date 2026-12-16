@@ -2223,7 +2223,10 @@ def approve_qr_order(
         )
 
     capabilities = getattr(order.branch, "capabilities", None)
-    is_pay_first = bool(capabilities and capabilities.payment_timing == PaymentTiming.PAY_FIRST)
+    is_pay_first = bool(
+        (capabilities and capabilities.payment_timing == PaymentTiming.PAY_FIRST)
+        or order.order_workflow == OrderWorkflow.COUNTER_TOKEN
+    )
     next_status = (
         OrderStatus.AWAITING_PAYMENT
         if is_pay_first and order.payment_status != OrderPaymentStatus.PAID
