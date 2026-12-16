@@ -545,7 +545,7 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25 bg-[#ECECEC]">
+              <div className="relative flex-1 w-full min-h-[190px] rounded-2xl overflow-hidden border border-amber-500/25">
                 <video
                   src="/illustrations/cooking.mp4"
                   poster="/illustrations/chef-preparing.jpg"
@@ -554,7 +554,7 @@ export const PublicTokenTVPage: React.FC = () => {
                   muted
                   playsInline
                   preload="metadata"
-                  className="absolute inset-0 w-full h-full object-contain"
+                  className="absolute inset-0 w-full h-full object-cover object-[50%_18%]"
                 />
                 <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 via-black/30 to-transparent p-3.5 flex items-center justify-center gap-2">
                   <Flame className="h-4 w-4 text-[#FF6A00] animate-pulse" />
