@@ -90,6 +90,14 @@ class ServiceArea(BranchOwnedModel):
         blank=True,
         help_text="Null indicates inheritance from branch operating hours",
     )
+    assigned_waiter = models.ForeignKey(
+        "accounts.Membership",
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="assigned_service_areas",
+        help_text="Optional dedicated waiter/captain for this counter or parcel area",
+    )
 
     class Meta:
         ordering = ["sort_order", "name"]

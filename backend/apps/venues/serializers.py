@@ -78,6 +78,8 @@ class BranchCapabilitiesSerializer(serializers.ModelSerializer[BranchCapabilitie
 
 
 class ServiceAreaSerializer(serializers.ModelSerializer[ServiceArea]):
+    assigned_waiter_name = serializers.SerializerMethodField()
+
     class Meta:
         model = ServiceArea
         fields = [
@@ -89,10 +91,17 @@ class ServiceAreaSerializer(serializers.ModelSerializer[ServiceArea]):
             "is_active",
             "sort_order",
             "operating_hours",
+            "assigned_waiter",
+            "assigned_waiter_name",
             "created_at",
             "updated_at",
         ]
         read_only_fields = ["id", "created_at", "updated_at"]
+
+    def get_assigned_waiter_name(self, obj: ServiceArea) -> str:
+        if obj.assigned_waiter_id and obj.assigned_waiter and obj.assigned_waiter.user:
+            return obj.assigned_waiter.user.full_name or obj.assigned_waiter.user.email
+        return ""
 
 
 class SectionSerializer(serializers.ModelSerializer[Section]):
