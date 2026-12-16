@@ -614,34 +614,9 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                 ),
               ),
             ] else ...[
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: FilledButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _openUpiQrForOrder(o);
-                  },
-                  style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
-                  icon: const Icon(Icons.qr_code_2_rounded, color: AppColors.primaryNavy),
-                  label: const Text(
-                    'Show UPI QR',
-                    style: TextStyle(color: AppColors.primaryNavy, fontWeight: FontWeight.w700),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 10),
-              SizedBox(
-                width: double.infinity,
-                height: 48,
-                child: OutlinedButton.icon(
-                  onPressed: () {
-                    Navigator.pop(ctx);
-                    _confirmCashForOrder(o);
-                  },
-                  icon: const Icon(Icons.payments_rounded),
-                  label: const Text('Collect Hand Cash'),
-                ),
+              const Text(
+                'Counter / Parcel order — Cashier completes payment on Dashboard. Waiter hands over once Ready.',
+                style: TextStyle(color: AppColors.secondaryText, fontSize: 13),
               ),
             ],
           ],
@@ -1626,32 +1601,10 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
                                       ],
                                     ),
                                   ] else ...[
-                                    const SizedBox(height: 10),
-                                    Row(
-                                      children: [
-                                        Expanded(
-                                          child: SizedBox(
-                                            height: 42,
-                                            child: OutlinedButton.icon(
-                                              onPressed: () => _confirmCashForOrder(o),
-                                              icon: const Icon(Icons.payments_rounded, size: 17),
-                                              label: const Text('Cash Paid', style: TextStyle(fontSize: 13)),
-                                            ),
-                                          ),
-                                        ),
-                                        const SizedBox(width: 8),
-                                        Expanded(
-                                          child: SizedBox(
-                                            height: 42,
-                                            child: FilledButton.icon(
-                                              onPressed: () => _openUpiQrForOrder(o),
-                                              style: FilledButton.styleFrom(backgroundColor: AppColors.brandOrange),
-                                              icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: AppColors.primaryNavy),
-                                              label: const Text('Show UPI QR', style: TextStyle(fontSize: 13, color: AppColors.primaryNavy, fontWeight: FontWeight.w700)),
-                                            ),
-                                          ),
-                                        ),
-                                      ],
+                                    const SizedBox(height: 8),
+                                    const Text(
+                                      'Counter / Parcel — Cashier settles on Dashboard',
+                                      style: TextStyle(color: AppColors.secondaryText, fontSize: 12, fontWeight: FontWeight.w600),
                                     ),
                                   ],
                                 ],

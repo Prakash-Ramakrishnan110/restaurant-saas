@@ -698,7 +698,7 @@ class BillingViewSet(viewsets.ViewSet):
     permission_classes = [IsAuthenticated, HasTenantPermission(Permission.BILLING_MANAGE)]
 
     def get_permissions(self) -> list[Any]:
-        if getattr(self, "action", None) in ("session_bill", "settle", "settle_order"):
+        if getattr(self, "action", None) in ("session_bill", "settle"):
             return [IsAuthenticated(), HasTenantPermission(Permission.TABLE_VIEW)()]
         return [IsAuthenticated(), HasTenantPermission(Permission.BILLING_MANAGE)()]
 
@@ -737,15 +737,7 @@ class BillingViewSet(viewsets.ViewSet):
         data = serializer.validated_data
 
         payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
-        is_counter_cash = (
-            payment_method == PaymentMethod.CASH
-            and order.order_workflow == OrderWorkflow.COUNTER_TOKEN
-        )
-        if (
-            payment_method != PaymentMethod.UPI
-            and not is_counter_cash
-            and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self)
-        ):
+        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
             raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
 
         membership = Membership.objects.filter(
@@ -895,15 +887,7 @@ class BillingViewSet(viewsets.ViewSet):
         data = serializer.validated_data
 
         payment_method = str(data.get("payment_method", PaymentMethod.CASH)).upper()
-        is_counter_cash = (
-            payment_method == PaymentMethod.CASH
-            and order.order_workflow == OrderWorkflow.COUNTER_TOKEN
-        )
-        if (
-            payment_method != PaymentMethod.UPI
-            and not is_counter_cash
-            and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self)
-        ):
+        if payment_method != PaymentMethod.UPI and not HasTenantPermission(Permission.BILLING_MANAGE)().has_permission(request, self):
             raise PermissionDenied("Only a Cashier or Manager can settle non-UPI payments.")
 
         membership = Membership.objects.filter(
