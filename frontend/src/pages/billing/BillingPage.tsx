@@ -27,7 +27,6 @@ import {
   BillInvoice,
   Order,
   ServiceRequest,
-  getOrderTableLabel,
 } from "../../api/orders";
 import { playWaiterCallAlert } from "../../utils/soundAlerts";
 import { useAuth } from "../../context/AuthContext";
@@ -100,11 +99,8 @@ export const BillingPage: React.FC = () => {
   const [billRequests, setBillRequests] = useState<ServiceRequest[]>([]);
   const prevBillReqIdsRef = React.useRef<Set<string> | null>(null);
   const [awaitingPaymentOrders, setAwaitingPaymentOrders] = useState<Order[]>([]);
-  const [settlingOrderId, setSettlingOrderId] = useState<string | null>(null);
-  const [orderPaymentMethods, setOrderPaymentMethods] = useState<
-    Record<string, "CASH" | "UPI" | "CARD">
-  >({});
   const [selectedSessionId, setSelectedSessionId] = useState<string | null>(null);
+  const [selectedOrderId, setSelectedOrderId] = useState<string | null>(null);
   const [billData, setBillData] = useState<BillCalculation | null>(null);
   const [applyAcCharge, setApplyAcCharge] = useState<boolean>(false);
   const [settling, setSettling] = useState<boolean>(false);
@@ -126,18 +122,6 @@ export const BillingPage: React.FC = () => {
     customer_name: string;
     customer_phone: string;
   } | null>(null);
-  const [awaitingCouponInputs, setAwaitingCouponInputs] = useState<Record<string, string>>({});
-  const [awaitingAppliedCoupons, setAwaitingAppliedCoupons] = useState<
-    Record<
-      string,
-      {
-        code: string;
-        offer_text: string;
-        discount_percent: number;
-        customer_name: string;
-      }
-    >
-  >({});
 
   // Printable Receipt Modal
   const [receiptModalOpen, setReceiptModalOpen] = useState<boolean>(false);
@@ -310,51 +294,6 @@ export const BillingPage: React.FC = () => {
     }
   };
 
-  const handleSettleAwaitingOrder = async (ord: Order) => {
-    setSettlingOrderId(ord.id);
-    setErrorMessage(null);
-    try {
-      const method = orderPaymentMethods[ord.id] || "CASH";
-      const applied = awaitingAppliedCoupons[ord.id];
-      const discountAmt = applied
-        ? Math.round(((ord.total_paise || 0) * (applied.discount_percent || 0)) / 100)
-        : 0;
-      const finalAmt = Math.max(0, (ord.total_paise || 0) - discountAmt);
-      const settleRes = await ordersApi.settleOrder(ord.id, {
-        payment_method: method,
-        amount_tendered_paise: finalAmt,
-        discount_paise: discountAmt,
-        notes: applied ? `Counter + Coupon ${applied.code}` : "Counter order settlement",
-      });
-      if (applied) {
-        await apiClient.post("/customers/redeem-coupon/", { code: applied.code }).catch(() => null);
-        setAwaitingAppliedCoupons((prev) => {
-          const next = { ...prev };
-          delete next[ord.id];
-          return next;
-        });
-      }
-      if (settleRes?.data) {
-        setSettledInvoice(settleRes.data);
-        setReceiptIssuedCoupon(null);
-        setReceiptIssuePhone("");
-        setWaPhone("");
-        setWaResult(null);
-        setReceiptModalOpen(true);
-      }
-      await fetchSessions();
-      triggerLiveSync({ type: "table.updated" });
-    } catch (err: any) {
-      setErrorMessage(
-        err.response?.data?.error?.message ||
-          err.response?.data?.detail ||
-          "Failed to mark order as paid."
-      );
-    } finally {
-      setSettlingOrderId(null);
-    }
-  };
-
   const loadSessionBill = async (sessionId: string, acChargeOverride?: boolean) => {
     try {
       const useAc = acChargeOverride !== undefined ? acChargeOverride : applyAcCharge;
@@ -388,10 +327,46 @@ export const BillingPage: React.FC = () => {
   });
 
   const handleSelectSession = (sId: string) => {
+    setSelectedOrderId(null);
     setSelectedSessionId(sId);
     setSelectedSeat(null);
     setApplyAcCharge(false);
     loadSessionBill(sId, false);
+  };
+
+  const handleSelectAwaitingOrder = (ord: Order) => {
+    setSelectedSessionId(null);
+    setSelectedOrderId(ord.id);
+    setSelectedSeat(null);
+    setApplyAcCharge(false);
+    setAmountTendered("");
+    const items = (ord.items || []).map((it: any) => ({
+      id: it.id,
+      item_name: it.item_name || "Item",
+      variant_name: it.variant_name || "",
+      quantity: it.quantity || 1,
+      unit_price_paise: it.unit_price_paise || 0,
+      subtotal_paise: it.subtotal_paise || (it.unit_price_paise || 0) * (it.quantity || 1),
+      course: it.course || "MAIN",
+      seat_number: it.seat_number ?? null,
+    }));
+    const subtotalPaise = items.reduce((s, it) => s + (it.subtotal_paise || 0), 0) || ord.total_paise || 0;
+    const totalPaise = ord.total_paise || subtotalPaise;
+    const taxPaise = Math.max(0, totalPaise - subtotalPaise);
+    const tokenLabel = ord.daily_token || ord.token_number;
+    const parcelLabel = tokenLabel ? `Parcel • Token #${tokenLabel}` : `Parcel • ${ord.order_number}`;
+    setBillData({
+      session_id: ord.id,
+      session_code: ord.order_number,
+      table_label: parcelLabel,
+      guest_phone: (ord as any).guest_phone || "",
+      subtotal_paise: subtotalPaise,
+      tax_paise: taxPaise,
+      service_charge_paise: 0,
+      total_paise: totalPaise,
+      items,
+      seat_subtotals: [],
+    } as unknown as BillCalculation);
   };
 
   const handleToggleAcCharge = () => {
@@ -459,7 +434,7 @@ export const BillingPage: React.FC = () => {
   };
 
   const handleSettle = async () => {
-    if (!selectedSessionId || !billData) return;
+    if ((!selectedSessionId && !selectedOrderId) || !billData) return;
     setSettling(true);
     setErrorMessage(null);
     try {
@@ -468,9 +443,10 @@ export const BillingPage: React.FC = () => {
           ? (billData.seat_subtotals || []).find((s) => s.seat_number === selectedSeat)
           : undefined;
       const singleOrderId =
-        seatGroup && seatGroup.order_ids && seatGroup.order_ids.length === 1
+        selectedOrderId ||
+        (seatGroup && seatGroup.order_ids && seatGroup.order_ids.length === 1
           ? seatGroup.order_ids[0]
-          : null;
+          : null);
 
       const res = singleOrderId
         ? await apiClient.post<BillInvoice>(`/orders/billing/order/${singleOrderId}/settle/`, {
@@ -478,9 +454,11 @@ export const BillingPage: React.FC = () => {
             amount_tendered_paise: tenderedPaise || seatGroup?.subtotal_paise || grandTotalPaise,
             discount_paise: discountPaise + couponDiscountPaise,
             apply_ac_charge: applyAcCharge,
+            customer_id: matchedGuest?.id || null,
+            customer_phone: billData.guest_phone || matchedGuest?.phone || "",
             notes: appliedCoupon ? `Next-Visit Coupon: ${appliedCoupon.code}` : notes || "",
           })
-        : await ordersApi.settleBill(selectedSessionId, {
+        : await ordersApi.settleBill(selectedSessionId!, {
             payment_method: paymentMethod,
             amount_tendered_paise: tenderedPaise || grandTotalPaise,
             discount_paise: discountPaise + couponDiscountPaise,
@@ -520,8 +498,11 @@ export const BillingPage: React.FC = () => {
           .filter((r) => billData.table_label && r.table_label === billData.table_label)
           .map((r) => ordersApi.resolveServiceRequest(r.id).catch(() => null))
       );
-      resumeBillingSession(activeTenant?.tenant_id, selectedSessionId);
+      if (selectedSessionId) {
+        resumeBillingSession(activeTenant?.tenant_id, selectedSessionId);
+      }
       setSelectedSessionId(null);
+      setSelectedOrderId(null);
       setSelectedSeat(null);
       setBillData(null);
       await fetchSessions();
@@ -928,8 +909,24 @@ export const BillingPage: React.FC = () => {
                         <Button
                           key={method}
                           type="button"
-                          disabled={settlingOrderId === ord.id}
-                          onClick={() => void handleSettleAwaitingOrder(ord)}
+                          disabled={settling}
+                          onClick={async () => {
+                            setSettling(true);
+                            try {
+                              const res = await ordersApi.settleOrder(ord.id, {
+                                payment_method: method,
+                                amount_tendered_paise: ord.total_paise ?? 0,
+                              });
+                              if (res?.data) {
+                                setSettledInvoice(res.data);
+                                setReceiptModalOpen(true);
+                              }
+                              await fetchSessions();
+                              triggerLiveSync({ type: "table.updated" });
+                            } finally {
+                              setSettling(false);
+                            }
+                          }}
                           className="min-h-[56px] rounded-xl bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-extrabold text-sm"
                         >
                           {method === "CASH" ? "Cash" : method === "UPI" ? "UPI" : "Card"}
@@ -990,161 +987,6 @@ export const BillingPage: React.FC = () => {
         </div>
       )}
 
-      {/* Awaiting Payment (Pay-First Counter / QR) */}
-      {awaitingPaymentOrders.length > 0 && (
-        <div className="space-y-3">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
-              Open Counter &amp; QR Bills ({awaitingPaymentOrders.length})
-            </span>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
-            {awaitingPaymentOrders.map((ord) => {
-              const method = orderPaymentMethods[ord.id] || "CASH";
-              const applied = awaitingAppliedCoupons[ord.id];
-              const discountAmt = applied
-                ? Math.round(((ord.total_paise || 0) * (applied.discount_percent || 0)) / 100)
-                : 0;
-              const finalAmt = Math.max(0, (ord.total_paise || 0) - discountAmt);
-              return (
-                <div
-                  key={ord.id}
-                  className="p-4 rounded-xl border border-amber-300 bg-amber-50/40 dark:bg-amber-950/20 space-y-3"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-1.5">
-                        <span className="font-mono font-bold text-sm text-foreground">
-                          {ord.daily_token ? `Token #${ord.daily_token}` : ord.order_number}
-                        </span>
-                        {ord.source === "QR" && (
-                          <span className="px-1.5 py-0.5 text-[10px] font-extrabold rounded bg-[#FF6A00] text-[#0B1F3B]">
-                            QR
-                          </span>
-                        )}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-0.5">
-                        {usesTables && getOrderTableLabel(ord)
-                          ? `Table ${getOrderTableLabel(ord)}`
-                          : "Counter"}{" "}
-                        • {ord.order_number}
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <div className="font-bold text-sm text-foreground">
-                        {formatRupees(finalAmt)}
-                      </div>
-                      {discountAmt > 0 && (
-                        <div className="text-[10px] text-emerald-700 font-semibold">
-                          -{formatRupees(discountAmt)} ({applied.code})
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                  {applied ? (
-                    <div className="px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-[11px] text-emerald-900 flex items-center justify-between gap-2">
-                      <span>
-                        <strong>{applied.code}</strong> · {applied.customer_name}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setAwaitingAppliedCoupons((prev) => {
-                            const next = { ...prev };
-                            delete next[ord.id];
-                            return next;
-                          })
-                        }
-                        className="text-red-600 font-semibold hover:underline"
-                      >
-                        Remove
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={awaitingCouponInputs[ord.id] || ""}
-                        onChange={(e) =>
-                          setAwaitingCouponInputs((prev) => ({
-                            ...prev,
-                            [ord.id]: e.target.value,
-                          }))
-                        }
-                        placeholder="Coupon code or mobile"
-                        className="flex-1 h-8 rounded-lg border border-input bg-background px-2.5 text-xs"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={!(awaitingCouponInputs[ord.id] || "").trim()}
-                        onClick={async () => {
-                          const raw = (awaitingCouponInputs[ord.id] || "").trim();
-                          const isPhone = /^\+?[0-9\s-]{10,}$/.test(raw);
-                          setErrorMessage(null);
-                          try {
-                            const res = await apiClient.get<{
-                              found: boolean;
-                              coupon: {
-                                code: string;
-                                offer_text: string;
-                                discount_percent: number;
-                                customer_name: string;
-                              } | null;
-                            }>("/customers/lookup-coupon/", {
-                              params: isPhone ? { phone: raw } : { code: raw.toUpperCase() },
-                            });
-                            if (res.data?.found && res.data.coupon) {
-                              const foundCoupon = res.data.coupon;
-                              setAwaitingAppliedCoupons((prev) => ({
-                                ...prev,
-                                [ord.id]: foundCoupon,
-                              }));
-                            } else {
-                              setErrorMessage("No active coupon found for that code or mobile.");
-                            }
-                          } catch {
-                            setErrorMessage("Could not verify coupon.");
-                          }
-                        }}
-                        className="h-8 text-xs font-semibold"
-                      >
-                        Apply
-                      </Button>
-                    </div>
-                  )}
-                  <div className="flex items-center gap-1.5">
-                    {(["CASH", "UPI", "CARD"] as const).map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        onClick={() => setOrderPaymentMethods((prev) => ({ ...prev, [ord.id]: m }))}
-                        className={`flex-1 min-h-[44px] py-1.5 rounded text-xs font-semibold border transition-colors ${
-                          method === m
-                            ? "bg-[#0B1F3B] text-white border-[#0B1F3B]"
-                            : "bg-card text-foreground border-border"
-                        }`}
-                      >
-                        {m}
-                      </button>
-                    ))}
-                  </div>
-                  <Button
-                    size="sm"
-                    disabled={settlingOrderId === ord.id}
-                    onClick={() => handleSettleAwaitingOrder(ord)}
-                    className="w-full min-h-[48px] bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold text-xs"
-                  >
-                    {settlingOrderId === ord.id ? "Processing..." : "Mark Paid & Send to Kitchen"}
-                  </Button>
-                </div>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
       {/* Main Grid: 2 Columns */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
         {/* Left Column: Open Bills Queue (5 cols) */}
@@ -1152,8 +994,8 @@ export const BillingPage: React.FC = () => {
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
               {usesTables
-                ? `Active Tables (${sessions.length})`
-                : `Open Counter Bills (${sessions.length})`}
+                ? `Active Tables & Parcel (${sessions.length + awaitingPaymentOrders.length})`
+                : `Open Counter Bills (${sessions.length + awaitingPaymentOrders.length})`}
             </span>
             <div className="flex items-center gap-1">
               {usesTables && (
@@ -1199,7 +1041,7 @@ export const BillingPage: React.FC = () => {
                   : "bg-card text-muted-foreground border-border hover:text-foreground"
               }`}
             >
-              All ({sessions.length})
+              All ({sessions.length + awaitingPaymentOrders.length})
             </button>
             <button
               type="button"
@@ -1210,7 +1052,7 @@ export const BillingPage: React.FC = () => {
                   : "bg-card text-muted-foreground border-border hover:text-foreground"
               }`}
             >
-              Active ({activeSessionsCount})
+              Active ({activeSessionsCount + awaitingPaymentOrders.length})
             </button>
             <button
               type="button"
@@ -1246,26 +1088,73 @@ export const BillingPage: React.FC = () => {
           )}
 
           <div className="space-y-2 max-h-[600px] overflow-y-auto pr-1">
-            {filteredSessions.length === 0 ? (
+            {filteredSessions.length === 0 &&
+            (billQueueFilter === "HELD" || awaitingPaymentOrders.length === 0) ? (
               <div className="p-8 text-center border border-dashed border-border rounded-xl bg-card/40 text-muted-foreground">
                 <Users className="h-8 w-8 mx-auto mb-2 text-muted-foreground/40" />
                 <p className="text-xs font-semibold">
                   {billQueueFilter === "HELD"
                     ? "No bills currently on hold."
                     : usesTables
-                      ? "No open tables awaiting billing."
+                      ? "No open tables or parcel bills awaiting billing."
                       : "No open counter bills."}
                 </p>
                 <p className="text-xs text-muted-foreground/80 mt-1">
                   {billQueueFilter === "HELD"
                     ? "Select an open bill and click Hold Bill to park it here."
                     : usesTables
-                      ? "Seat guests and place orders in Counter POS to generate bills."
+                      ? "Seat guests, place orders, or scan Parcel QR to generate bills."
                       : "Place orders in Counter Orders to settle bills here."}
                 </p>
               </div>
             ) : (
-              filteredSessions.map((sess) => {
+              <>
+                {billQueueFilter !== "HELD" &&
+                  awaitingPaymentOrders.map((ord) => {
+                    const isSelected = ord.id === selectedOrderId;
+                    const tokenNum = ord.daily_token || ord.token_number;
+                    return (
+                      <div
+                        key={ord.id}
+                        onClick={() => handleSelectAwaitingOrder(ord)}
+                        className={`p-3.5 rounded-xl border transition-all cursor-pointer flex items-center justify-between ${
+                          isSelected
+                            ? "border-[#FF6A00] bg-[#FF6A00]/5 ring-1 ring-[#FF6A00]"
+                            : "border-amber-300 bg-amber-50/30 dark:bg-amber-950/15 hover:border-amber-400"
+                        }`}
+                      >
+                        <div className="space-y-1">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-extrabold text-sm text-foreground">
+                              {tokenNum ? `Parcel • Token #${tokenNum}` : `Parcel • ${ord.order_number}`}
+                            </span>
+                            {ord.source === "QR" && (
+                              <Badge className="bg-[#FF6A00] text-[#0B1F3B] text-[10px] py-0 px-1.5 font-extrabold">
+                                QR
+                              </Badge>
+                            )}
+                            <Badge variant="outline" className="text-[10px] py-0 px-1.5 border-amber-400 text-amber-800 dark:text-amber-300 font-bold">
+                              Awaiting Payment
+                            </Badge>
+                          </div>
+                          <p className="text-xs text-muted-foreground">
+                            {ord.order_number} • {(ord.items || []).length} item(s) •{" "}
+                            <span className="font-bold text-foreground">
+                              {formatRupees(ord.total_paise || 0)}
+                            </span>
+                          </p>
+                        </div>
+                        <ChevronRight
+                          className={`h-4 w-4 ${
+                            isSelected
+                              ? "text-[#C2410C] dark:text-[#FF6A00]"
+                              : "text-muted-foreground/40"
+                          }`}
+                        />
+                      </div>
+                    );
+                  })}
+                {filteredSessions.map((sess) => {
                 const isSelected = sess.id === selectedSessionId;
                 const heldEntry = heldSessionMap.get(sess.id);
                 return (
@@ -1316,7 +1205,8 @@ export const BillingPage: React.FC = () => {
                     />
                   </div>
                 );
-              })
+              })}
+              </>
             )}
           </div>
         </div>
@@ -1345,17 +1235,20 @@ export const BillingPage: React.FC = () => {
                       Order Bill
                     </span>
                     <h2 className="text-lg font-black font-heading text-foreground">
-                      {usesTables && billData.table_label !== "N/A"
-                        ? `Table ${billData.table_label}`
-                        : "Counter Checkout"}
+                      {selectedOrderId
+                        ? billData.table_label
+                        : usesTables && billData.table_label !== "N/A"
+                          ? `Table ${billData.table_label}`
+                          : "Counter Checkout"}
                     </h2>
                   </div>
                   <div className="flex items-center gap-2 flex-wrap">
-                    <Button
-                      type="button"
-                      variant={selectedHeldEntry ? "default" : "outline"}
-                      size="sm"
-                      data-testid="billing-hold-bill-btn"
+                    {selectedSessionId && (
+                      <Button
+                        type="button"
+                        variant={selectedHeldEntry ? "default" : "outline"}
+                        size="sm"
+                        data-testid="billing-hold-bill-btn"
                       onClick={() => {
                         if (!selectedSessionId || !billData) return;
                         if (selectedHeldEntry) {
@@ -1382,6 +1275,7 @@ export const BillingPage: React.FC = () => {
                         </>
                       )}
                     </Button>
+                    )}
                     <Button
                       type="button"
                       variant="outline"
