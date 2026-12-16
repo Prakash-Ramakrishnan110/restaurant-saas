@@ -407,6 +407,31 @@ export const PublicTokenTVPage: React.FC = () => {
           </section>
         )}
 
+        {/* KEYFRAMES FOR COOKING & READY ANIMATIONS */}
+        <style>{`
+          @keyframes tvSteamRise {
+            0% { transform: translateY(6px) scale(0.9); opacity: 0; }
+            45% { opacity: 0.75; }
+            100% { transform: translateY(-16px) scale(1.15); opacity: 0; }
+          }
+          @keyframes tvChefBob {
+            0%, 100% { transform: translateY(0px); }
+            50% { transform: translateY(-4px); }
+          }
+          @keyframes tvBellRing {
+            0%, 70%, 100% { transform: rotate(0deg); }
+            75% { transform: rotate(12deg); }
+            82% { transform: rotate(-10deg); }
+            89% { transform: rotate(7deg); }
+            95% { transform: rotate(-4deg); }
+          }
+          .tv-steam-1 { animation: tvSteamRise 2.4s ease-in-out infinite; }
+          .tv-steam-2 { animation: tvSteamRise 2.4s ease-in-out 0.8s infinite; }
+          .tv-steam-3 { animation: tvSteamRise 2.4s ease-in-out 1.6s infinite; }
+          .tv-chef-bob { animation: tvChefBob 3s ease-in-out infinite; }
+          .tv-bell-ring { animation: tvBellRing 3.2s ease-in-out infinite; transform-origin: top center; }
+        `}</style>
+
         {/* SPLIT BOARD: READY vs PREPARING */}
         <div className="flex-1 min-h-0 grid grid-cols-1 lg:grid-cols-2 gap-4">
           {/* READY COLUMN */}
@@ -438,15 +463,18 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.ready_tokens.length === 0 ? (
-              <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
-                <div
-                  className={`animate-tv-float w-14 h-14 rounded-2xl flex items-center justify-center ${
-                    darkMode
-                      ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
-                      : "bg-emerald-50 text-emerald-600 border border-emerald-200"
-                  }`}
-                >
-                  <Bell className="h-7 w-7" />
+              <div className="py-8 flex-1 flex flex-col items-center justify-center text-center gap-3">
+                <div className="relative flex items-center justify-center">
+                  <span className="absolute inline-flex h-20 w-20 rounded-full bg-emerald-400/20 animate-ping" />
+                  <div
+                    className={`relative w-16 h-16 rounded-2xl flex items-center justify-center ${
+                      darkMode
+                        ? "bg-emerald-500/15 text-emerald-400 border border-emerald-500/30"
+                        : "bg-emerald-50 text-emerald-600 border border-emerald-200 shadow-sm"
+                    }`}
+                  >
+                    <Bell className="h-8 w-8 tv-bell-ring" />
+                  </div>
                 </div>
                 <p
                   className={`text-base sm:text-lg font-bold ${
@@ -514,15 +542,27 @@ export const PublicTokenTVPage: React.FC = () => {
             </div>
 
             {!data || data.preparing_tokens.length === 0 ? (
-              <div className="py-10 flex flex-col items-center justify-center text-center gap-3">
-                <div
-                  className={`animate-tv-float w-14 h-14 rounded-2xl flex items-center justify-center ${
-                    darkMode
-                      ? "bg-amber-500/15 text-amber-400 border border-amber-500/30"
-                      : "bg-amber-50 text-[#FF6A00] border border-amber-200"
-                  }`}
-                >
-                  <UtensilsCrossed className="h-7 w-7" />
+              <div className="py-4 flex-1 flex flex-col items-center justify-center text-center gap-2.5">
+                <div className="relative flex flex-col items-center">
+                  {/* Rising animated steam wisps */}
+                  <div className="flex items-center gap-3 -mb-2 z-10 pointer-events-none">
+                    <span className="tv-steam-1 inline-block w-2 h-4 rounded-full bg-[#FF6A00]/45 blur-[1px]" />
+                    <span className="tv-steam-2 inline-block w-2.5 h-5 rounded-full bg-amber-400/55 blur-[1px]" />
+                    <span className="tv-steam-3 inline-block w-2 h-4 rounded-full bg-[#FF6A00]/45 blur-[1px]" />
+                  </div>
+                  <div
+                    className={`tv-chef-bob rounded-2xl overflow-hidden border p-1.5 ${
+                      darkMode
+                        ? "bg-white border-amber-500/30 shadow-lg shadow-amber-500/10"
+                        : "bg-white border-amber-200/80 shadow-sm"
+                    }`}
+                  >
+                    <img
+                      src="/illustrations/chef-preparing.jpg"
+                      alt="Chef preparing fresh food"
+                      className="h-28 sm:h-32 w-auto object-contain rounded-xl"
+                    />
+                  </div>
                 </div>
                 <p
                   className={`text-base sm:text-lg font-bold ${
