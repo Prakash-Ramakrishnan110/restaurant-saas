@@ -1223,6 +1223,26 @@ class TableReservationViewSet(viewsets.ModelViewSet):
         if instance.table and instance.table.status == "AVAILABLE":
             instance.table.status = "RESERVED"
             instance.table.save(update_fields=["status", "updated_at"])
+        if instance.guest_phone:
+            try:
+                from django.utils import timezone as dj_tz
+                from apps.orders.whatsapp_service import (
+                    is_whatsapp_configured,
+                    send_whatsapp_table_reservation,
+                )
+
+                if is_whatsapp_configured():
+                    local_dt = dj_tz.localtime(instance.reserved_for)
+                    send_whatsapp_table_reservation(
+                        phone=instance.guest_phone,
+                        guest_name=instance.guest_name,
+                        restaurant_name=getattr(tenant, "name", "") or instance.branch.name,
+                        table_label=instance.table.label if instance.table else "Any Table",
+                        party_size=instance.party_size,
+                        reserved_for_str=local_dt.strftime("%d %b, %I:%M %p"),
+                    )
+            except Exception:
+                pass
 
     @action(detail=True, methods=["post"], url_path="seat")
     def seat(self, request: Request, pk: str | None = None) -> Response:

@@ -421,3 +421,38 @@ def send_whatsapp_special_offer(
     )
     res["image_attached"] = False
     return res
+
+
+def send_whatsapp_table_reservation(
+    *,
+    phone: str,
+    guest_name: str,
+    restaurant_name: str,
+    table_label: str,
+    party_size: int,
+    reserved_for_str: str,
+) -> dict[str, Any]:
+    """Sends a table reservation confirmation via Meta WhatsApp Cloud API template."""
+    template_name = (
+        getattr(settings, "WHATSAPP_RESERVATION_TEMPLATE_NAME", "") or "servemyfood_table_reservation"
+    )
+    clean_rest = (restaurant_name or "ServeMyFood")[:60]
+    header_components = [
+        {
+            "type": "header",
+            "parameters": [{"type": "text", "text": clean_rest}],
+        }
+    ]
+    body_params = [
+        (guest_name or "Guest")[:40],
+        clean_rest,
+        (table_label or "Any Table")[:30],
+        str(max(1, party_size)),
+        (reserved_for_str or "")[:40],
+    ]
+    return _send_whatsapp_template(
+        phone=phone,
+        template_name=template_name,
+        body_parameters=body_params,
+        header_components=header_components,
+    )
