@@ -16,13 +16,37 @@ export const CustomerQrDisplayPage: React.FC = () => {
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
   useEffect(() => {
+    try {
+      const saved = localStorage.getItem("smf_customer_qr_last");
+      if (saved) {
+        const parsed = JSON.parse(saved) as CustomerQrPayload;
+        if (parsed && typeof parsed === "object" && parsed.status) {
+          setPayload(parsed);
+        }
+      }
+    } catch {
+      // ignore storage read error
+    }
     const channel = new BroadcastChannel("smf_customer_qr");
     channel.onmessage = (ev) => {
       if (ev.data && typeof ev.data === "object") {
         setPayload(ev.data as CustomerQrPayload);
       }
     };
-    return () => channel.close();
+    const onStorage = (ev: StorageEvent) => {
+      if (ev.key === "smf_customer_qr_last" && ev.newValue) {
+        try {
+          setPayload(JSON.parse(ev.newValue) as CustomerQrPayload);
+        } catch {
+          // ignore
+        }
+      }
+    };
+    window.addEventListener("storage", onStorage);
+    return () => {
+      channel.close();
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   useEffect(() => {

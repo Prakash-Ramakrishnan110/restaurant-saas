@@ -474,21 +474,23 @@ export const BillingPage: React.FC = () => {
         if (uri) {
           const dataUrl = await QRCode.toDataURL(uri, { width: 220, margin: 1 });
           if (!cancelled) setDesktopUpiQrImg(dataUrl);
+          const msg = {
+            status: "pending",
+            venueName: activeTenant?.tenant_name || "ServeMyFood",
+            label:
+              res.data?.label ||
+              (selectedOrderId ? billData.table_label : `Table ${billData.table_label}`),
+            amountPaise: res.data?.amount_paise || grandTotalPaise,
+            upiUri: uri,
+            upiId: vpa,
+          };
           try {
+            localStorage.setItem("smf_customer_qr_last", JSON.stringify(msg));
             const ch = new BroadcastChannel("smf_customer_qr");
-            ch.postMessage({
-              status: "pending",
-              venueName: activeTenant?.tenant_name || "ServeMyFood",
-              label:
-                res.data?.label ||
-                (selectedOrderId ? billData.table_label : `Table ${billData.table_label}`),
-              amountPaise: res.data?.amount_paise || grandTotalPaise,
-              upiUri: uri,
-              upiId: vpa,
-            });
+            ch.postMessage(msg);
             ch.close();
           } catch {
-            // ignore BroadcastChannel errors
+            // ignore BroadcastChannel/storage errors
           }
         } else {
           setDesktopUpiQrImg("");
@@ -574,11 +576,13 @@ export const BillingPage: React.FC = () => {
       );
       if (paymentMethod === "UPI") {
         try {
+          const paidMsg = { status: "paid", amountPaise: grandTotalPaise };
+          localStorage.setItem("smf_customer_qr_last", JSON.stringify(paidMsg));
           const ch = new BroadcastChannel("smf_customer_qr");
-          ch.postMessage({ status: "paid", amountPaise: grandTotalPaise });
+          ch.postMessage(paidMsg);
           ch.close();
         } catch {
-          // ignore BroadcastChannel errors
+          // ignore BroadcastChannel/storage errors
         }
       }
       if (selectedSessionId) {
