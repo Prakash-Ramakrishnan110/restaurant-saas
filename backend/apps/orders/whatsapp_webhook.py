@@ -177,17 +177,17 @@ class WhatsAppWebhookView(APIView):
 
     def _handle_feedback_button(self, from_phone: str, button_text: str) -> None:
         norm = button_text.lower()
-        if "loved" in norm:
+        if "loved" in norm or "awesome" in norm or "great" in norm:
             rating = 5
-            reply = "Thank you 😊 We're glad you enjoyed your visit! Hope to see you again soon."
-        elif "okay" in norm:
-            rating = 3
-            reply = "Thank you for visiting 😊 We appreciate your time. Have a nice day!"
-        elif "improvement" in norm or "issue" in norm:
+            reply = "Thank you for dining with us! 😊 We're thrilled you enjoyed it — see you again soon! 🙏"
+        elif "okay" in norm or "good" in norm:
+            rating = 4
+            reply = "Thank you for visiting! 😊 We appreciate your feedback and hope to serve you even better next time."
+        elif "improv" in norm or "issue" in norm:
             rating = 2
             reply = (
-                "We're listening! 😊 Please reply to this message with any suggestions or issues. "
-                "Your input helps us serve you better."
+                "We're sorry it wasn't 100% perfect! 🙏 Please reply with what we can improve — "
+                "our restaurant manager will review it right away."
             )
         else:
             return
