@@ -24,6 +24,7 @@ from apps.orders.views import (
     WaiterActivityView,
     WSTicketView,
 )
+from apps.orders.whatsapp_webhook import PublicEBillView, WhatsAppWebhookView
 
 router = DefaultRouter()
 router.register(r"kds", KDSViewSet, basename="kds")
@@ -39,6 +40,8 @@ urlpatterns = [
     path("ws-ticket/", WSTicketView.as_view(), name="orders-ws-ticket"),
     path("waiter-activity/", WaiterActivityView.as_view(), name="orders-waiter-activity"),
     path("closing-whatsapp/", DailyClosingWhatsAppView.as_view(), name="orders-closing-whatsapp"),
+    path("public/ebill/<uuid:invoice_id>/", PublicEBillView.as_view(), name="public-ebill"),
+    path("whatsapp/webhook/", WhatsAppWebhookView.as_view(), name="whatsapp-webhook"),
     path("loyalty/program/", StampProgramView.as_view(), name="loyalty-program"),
     path("loyalty/cards/", StaffStampCardListView.as_view(), name="loyalty-cards-list"),
     path(

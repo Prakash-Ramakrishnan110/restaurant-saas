@@ -327,6 +327,13 @@ WHATSAPP_BILL_TEMPLATE_NAME = env.str(
 WHATSAPP_BILL_PDF_TEMPLATE_NAME = env.str(
     "WHATSAPP_BILL_PDF_TEMPLATE_NAME", default="servemyfood_bill_receipt"
 )
+WHATSAPP_EBILL_TEMPLATE_NAME = env.str(
+    "WHATSAPP_EBILL_TEMPLATE_NAME", default=""
+)
+WHATSAPP_WEBHOOK_VERIFY_TOKEN = env.str(
+    "WHATSAPP_WEBHOOK_VERIFY_TOKEN", default="servemyfood_wa_verify"
+)
+WHATSAPP_APP_SECRET = env.str("WHATSAPP_APP_SECRET", default="")
 WHATSAPP_ORDER_READY_TEMPLATE_NAME = env.str(
     "WHATSAPP_ORDER_READY_TEMPLATE_NAME", default="servemyfood_order_ready"
 )

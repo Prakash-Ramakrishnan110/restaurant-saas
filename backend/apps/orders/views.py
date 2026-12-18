@@ -1308,6 +1308,14 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             + review_line
         )
 
+        from django.conf import settings as django_settings
+
+        base_front = (getattr(django_settings, "FRONTEND_URL", "") or "").strip().rstrip("/")
+        ebill_url = (
+            f"{base_front}/ebill/{invoice.id}"
+            if base_front and "localhost" not in base_front
+            else request.build_absolute_uri(f"/ebill/{invoice.id}")
+        )
         result = send_whatsapp_bill_receipt(
             phone=phone,
             restaurant_name=display_venue,
@@ -1316,7 +1324,10 @@ class InvoiceViewSet(viewsets.ReadOnlyModelViewSet):
             pdf_bytes=pdf_bytes,
             pdf_caption=pdf_caption,
             review_url=review_qr_url,
+            ebill_url=ebill_url,
+            date_str=local_dt.strftime("%d/%m/%Y %H:%M"),
         )
+        result["ebill_url"] = ebill_url
         return Response(result, status=status.HTTP_200_OK)
 
     @action(detail=True, methods=["get"], url_path="upi-qr")

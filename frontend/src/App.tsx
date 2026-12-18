@@ -19,6 +19,11 @@ const PublicStampCardPage = React.lazy(() =>
     default: m.PublicStampCardPage,
   }))
 );
+const PublicEBillPage = React.lazy(() =>
+  import("./pages/public/PublicEBillPage").then((m) => ({
+    default: m.PublicEBillPage,
+  }))
+);
 const StaffApp = React.lazy(() => import("./StaffApp"));
 
 export const App: React.FC = () => {
@@ -42,6 +47,7 @@ export const App: React.FC = () => {
           <Route path="/tv/:token" element={<PublicTokenTVPage />} />
           <Route path="/l/:slug" element={<PublicStampCardPage />} />
           <Route path="/l/card/:cardCode" element={<PublicStampCardPage />} />
+          <Route path="/ebill/:invoiceId" element={<PublicEBillPage />} />
           <Route path="*" element={<StaffApp />} />
         </Routes>
       </React.Suspense>

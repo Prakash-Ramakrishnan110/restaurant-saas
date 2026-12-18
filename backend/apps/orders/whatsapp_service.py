@@ -204,8 +204,26 @@ def send_whatsapp_bill_receipt(
     pdf_bytes: bytes | None = None,
     pdf_caption: str = "",
     review_url: str = "",
+    ebill_url: str = "",
+    date_str: str = "",
 ) -> dict[str, Any]:
-    """Send exactly one WhatsApp bill message: PDF template, 80mm PDF document, or template fallback."""
+    """Send WhatsApp bill: eBill + feedback template if configured, else 80mm PDF template."""
+    ebill_template = (getattr(settings, "WHATSAPP_EBILL_TEMPLATE_NAME", "") or "").strip()
+    if ebill_template and ebill_url:
+        result = _send_whatsapp_template(
+            phone=phone,
+            template_name=ebill_template,
+            body_parameters=[
+                (restaurant_name or "ServeMyFood")[:60],
+                f"Rs.{amount_rupees}"[:24],
+                (date_str or invoice_number)[:32],
+                ebill_url[:240],
+            ],
+        )
+        result["ebill_url"] = ebill_url
+        result["pdf_attached"] = False
+        return result
+
     if pdf_bytes:
         safe_inv = re.sub(r"[^A-Za-z0-9_.-]+", "_", str(invoice_number or "bill"))
         filename = f"{safe_inv}.pdf"
