@@ -17,6 +17,10 @@ import {
   RotateCcw,
   BadgePercent,
   ChevronDown,
+  Sunrise,
+  Sun,
+  Coffee,
+  Moon,
 } from "lucide-react";
 import { publicQrApi, PublicQRMenuResponse, PublicMenuItem, FoodType } from "../../api/publicQr";
 import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
@@ -467,6 +471,7 @@ export const PublicQRPage: React.FC = () => {
         Number(Boolean(b.item.is_bestseller)) - Number(Boolean(a.item.is_bestseller))
     );
     return {
+      slot,
       title,
       titleTa,
       items: pool.slice(0, 6).map((p) => p.item),
@@ -1318,7 +1323,15 @@ export const PublicQRPage: React.FC = () => {
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
-                  <Sparkles className="h-4 w-4 text-[#FF6A00]" />
+                  {topRecommended.slot === "BREAKFAST" ? (
+                    <Sunrise className="h-4 w-4 text-[#FF6A00]" />
+                  ) : topRecommended.slot === "LUNCH" ? (
+                    <Sun className="h-4 w-4 text-[#FF6A00]" />
+                  ) : topRecommended.slot === "SNACKS" ? (
+                    <Coffee className="h-4 w-4 text-[#FF6A00]" />
+                  ) : (
+                    <Moon className="h-4 w-4 text-[#FF6A00]" />
+                  )}
                   <span>{lang === "ta" ? topRecommended.titleTa : topRecommended.title}</span>
                 </h2>
                 <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">

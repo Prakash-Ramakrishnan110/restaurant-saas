@@ -36,7 +36,28 @@ export const KDSPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortOrder, setSortOrder] = useState<"OLDEST" | "NEWEST">("OLDEST");
   const [soundEnabled, setSoundEnabled] = useState<boolean>(() => isSoundEnabled());
+  const [autoPrintKot, setAutoPrintKot] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem("smf_kds_auto_print_kot") === "true";
+    } catch {
+      return false;
+    }
+  });
   const previousTicketCount = useRef<number>(0);
+  const seenTicketIdsRef = useRef<Set<string>>(new Set());
+  const initialLoadDoneRef = useRef<boolean>(false);
+
+  const toggleAutoPrintKot = () => {
+    setAutoPrintKot((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem("smf_kds_auto_print_kot", String(next));
+      } catch {
+        // Ignore storage error
+      }
+      return next;
+    });
+  };
 
   const triggerKdsChime = () => {
     if (!soundEnabled) return;
@@ -50,7 +71,20 @@ export const KDSPage: React.FC = () => {
       const res = await ordersApi.getKDSTickets(station, activeBranchId || undefined);
       const newTickets = unwrapList<KDSTicket>(res.data);
 
-      // Check if new tickets arrived to sound alert
+      // Check if new tickets arrived to sound alert and optionally auto-print KOT
+      if (!initialLoadDoneRef.current) {
+        newTickets.forEach((t) => seenTicketIdsRef.current.add(t.id));
+        initialLoadDoneRef.current = true;
+      } else {
+        const freshTickets = newTickets.filter((t) => !seenTicketIdsRef.current.has(t.id));
+        freshTickets.forEach((t) => seenTicketIdsRef.current.add(t.id));
+        if (autoPrintKot) {
+          freshTickets
+            .filter((t) => t.status === "PLACED")
+            .forEach((t) => printKotTicket(t));
+        }
+      }
+
       if (newTickets.length > previousTicketCount.current && previousTicketCount.current > 0) {
         triggerKdsChime();
       }
@@ -286,6 +320,22 @@ export const KDSPage: React.FC = () => {
                 </button>
               ))}
             </div>
+
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={toggleAutoPrintKot}
+              className={`h-8 px-2.5 text-xs font-semibold gap-1.5 ${
+                autoPrintKot
+                  ? "border-emerald-600/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  : ""
+              }`}
+              data-testid="auto-print-kot-btn"
+              title="Automatically print KOT when a new order arrives"
+            >
+              <Printer className="h-3.5 w-3.5" />
+              {autoPrintKot ? "Auto KOT: ON" : "Auto KOT: OFF"}
+            </Button>
 
             <Button
               variant="outline"
