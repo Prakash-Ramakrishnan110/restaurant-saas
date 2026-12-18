@@ -66,6 +66,7 @@ interface TableSessionInfo {
   session_code?: string;
   party_size?: number;
   orders_count?: number;
+  is_settled?: boolean;
   status: string;
 }
 
@@ -249,6 +250,7 @@ export const BillingPage: React.FC = () => {
       const openSessions = unwrapList<TableSessionInfo>(sessRes.data).filter(
         (s) =>
           s.status === "OPEN" &&
+          !s.is_settled &&
           (!usesTables || (Boolean(s.table) && s.table_label !== "N/A"))
       );
       const allBranchOrders = unwrapList<Order>(ordersRes.data);
@@ -591,11 +593,12 @@ export const BillingPage: React.FC = () => {
       triggerLiveSync({ type: "table.updated" });
     } catch (err: unknown) {
       const axiosErr = err as {
-        response?: { data?: { message?: string; detail?: string } };
+        response?: { data?: { error?: { message?: string }; message?: string; detail?: string } };
         message?: string;
       };
       setErrorMessage(
-        axiosErr?.response?.data?.message ||
+        axiosErr?.response?.data?.error?.message ||
+          axiosErr?.response?.data?.message ||
           axiosErr?.response?.data?.detail ||
           axiosErr?.message ||
           "Failed to settle bill."

@@ -312,6 +312,12 @@ class StaffSectionAssignmentSerializer(serializers.ModelSerializer[StaffSectionA
 class TableSessionSerializer(serializers.ModelSerializer[TableSession]):
     table_label = serializers.CharField(source="table.label", read_only=True)
     opened_by_email = serializers.EmailField(source="opened_by.user.email", read_only=True)
+    is_settled = serializers.SerializerMethodField()
+
+    def get_is_settled(self, obj: TableSession) -> bool:
+        from apps.orders.models import BillInvoice
+
+        return BillInvoice.objects.filter(table_session=obj, is_settled=True).exists()
 
     class Meta:
         model = TableSession
@@ -322,6 +328,7 @@ class TableSessionSerializer(serializers.ModelSerializer[TableSession]):
             "table_group",
             "table_label",
             "status",
+            "is_settled",
             "opened_via",
             "opened_by",
             "opened_by_email",
