@@ -437,7 +437,7 @@ class InventoryItemViewSet(CostAwareModelViewSet):
         from apps.inventory.bill_parser import parse_uploaded_bill
 
         existing_items = list(InventoryItem.objects.filter(tenant=tenant, is_active=True))
-        balances = StockBalance.objects.filter(tenant=tenant, item__in=existing_items)
+        balances = StockLevel.objects.filter(tenant=tenant, item__in=existing_items)
         last_cost_map = {
             str(b.item_id): int(b.weighted_avg_cost_paise or 0)
             for b in balances
