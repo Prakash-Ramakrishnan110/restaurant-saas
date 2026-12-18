@@ -70,6 +70,15 @@ export function playChime(frequency1 = 587.33, frequency2 = 880.0, _duration = 0
   soundEngine.playTone(resolveToneKeyForFrequency(frequency1, frequency2));
 }
 
+function normalizeSpokenPhrase(text: string): string {
+  return text
+    .replace(/\btabel\b/gi, "Table")
+    .replace(/\btable\s+table\b/gi, "Table")
+    .replace(/[#_]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
 /**
  * Announces a short phrase via the central sound engine / SpeechSynthesis.
  */
@@ -82,7 +91,7 @@ export function speakText(
   if (!bypassMuteSetting && (!isSoundEnabled() || !isVoiceEnabled())) return;
 
   const resolvedLang = lang === "ta-IN" ? "ta" : "en";
-  soundEngine.speakPhrase(text, resolvedLang);
+  soundEngine.speakPhrase(normalizeSpokenPhrase(text), resolvedLang);
 }
 
 /**
