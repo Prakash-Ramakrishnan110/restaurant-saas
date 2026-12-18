@@ -23,7 +23,6 @@ import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
 import { formatRupees } from "../../utils/currency";
 import { evaluateBrandColor } from "../../lib/colorUtils";
 import {
-  SUPPORTED_CUSTOMER_LANGUAGES,
   CustomerLang,
   getPublicQrCopy,
   pickLocalized,
@@ -236,6 +235,7 @@ export const PublicQRPage: React.FC = () => {
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
   const [serviceExpanded, setServiceExpanded] = useState<boolean>(false);
   const [menuSheetOpen, setMenuSheetOpen] = useState<boolean>(false);
+  const [scrollSpyCatId, setScrollSpyCatId] = useState<string | null>(null);
   const [reorderNotice, setReorderNotice] = useState<string | null>(null);
   const [serviceBanner, setServiceBanner] = useState<string | null>(null);
   const [serviceBusy, setServiceBusy] = useState<boolean>(false);
@@ -532,6 +532,32 @@ export const PublicQRPage: React.FC = () => {
     if (activeCategoryId === "ALL") return visibleCategories;
     return visibleCategories.filter((c) => c.id === activeCategoryId);
   }, [visibleCategories, activeCategoryId]);
+
+  // #9b: Auto-highlight category chip as customer scrolls down the full menu
+  useEffect(() => {
+    if (activeCategoryId !== "ALL" || visibleCategories.length === 0) {
+      setScrollSpyCatId(null);
+      return;
+    }
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const visible = entries
+          .filter((e) => e.isIntersecting)
+          .sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
+        if (visible.length > 0) {
+          const id = visible[0].target.getAttribute("data-cat-id");
+          if (id) setScrollSpyCatId(id);
+        }
+      },
+      { rootMargin: "-140px 0px -60% 0px", threshold: 0.05 }
+    );
+    visibleCategories.forEach((cat) => {
+      const el = document.getElementById(`cat-section-${cat.id}`);
+      if (el) observer.observe(el);
+    });
+    return () => observer.disconnect();
+  }, [activeCategoryId, visibleCategories]);
 
   const resetIdempotencyKey = () => {
     idempotencyKeyRef.current = generateIdempotencyKey();
@@ -937,25 +963,24 @@ export const PublicQRPage: React.FC = () => {
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <select
-              aria-label="Menu language"
-              value={lang}
-              onChange={(e) => setLang(e.target.value)}
-              className="min-h-[44px] px-2 rounded-lg bg-white/15 text-white text-xs font-bold border border-white/20 outline-none"
-            >
-              {SUPPORTED_CUSTOMER_LANGUAGES.map((l) => (
-                <option key={l.code} value={l.code} className="text-foreground bg-background">
-                  {l.label}
-                </option>
-              ))}
-            </select>
+          <div className="flex items-center rounded-lg bg-white/15 p-0.5 border border-white/20 shrink-0">
             <button
               type="button"
-              onClick={() => setLang((p) => (p === "en" ? "ta" : "en"))}
-              className="min-h-[56px] sm:min-h-[44px] px-3 rounded-lg bg-white/15 hover:bg-white/25 text-white text-xs font-bold shrink-0"
+              onClick={() => setLang("en")}
+              className={`min-h-[34px] px-2.5 rounded-md text-xs font-bold transition-colors ${
+                lang === "en" ? "bg-white text-[#0B1F3B] shadow-xs" : "text-white/90 hover:text-white"
+              }`}
             >
-              {copy.langToggleLabel}
+              EN
+            </button>
+            <button
+              type="button"
+              onClick={() => setLang("ta")}
+              className={`min-h-[34px] px-2.5 rounded-md text-xs font-bold transition-colors ${
+                lang === "ta" ? "bg-white text-[#0B1F3B] shadow-xs" : "text-white/90 hover:text-white"
+              }`}
+            >
+              தமிழ்
             </button>
           </div>
         </div>
@@ -1149,8 +1174,8 @@ export const PublicQRPage: React.FC = () => {
           </div>
         )}
 
-        {/* Phone-only Order History */}
-        {!historyOptIn ? (
+        {/* Phone-only Order History opt-in (My Orders list moved to bottom bar) */}
+        {!historyOptIn && (
           <div className="rounded-xl border border-border bg-card px-3.5 py-2.5 flex items-center justify-between gap-3">
             <span className="text-xs text-muted-foreground">
               {lang === "ta"
@@ -1171,121 +1196,6 @@ export const PublicQRPage: React.FC = () => {
             >
               {lang === "ta" ? "நினைவில் வை" : "Enable"}
             </button>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-border bg-card px-3.5 py-2.5 space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => setHistoryOpen((p) => !p)}
-                className="flex items-center gap-1.5 text-xs font-bold text-foreground min-h-[36px]"
-              >
-                <History className="h-4 w-4 text-[#FF6A00]" />
-                <span>
-                  {lang === "ta" ? "என் ஆர்டர்கள்" : "My orders"} ({orderHistory.length})
-                </span>
-              </button>
-              {orderHistory.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    try {
-                      localStorage.removeItem(`smf_qr_history_${token}`);
-                      localStorage.removeItem(`smf_active_order_${token}`);
-                    } catch {
-                      // Ignore
-                    }
-                    setOrderHistory([]);
-                    setHistoryOpen(false);
-                  }}
-                  className="text-xs font-semibold text-destructive hover:underline min-h-[36px] px-2"
-                >
-                  {lang === "ta" ? "வரலாற்றை அழி" : "Clear history"}
-                </button>
-              )}
-            </div>
-            {historyOpen && orderHistory.length > 0 && (
-              <div className="space-y-2 pt-1 border-t border-border">
-                {orderHistory.map((h) => (
-                  <div
-                    key={h.tracking_token}
-                    className="flex items-center justify-between gap-2 text-xs py-1"
-                  >
-                    <div className="min-w-0">
-                      <div className="font-bold truncate">{h.order_number}</div>
-                      <div className="text-muted-foreground truncate">
-                        {h.items.map((i) => `${i.quantity}x ${i.name}`).join(", ")}
-                      </div>
-                    </div>
-                    <div className="flex items-center gap-1.5 shrink-0">
-                      <Link
-                        to={`/q/${encodeURIComponent(token)}/o/${encodeURIComponent(h.tracking_token)}`}
-                        className="min-h-[36px] px-2.5 rounded-lg border border-border bg-background hover:bg-muted text-foreground font-bold flex items-center"
-                      >
-                        {lang === "ta" ? "பார்" : "View"}
-                      </Link>
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          setReorderNotice(null);
-                          try {
-                            const res = await publicQrApi.reorderPreview(token, h.items);
-                            const previewItems = res.data?.items || [];
-                            const availableItems = previewItems.filter((it) => it.is_available);
-                            const unavailableItems = previewItems.filter((it) => !it.is_available);
-                            if (availableItems.length > 0) {
-                              resetIdempotencyKey();
-                              setCart((prev) => ({
-                                ...prev,
-                                items: [
-                                  ...prev.items,
-                                  ...availableItems.map((av) => ({
-                                    menu_item_id: av.menu_item_id,
-                                    variant_id: av.variant_id || null,
-                                    option_ids: av.option_ids || [],
-                                    quantity: av.quantity,
-                                    notes: "",
-                                  })),
-                                ],
-                              }));
-                              setCartOpen(true);
-                            }
-                            if (unavailableItems.length > 0) {
-                              setReorderNotice(
-                                lang === "ta"
-                                  ? "சில உணவுகள் இப்போது கிடைக்கவில்லை."
-                                  : `${unavailableItems.length} item(s) currently unavailable.`
-                              );
-                            } else if (availableItems.some((av) => av.price_changed)) {
-                              setReorderNotice(
-                                lang === "ta"
-                                  ? "சில விலைகளில் மாற்றம் உள்ளது."
-                                  : "Updated prices applied."
-                              );
-                            }
-                          } catch {
-                            setReorderNotice(
-                              lang === "ta"
-                                ? "மீண்டும் ஆர்டர் செய்ய முடியவில்லை."
-                                : "Could not check reorder items."
-                            );
-                          }
-                        }}
-                        className="min-h-[36px] px-3 rounded-lg bg-[#FF6A00] text-[#0B1F3B] font-bold flex items-center gap-1 shrink-0"
-                      >
-                        <RotateCcw className="h-3.5 w-3.5" />
-                        <span>{lang === "ta" ? "மீண்டும் ஆர்டர்" : "Reorder"}</span>
-                      </button>
-                    </div>
-                  </div>
-                ))}
-                {reorderNotice && (
-                  <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-                    {reorderNotice}
-                  </div>
-                )}
-              </div>
-            )}
           </div>
         )}
       </div>
@@ -1366,7 +1276,9 @@ export const PublicQRPage: React.FC = () => {
                   {copy.allCategories}
                 </button>
                 {visibleCategories.map((cat) => {
-                  const selected = activeCategoryId === cat.id;
+                  const selected =
+                    activeCategoryId === cat.id ||
+                    (activeCategoryId === "ALL" && scrollSpyCatId === cat.id);
                   return (
                     <button
                       key={cat.id}
@@ -1498,7 +1410,12 @@ export const PublicQRPage: React.FC = () => {
           </div>
         ) : (
           displayedCategories.map((cat) => (
-            <section key={cat.id} id={`cat-section-${cat.id}`} className="space-y-3 scroll-mt-36">
+            <section
+              key={cat.id}
+              id={`cat-section-${cat.id}`}
+              data-cat-id={cat.id}
+              className="space-y-3 scroll-mt-36"
+            >
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
                   <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
@@ -1769,6 +1686,21 @@ export const PublicQRPage: React.FC = () => {
             <Search className="h-5 w-5" />
             <span>{copy.navSearch}</span>
           </button>
+          {historyOptIn && (
+            <button
+              type="button"
+              onClick={() => setHistoryOpen(true)}
+              className="min-h-[56px] relative flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-foreground"
+            >
+              <History className="h-5 w-5" />
+              <span>{lang === "ta" ? "ஆர்டர்கள்" : "Orders"}</span>
+              {orderHistory.length > 0 && (
+                <span className="absolute top-1.5 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full bg-muted text-foreground text-[10px] font-bold flex items-center justify-center border border-border">
+                  {orderHistory.length}
+                </span>
+              )}
+            </button>
+          )}
           {!isBrowseOnly && totalCartCount === 0 && (
             <button
               type="button"
@@ -1784,6 +1716,145 @@ export const PublicQRPage: React.FC = () => {
           )}
         </div>
       </nav>
+
+      {/* My Orders Bottom Sheet */}
+      {historyOpen && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center"
+          onClick={() => setHistoryOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-card rounded-t-3xl p-5 space-y-3 shadow-2xl max-h-[75vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-foreground flex items-center gap-2">
+                <History className="h-4 w-4 text-[#FF6A00]" />
+                <span>
+                  {lang === "ta" ? "என் ஆர்டர்கள்" : "My orders"} ({orderHistory.length})
+                </span>
+              </h3>
+              <div className="flex items-center gap-2">
+                {orderHistory.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      try {
+                        localStorage.removeItem(`smf_qr_history_${token}`);
+                        localStorage.removeItem(`smf_active_order_${token}`);
+                      } catch {
+                        // Ignore
+                      }
+                      setOrderHistory([]);
+                      setHistoryOpen(false);
+                    }}
+                    className="text-xs font-semibold text-destructive hover:underline px-2 py-1"
+                  >
+                    {lang === "ta" ? "அழி" : "Clear"}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  aria-label="Close my orders"
+                  onClick={() => setHistoryOpen(false)}
+                  className="p-2 rounded-full hover:bg-muted"
+                >
+                  <X className="h-5 w-5" />
+                </button>
+              </div>
+            </div>
+
+            {orderHistory.length === 0 ? (
+              <p className="text-xs text-muted-foreground py-4 text-center">
+                {lang === "ta" ? "முந்தைய ஆர்டர்கள் இல்லை." : "No recent orders on this phone yet."}
+              </p>
+            ) : (
+              <div className="space-y-2.5">
+                {orderHistory.map((h) => (
+                  <div
+                    key={h.tracking_token}
+                    className="flex items-center justify-between gap-2 text-xs p-2.5 rounded-xl border border-border bg-muted/20"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-bold truncate">{h.order_number}</div>
+                      <div className="text-muted-foreground truncate">
+                        {h.items.map((i) => `${i.quantity}x ${i.name}`).join(", ")}
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Link
+                        to={`/q/${encodeURIComponent(token)}/o/${encodeURIComponent(h.tracking_token)}`}
+                        onClick={() => setHistoryOpen(false)}
+                        className="min-h-[36px] px-2.5 rounded-lg border border-border bg-background hover:bg-muted text-foreground font-bold flex items-center"
+                      >
+                        {lang === "ta" ? "பார்" : "View"}
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          setReorderNotice(null);
+                          try {
+                            const res = await publicQrApi.reorderPreview(token, h.items);
+                            const previewItems = res.data?.items || [];
+                            const availableItems = previewItems.filter((it) => it.is_available);
+                            const unavailableItems = previewItems.filter((it) => !it.is_available);
+                            if (availableItems.length > 0) {
+                              resetIdempotencyKey();
+                              setCart((prev) => ({
+                                ...prev,
+                                items: [
+                                  ...prev.items,
+                                  ...availableItems.map((av) => ({
+                                    menu_item_id: av.menu_item_id,
+                                    variant_id: av.variant_id || null,
+                                    option_ids: av.option_ids || [],
+                                    quantity: av.quantity,
+                                    notes: "",
+                                  })),
+                                ],
+                              }));
+                              setHistoryOpen(false);
+                              setCartOpen(true);
+                            }
+                            if (unavailableItems.length > 0) {
+                              setReorderNotice(
+                                lang === "ta"
+                                  ? "சில உணவுகள் இப்போது கிடைக்கவில்லை."
+                                  : `${unavailableItems.length} item(s) currently unavailable.`
+                              );
+                            } else if (availableItems.some((av) => av.price_changed)) {
+                              setReorderNotice(
+                                lang === "ta"
+                                  ? "சில விலைகளில் மாற்றம் உள்ளது."
+                                  : "Updated prices applied."
+                              );
+                            }
+                          } catch {
+                            setReorderNotice(
+                              lang === "ta"
+                                ? "மீண்டும் ஆர்டர் செய்ய முடியவில்லை."
+                                : "Could not check reorder items."
+                            );
+                          }
+                        }}
+                        className="min-h-[36px] px-3 rounded-lg bg-[#FF6A00] text-[#0B1F3B] font-bold flex items-center gap-1 shrink-0"
+                      >
+                        <RotateCcw className="h-3.5 w-3.5" />
+                        <span>{lang === "ta" ? "மீண்டும் ஆர்டர்" : "Reorder"}</span>
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                {reorderNotice && (
+                  <div className="text-xs font-semibold text-amber-700 dark:text-amber-300">
+                    {reorderNotice}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Quick Category Jump Sheet */}
       {menuSheetOpen && visibleCategories.length > 0 && (
