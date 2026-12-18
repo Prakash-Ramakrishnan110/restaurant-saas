@@ -806,6 +806,131 @@ def apply_stock_paste(
 
 
 @transaction.atomic
+def apply_bill_file_rows(
+    *,
+    branch: Branch,
+    rows: list[dict[str, Any]],
+    supplier_name: str = "",
+    invoice_number: str = "",
+    allow_duplicate: bool = False,
+    actor: Any = None,
+    request: Any = None,
+) -> dict[str, Any]:
+    """Import reviewed CSV/Excel/PDF bill rows into branch inventory with duplicate-invoice guard."""
+    clean_inv = sanitize_csv_cell(invoice_number).strip()[:80]
+    clean_sup = sanitize_csv_cell(supplier_name).strip()[:120]
+
+    if clean_inv and not allow_duplicate:
+        already_exists = StockMovement.objects.filter(
+            tenant=branch.tenant,
+            reference_type="BillFileImport",
+            reference_id__iexact=clean_inv,
+        ).exists()
+        if already_exists:
+            raise BusinessRuleError(
+                "DUPLICATE_INVOICE",
+                f"Invoice '{clean_inv}' was already imported. Check 'Allow duplicate' if intentional.",
+                status_code=400,
+            )
+
+    location = get_default_location(branch)
+    created_items = 0
+    movements_posted = 0
+    unit_to_base = {
+        "kg": "g",
+        "g": "g",
+        "l": "ml",
+        "ml": "ml",
+        "pcs": "piece",
+        "piece": "piece",
+        "box": "piece",
+        "pkt": "piece",
+        "bag": "piece",
+        "tin": "piece",
+        "bottle": "piece",
+    }
+
+    for raw in rows:
+        name = sanitize_csv_cell(raw.get("name") or "").lstrip("'").strip()[:200]
+        if not name:
+            continue
+        try:
+            qty = Decimal(str(raw.get("quantity") or 0))
+        except (InvalidOperation, ValueError):
+            continue
+        if qty <= ZERO:
+            continue
+
+        unit = str(raw.get("unit") or "pcs").strip().lower()
+        base_unit = unit_to_base.get(unit, "piece")
+        try:
+            cost_rupees = Decimal(str(raw.get("cost_rupees") or 0))
+        except (InvalidOperation, ValueError):
+            cost_rupees = ZERO
+        unit_cost_paise = round_paise(max(ZERO, cost_rupees) * Decimal("100"))
+
+        matched_id = raw.get("matched_item_id")
+        item = None
+        if matched_id:
+            item = InventoryItem.objects.filter(tenant=branch.tenant, id=matched_id).first()
+
+        if item is None:
+            item, created = InventoryItem.objects.get_or_create(
+                tenant=branch.tenant,
+                branch=branch,
+                name=name,
+                defaults={
+                    "base_unit": base_unit,
+                    "item_type": InventoryItemType.INGREDIENT,
+                },
+            )
+            if created:
+                created_items += 1
+
+        base_qty = to_base_quantity(item, qty, unit)
+        factor = base_qty / qty if qty > ZERO else Decimal("1")
+        base_unit_cost = round_paise(Decimal(unit_cost_paise) / factor) if factor > ZERO else 0
+
+        note_parts = []
+        if clean_sup:
+            note_parts.append(f"Supplier: {clean_sup}")
+        if clean_inv:
+            note_parts.append(f"Invoice: {clean_inv}")
+        notes = " | ".join(note_parts) or "Imported from bill file"
+
+        post_stock_movement(
+            branch=branch,
+            location=location,
+            item=item,
+            movement_type=StockMovementType.PURCHASE,
+            quantity=base_qty,
+            unit_cost_paise=base_unit_cost,
+            reference_type="BillFileImport",
+            reference_id=clean_inv,
+            reason_code="PURCHASE",
+            notes=notes,
+            actor=actor,
+        )
+        movements_posted += 1
+
+    log_audit_event(
+        action="inventory.bill_file.import",
+        entity_type="Branch",
+        entity_id=str(branch.id),
+        actor=actor,
+        tenant=branch.tenant,
+        after_state={
+            "supplier_name": clean_sup,
+            "invoice_number": clean_inv,
+            "created_items": created_items,
+            "movements_posted": movements_posted,
+        },
+        request=request,
+    )
+    return {"created_items": created_items, "movements_posted": movements_posted}
+
+
+@transaction.atomic
 def create_stock_count(
     *,
     branch: Branch,

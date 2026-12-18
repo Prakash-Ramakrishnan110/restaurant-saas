@@ -421,6 +421,72 @@ class InventoryItemViewSet(CostAwareModelViewSet):
         )
         return Response(result, status=status.HTTP_201_CREATED)
 
+    @action(detail=False, methods=["post"], url_path="parse-bill-file")
+    def parse_bill_file(self, request: Request) -> Response:
+        tenant = getattr(request, "tenant", None) or get_current_tenant()
+        if tenant is None:
+            raise BusinessRuleError(
+                "NO_TENANT_CONTEXT", "Active tenant context required.", status_code=400
+            )
+        uploaded = request.FILES.get("file")
+        if uploaded is None:
+            raise BusinessRuleError(
+                "NO_FILE", "Please select a .csv, .xlsx, or .pdf file.", status_code=400
+            )
+
+        from apps.inventory.bill_parser import parse_uploaded_bill
+
+        existing_items = list(InventoryItem.objects.filter(tenant=tenant, is_active=True))
+        balances = StockBalance.objects.filter(tenant=tenant, item__in=existing_items)
+        last_cost_map = {
+            str(b.item_id): int(b.weighted_avg_cost_paise or 0)
+            for b in balances
+            if int(b.weighted_avg_cost_paise or 0) > 0
+        }
+        rows = parse_uploaded_bill(
+            raw_bytes=uploaded.read(),
+            filename=uploaded.name,
+            existing_items=existing_items,
+            last_cost_paise_map=last_cost_map,
+        )
+        invoice_number = str(request.data.get("invoice_number") or "").strip()
+        duplicate_invoice = False
+        if invoice_number:
+            duplicate_invoice = StockMovement.objects.filter(
+                tenant=tenant,
+                reference_type="BillFileImport",
+                reference_id__iexact=invoice_number,
+            ).exists()
+
+        return Response(
+            {
+                "rows": rows,
+                "valid_count": len(rows),
+                "duplicate_invoice": duplicate_invoice,
+            }
+        )
+
+    @action(detail=False, methods=["post"], url_path="import-bill-rows")
+    def import_bill_rows(self, request: Request) -> Response:
+        branch = _resolve_branch(request)
+        rows = request.data.get("rows")
+        if not isinstance(rows, list) or len(rows) == 0:
+            raise BusinessRuleError(
+                "NO_ROWS", "No bill rows to import.", status_code=400
+            )
+        from apps.inventory.services import apply_bill_file_rows
+
+        result = apply_bill_file_rows(
+            branch=branch,
+            rows=rows,
+            supplier_name=str(request.data.get("supplier_name") or ""),
+            invoice_number=str(request.data.get("invoice_number") or ""),
+            allow_duplicate=bool(request.data.get("allow_duplicate", False)),
+            actor=request.user,
+            request=request,
+        )
+        return Response(result, status=status.HTTP_201_CREATED)
+
 
 class GoodsReceiptViewSet(CostAwareReadOnlyViewSet):
     serializer_class = GoodsReceiptSerializer

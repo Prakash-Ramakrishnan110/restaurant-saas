@@ -10,6 +10,9 @@ import {
   Activity,
   CheckCircle2,
   BookOpen,
+  Upload,
+  Download,
+  Trash2,
 } from "lucide-react";
 import { apiClient } from "../../api/client";
 import { unwrapList, ListResponse } from "../../api/pagination";
@@ -114,6 +117,109 @@ export const StockOverviewPage: React.FC = () => {
 
   // Stock Library catalog modal
   const [showCatalogModal, setShowCatalogModal] = useState(false);
+
+  // Bill File Upload modal (CSV / Excel / PDF)
+  const [showBillModal, setShowBillModal] = useState(false);
+  const [billRows, setBillRows] = useState<
+    Array<{
+      name: string;
+      quantity: number;
+      unit: string;
+      cost_rupees: number;
+      matched_item_id: string | null;
+      matched_item_name: string | null;
+      last_cost_rupees: number | null;
+      price_change_pct: number | null;
+    }>
+  >([]);
+  const [billSupplier, setBillSupplier] = useState("");
+  const [billInvoice, setBillInvoice] = useState("");
+  const [billDuplicateWarning, setBillDuplicateWarning] = useState(false);
+  const [billAllowDuplicate, setBillAllowDuplicate] = useState(false);
+  const [billLoading, setBillLoading] = useState(false);
+  const [billError, setBillError] = useState<string | null>(null);
+
+  const handleDownloadSampleCsv = () => {
+    const csvContent =
+      "name,quantity,unit,cost_rupees\nBasmati Rice,25,kg,1800\nCooking Oil,15,L,2100\nMilk,20,L,1200\nParcel Box,200,pcs,900\n";
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "servemyfood-stock-sample.csv";
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleBillFileSelected = async (file: File | null) => {
+    if (!file) return;
+    setBillLoading(true);
+    setBillError(null);
+    setBillDuplicateWarning(false);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      if (billInvoice.trim()) formData.append("invoice_number", billInvoice.trim());
+      const res = await apiClient.post<{
+        rows: typeof billRows;
+        valid_count: number;
+        duplicate_invoice: boolean;
+      }>("/inventory/items/parse-bill-file/", formData, {
+        headers: { "Content-Type": "multipart/form-data" },
+      });
+      setBillRows(res.data?.rows || []);
+      setBillDuplicateWarning(Boolean(res.data?.duplicate_invoice));
+      if (!res.data?.rows?.length) {
+        setBillError("No item rows found in this file. Try CSV, Excel (.xlsx), or a text PDF.");
+      }
+    } catch (err: any) {
+      setBillError(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          "Could not read this bill file."
+      );
+    } finally {
+      setBillLoading(false);
+    }
+  };
+
+  const handleImportBillRows = async () => {
+    if (billRows.length === 0) return;
+    setBillLoading(true);
+    setBillError(null);
+    try {
+      const res = await apiClient.post<{ created_items: number; movements_posted: number }>(
+        "/inventory/items/import-bill-rows/",
+        {
+          branch_id: activeBranchId || undefined,
+          supplier_name: billSupplier.trim(),
+          invoice_number: billInvoice.trim(),
+          allow_duplicate: billAllowDuplicate,
+          rows: billRows,
+        }
+      );
+      setShowBillModal(false);
+      setBillRows([]);
+      setBillSupplier("");
+      setBillInvoice("");
+      setBillDuplicateWarning(false);
+      setBillAllowDuplicate(false);
+      setNotice(
+        `Imported ${res.data.movements_posted} stock rows (${res.data.created_items} new items).`
+      );
+      await fetchData();
+    } catch (err: any) {
+      setBillError(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          "Could not import bill rows."
+      );
+    } finally {
+      setBillLoading(false);
+    }
+  };
 
   const fetchData = useCallback(async () => {
     setIsLoading(true);
@@ -285,6 +391,20 @@ export const StockOverviewPage: React.FC = () => {
               >
                 <BookOpen className="w-4 h-4 mr-1.5 text-[#FF6A00]" />
                 Stock Library (1,495)
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setBillError(null);
+                  setBillRows([]);
+                  setBillDuplicateWarning(false);
+                  setBillAllowDuplicate(false);
+                  setShowBillModal(true);
+                }}
+                className="min-h-[44px]"
+              >
+                <Upload className="w-4 h-4 mr-1.5 text-emerald-600" />
+                Upload Bill (CSV / Excel / PDF)
               </Button>
               <Button
                 variant="outline"
@@ -731,6 +851,233 @@ export const StockOverviewPage: React.FC = () => {
                 className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold min-h-[44px]"
               >
                 Confirm Import
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bill File Upload Modal (CSV / Excel / PDF) */}
+      {showBillModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+          <div className="bg-card border border-border rounded-2xl max-w-3xl w-full p-6 space-y-4 shadow-xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 className="text-lg font-bold text-foreground">
+                  Upload Supplier Bill (CSV / Excel / PDF)
+                </h2>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Upload your supplier invoice or stock sheet, review matched items &amp; price changes, then import.
+                </p>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleDownloadSampleCsv}
+                className="text-xs gap-1.5 shrink-0"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Sample CSV
+              </Button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Supplier Name (optional)
+                </label>
+                <input
+                  type="text"
+                  value={billSupplier}
+                  onChange={(e) => setBillSupplier(e.target.value)}
+                  placeholder="e.g. Metro Wholesale"
+                  className="w-full px-3 py-2 rounded-lg border border-input bg-background text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Invoice # (duplicate check)
+                </label>
+                <input
+                  type="text"
+                  value={billInvoice}
+                  onChange={(e) => setBillInvoice(e.target.value)}
+                  placeholder="e.g. INV-8821"
+                  className="w-full px-3 py-2 rounded-lg border border-input bg-background text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-foreground mb-1">
+                  Choose Bill File
+                </label>
+                <input
+                  type="file"
+                  accept=".csv,.xlsx,.pdf"
+                  disabled={billLoading}
+                  onChange={(e) => void handleBillFileSelected(e.target.files?.[0] || null)}
+                  className="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#FF6A00] file:text-[#0B1F3B] file:font-bold cursor-pointer"
+                />
+              </div>
+            </div>
+
+            {billDuplicateWarning && (
+              <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/30 border border-amber-300 text-amber-800 dark:text-amber-300 text-xs flex items-center justify-between gap-2">
+                <span>
+                  Warning: Invoice <strong>{billInvoice}</strong> was already imported earlier!
+                </span>
+                <label className="flex items-center gap-1.5 font-bold cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={billAllowDuplicate}
+                    onChange={(e) => setBillAllowDuplicate(e.target.checked)}
+                  />
+                  Allow duplicate
+                </label>
+              </div>
+            )}
+
+            {billError && (
+              <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold">
+                {billError}
+              </div>
+            )}
+
+            {billRows.length > 0 && (
+              <div className="border border-border rounded-xl overflow-x-auto max-h-72">
+                <table className="w-full text-xs text-left">
+                  <thead className="bg-muted/50 text-muted-foreground sticky top-0">
+                    <tr>
+                      <th className="p-2">Item &amp; Match</th>
+                      <th className="p-2 w-20">Qty</th>
+                      <th className="p-2 w-24">Unit</th>
+                      <th className="p-2 w-28">Cost (₹)</th>
+                      <th className="p-2 w-10" />
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {billRows.map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="p-2 space-y-1">
+                          <input
+                            type="text"
+                            value={row.name}
+                            onChange={(e) => {
+                              const next = [...billRows];
+                              next[idx] = { ...next[idx], name: e.target.value };
+                              setBillRows(next);
+                            }}
+                            className="w-full px-2 py-1 rounded border border-input bg-background font-semibold"
+                          />
+                          <div className="flex items-center gap-1.5 flex-wrap">
+                            <select
+                              value={row.matched_item_id || ""}
+                              onChange={(e) => {
+                                const id = e.target.value || null;
+                                const found = items.find((i) => i.id === id);
+                                const next = [...billRows];
+                                next[idx] = {
+                                  ...next[idx],
+                                  matched_item_id: id,
+                                  matched_item_name: found ? found.name : null,
+                                };
+                                setBillRows(next);
+                              }}
+                              className="px-1.5 py-0.5 rounded border border-border bg-muted/40 text-[11px]"
+                            >
+                              <option value="">+ Create new item</option>
+                              {items.map((it) => (
+                                <option key={it.id} value={it.id}>
+                                  Match: {it.name}
+                                </option>
+                              ))}
+                            </select>
+                            {row.price_change_pct !== null && row.price_change_pct >= 10 && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-800 text-[10px] font-extrabold">
+                                +{row.price_change_pct}% price up!
+                              </span>
+                            )}
+                          </div>
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={row.quantity}
+                            onChange={(e) => {
+                              const next = [...billRows];
+                              next[idx] = { ...next[idx], quantity: Number(e.target.value) || 0 };
+                              setBillRows(next);
+                            }}
+                            className="w-full px-2 py-1 rounded border border-input bg-background"
+                          />
+                        </td>
+                        <td className="p-2">
+                          <select
+                            value={row.unit}
+                            onChange={(e) => {
+                              const next = [...billRows];
+                              next[idx] = { ...next[idx], unit: e.target.value };
+                              setBillRows(next);
+                            }}
+                            className="w-full px-2 py-1 rounded border border-input bg-background"
+                          >
+                            {["kg", "g", "L", "ml", "pcs", "box", "pkt", "bag"].map((u) => (
+                              <option key={u} value={u}>
+                                {u}
+                              </option>
+                            ))}
+                          </select>
+                        </td>
+                        <td className="p-2">
+                          <input
+                            type="number"
+                            step="0.01"
+                            value={row.cost_rupees}
+                            onChange={(e) => {
+                              const next = [...billRows];
+                              next[idx] = {
+                                ...next[idx],
+                                cost_rupees: Number(e.target.value) || 0,
+                              };
+                              setBillRows(next);
+                            }}
+                            className="w-full px-2 py-1 rounded border border-input bg-background"
+                          />
+                        </td>
+                        <td className="p-2 text-center">
+                          <button
+                            type="button"
+                            aria-label="Remove row"
+                            onClick={() => setBillRows(billRows.filter((_, i) => i !== idx))}
+                            className="p-1 text-muted-foreground hover:text-destructive"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setShowBillModal(false)}
+                className="min-h-[44px]"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                onClick={() => void handleImportBillRows()}
+                disabled={billLoading || billRows.length === 0}
+                className="bg-[#FF6A00] hover:bg-[#E55F00] text-[#0B1F3B] font-bold min-h-[44px]"
+              >
+                {billLoading ? "Importing..." : `Confirm & Add Stock (${billRows.length})`}
               </Button>
             </div>
           </div>
