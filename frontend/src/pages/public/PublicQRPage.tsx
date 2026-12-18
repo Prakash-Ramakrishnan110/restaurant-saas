@@ -366,6 +366,73 @@ export const PublicQRPage: React.FC = () => {
     return candidates.slice(0, 4).map((c) => c.item);
   }, [menu, cart.items, itemLookup]);
 
+  const topRecommended = useMemo(() => {
+    if (!menu) return { title: "", titleTa: "", items: [] as PublicMenuItem[] };
+    const hour = new Date().getHours();
+    let slot: "BREAKFAST" | "LUNCH" | "SNACKS" | "DINNER" = "DINNER";
+    let title = "Top Dinner Picks";
+    let titleTa = "இரவு சிறப்பு உணவுகள்";
+    let slotKeywords =
+      /\b(parotta|paratha|chapati|roti|naan|kulcha|dosa|fried\s*rice|noodles|kothu|biryani|briyani|dinner|tandoori|grill|gravy|curry)\b/i;
+
+    if (hour >= 5 && hour < 11) {
+      slot = "BREAKFAST";
+      title = "Top Breakfast Picks";
+      titleTa = "காலை சிறப்பு உணவுகள்";
+      slotKeywords =
+        /\b(idli|dosa|pongal|poori|vada|uttapam|upma|appam|idiappam|coffee|tea|chai|breakfast|tiffin)\b/i;
+    } else if (hour >= 11 && hour < 16) {
+      slot = "LUNCH";
+      title = "Top Lunch Picks";
+      titleTa = "மதிய சிறப்பு உணவுகள்";
+      slotKeywords =
+        /\b(biryani|briyani|meals|thali|fried\s*rice|pulao|parotta|lunch|combo|curry|sambar|rasam|curd\s*rice)\b/i;
+    } else if (hour >= 16 && hour < 19) {
+      slot = "SNACKS";
+      title = "Evening Snacks & Tea";
+      titleTa = "மாலை ஸ்நாக்ஸ் & டீ";
+      slotKeywords =
+        /\b(tea|chai|coffee|samosa|bajji|pakoda|vada|puff|sandwich|fries|juice|shake|milkshake|snack|snacks|biscuit|cake)\b/i;
+    }
+
+    const scored: Array<{ item: PublicMenuItem; score: number }> = [];
+    const fallback: Array<{ item: PublicMenuItem; score: number }> = [];
+    menu.categories.forEach((cat) => {
+      const catMatchesSlot =
+        cat.is_featured_meal_time ||
+        String(cat.meal_time || "").toUpperCase() === slot ||
+        slotKeywords.test(cat.name);
+
+      cat.items.forEach((it) => {
+        if (!it.is_available) return;
+
+        let score = 0;
+        if (catMatchesSlot) score += 10;
+        if (slotKeywords.test(it.name)) score += 6;
+        if (it.is_bestseller) score += 4;
+        if (it.image_thumb || it.image_card) score += 1;
+
+        if (score >= 4) {
+          scored.push({ item: it, score });
+        } else {
+          fallback.push({ item: it, score });
+        }
+      });
+    });
+
+    const pool = scored.length >= 2 ? scored : [...scored, ...fallback];
+    pool.sort(
+      (a, b) =>
+        b.score - a.score ||
+        Number(Boolean(b.item.is_bestseller)) - Number(Boolean(a.item.is_bestseller))
+    );
+    return {
+      title,
+      titleTa,
+      items: pool.slice(0, 6).map((p) => p.item),
+    };
+  }, [menu]);
+
   const computeCartLinePaise = useCallback(
     (line: StoredCartItem): number => {
       const item = itemLookup.get(line.menu_item_id);
@@ -1274,6 +1341,70 @@ export const PublicQRPage: React.FC = () => {
 
       {/* Menu Sections */}
       <main className="flex-1 max-w-lg w-full mx-auto px-4 py-4 space-y-6">
+        {!searchQuery.trim() && activeCategoryId === "ALL" && topRecommended.items.length > 0 && (
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <h2 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
+                <Sparkles className="h-4 w-4 text-[#FF6A00]" />
+                <span>{lang === "TA" ? topRecommended.titleTa : topRecommended.title}</span>
+              </h2>
+              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
+                Now Serving
+              </span>
+            </div>
+            <div className="flex gap-2.5 overflow-x-auto pb-1">
+              {topRecommended.items.map((item) => {
+                const thumb = item.image_thumb || item.image_card;
+                return (
+                  <div
+                    key={item.id}
+                    onClick={() => openItemSheet(item)}
+                    className="shrink-0 w-40 rounded-xl border border-border bg-card overflow-hidden shadow-sm flex flex-col cursor-pointer hover:border-[#FF6A00]/50 transition-colors"
+                  >
+                    {thumb ? (
+                      <div className="relative h-20 w-full bg-muted">
+                        <img
+                          src={thumb}
+                          alt={pickLocalized(item.name, item.name_ta, lang)}
+                          loading="lazy"
+                          className="h-full w-full object-cover"
+                        />
+                        {item.is_bestseller && (
+                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold uppercase">
+                            Top
+                          </span>
+                        )}
+                      </div>
+                    ) : null}
+                    <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
+                      <div className="text-xs font-bold text-foreground line-clamp-1">
+                        {pickLocalized(item.name, item.name_ta, lang)}
+                      </div>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <span className="text-xs font-extrabold text-[#FF6A00]">
+                          {formatRupees(item.price_paise)}
+                        </span>
+                        {menu?.ordering_mode !== "BROWSE_ONLY" && (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleQuickAdd(item);
+                            }}
+                            className="px-2.5 py-1 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold hover:opacity-90 transition-opacity"
+                          >
+                            + {lang === "TA" ? "சேர்" : "Add"}
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
         {displayedCategories.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
             {searchQuery.trim() ? copy.noResults : copy.emptyMenu}
