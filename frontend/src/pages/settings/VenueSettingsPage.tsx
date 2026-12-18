@@ -454,23 +454,72 @@ export const VenueSettingsPage: React.FC = () => {
                   </select>
                 </div>
 
-                {(ownerReportMode === "SCHEDULED" || ownerReportMode === "BOTH") && (
-                  <div>
-                    <label className="font-bold text-xs text-foreground block mb-1">
-                      Scheduled Daily Time
-                    </label>
-                    <input
-                      type="time"
-                      disabled={!canEdit}
-                      value={ownerReportScheduleTime}
-                      onChange={(e) => {
-                        setOwnerReportScheduleTime(e.target.value);
-                        setSuccessMessage(null);
-                      }}
-                      className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs min-h-[40px]"
-                    />
-                  </div>
-                )}
+                {(ownerReportMode === "SCHEDULED" || ownerReportMode === "BOTH") && (() => {
+                  const [hhStr, mmStr] = (ownerReportScheduleTime || "22:30").split(":");
+                  const hh24 = Number(hhStr) || 0;
+                  const mm = mmStr || "30";
+                  const ampm = hh24 >= 12 ? "PM" : "AM";
+                  const hh12 = hh24 % 12 === 0 ? 12 : hh24 % 12;
+
+                  const updateTime12h = (newH12: number, newMin: string, newAmPm: string) => {
+                    let h24 = newH12 % 12;
+                    if (newAmPm === "PM") h24 += 12;
+                    const formatted = `${String(h24).padStart(2, "0")}:${newMin}`;
+                    setOwnerReportScheduleTime(formatted);
+                    setSuccessMessage(null);
+                  };
+
+                  const minuteOptions = ["00", "15", "30", "45"];
+                  if (!minuteOptions.includes(mm)) minuteOptions.push(mm);
+                  minuteOptions.sort();
+
+                  return (
+                    <div>
+                      <label className="font-bold text-xs text-foreground block mb-1">
+                        Scheduled Daily Time (12-Hour)
+                      </label>
+                      <div className="flex items-center gap-1.5">
+                        <select
+                          aria-label="Scheduled hour"
+                          disabled={!canEdit}
+                          value={hh12}
+                          onChange={(e) => updateTime12h(Number(e.target.value), mm, ampm)}
+                          className="rounded-md border border-input bg-card p-2 text-xs min-h-[40px] flex-1"
+                        >
+                          {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((h) => (
+                            <option key={h} value={h}>
+                              {String(h).padStart(2, "0")}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="font-bold text-xs text-muted-foreground">:</span>
+                        <select
+                          aria-label="Scheduled minute"
+                          disabled={!canEdit}
+                          value={mm}
+                          onChange={(e) => updateTime12h(hh12, e.target.value, ampm)}
+                          className="rounded-md border border-input bg-card p-2 text-xs min-h-[40px] flex-1"
+                        >
+                          {minuteOptions.map((m) => (
+                            <option key={m} value={m}>
+                              {m}
+                            </option>
+                          ))}
+                        </select>
+                        <select
+                          aria-label="AM or PM"
+                          disabled={!canEdit}
+                          value={ampm}
+                          onChange={(e) => updateTime12h(hh12, mm, e.target.value)}
+                          className="rounded-md border border-input bg-card p-2 text-xs font-bold min-h-[40px] w-20"
+                        >
+                          <option value="AM">AM</option>
+                          <option value="PM">PM</option>
+                        </select>
+                      </div>
+                    </div>
+                  );
+                })()}
               </div>
 
               <div className="flex items-center justify-between pt-1">
