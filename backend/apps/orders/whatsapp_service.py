@@ -487,7 +487,7 @@ def send_whatsapp_daily_closing_report(
     """Send the Daily Closing Report summary to an owner via Meta WhatsApp template."""
     template_name = (
         getattr(settings, "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", "")
-        or "servemyfood_daily_closing_report"
+        or "daily_closing_report"
     )
     body_params = [
         (restaurant_name or "ServeMyFood")[:60],

@@ -345,7 +345,7 @@ WHATSAPP_OFFER_TEMPLATE_NAME = env.str(
     "WHATSAPP_OFFER_TEMPLATE_NAME", default="servemyfood_special_offer"
 )
 WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME = env.str(
-    "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", default="servemyfood_daily_closing_report"
+    "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", default="daily_closing_report"
 )
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
 
