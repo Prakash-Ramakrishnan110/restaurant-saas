@@ -780,7 +780,7 @@ def apply_stock_paste(
 
         post_stock_movement(
             branch=branch,
-            location=location,
+            location=None,
             item=item,
             movement_type=StockMovementType.OPENING,
             quantity=base_qty,
@@ -833,7 +833,6 @@ def apply_bill_file_rows(
                 status_code=400,
             )
 
-    location = get_default_location(branch)
     created_items = 0
     movements_posted = 0
     unit_to_base = {
@@ -900,7 +899,7 @@ def apply_bill_file_rows(
 
         post_stock_movement(
             branch=branch,
-            location=location,
+            location=None,
             item=item,
             movement_type=StockMovementType.PURCHASE,
             quantity=base_qty,
