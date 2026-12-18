@@ -167,7 +167,7 @@ export const StockOverviewPage: React.FC = () => {
         valid_count: number;
         duplicate_invoice: boolean;
       }>("/inventory/items/parse-bill-file/", formData, {
-        headers: { "Content-Type": "multipart/form-data" },
+        headers: { "Content-Type": undefined },
       });
       setBillRows(res.data?.rows || []);
       setBillDuplicateWarning(Boolean(res.data?.duplicate_invoice));

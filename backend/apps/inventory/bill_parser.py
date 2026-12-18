@@ -299,31 +299,57 @@ def _parse_with_gemini_vision(raw_bytes: bytes, mime_type: str) -> list[dict[str
             "temperature": 0.1,
         },
     }
-    url = (
-        "https://generativelanguage.googleapis.com/v1beta/models/"
-        f"gemini-2.5-flash:generateContent?key={api_key}"
-    )
-    req = urllib.request.Request(
-        url,
-        data=json.dumps(payload).encode("utf-8"),
-        headers={"Content-Type": "application/json"},
-        method="POST",
-    )
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            data = json.loads(resp.read().decode("utf-8"))
-    except urllib.error.HTTPError as exc:
-        raise BusinessRuleError(
+    models_to_try = [
+        os.environ.get("TRANSLATION_MODEL", "").strip(),
+        "gemini-2.5-flash",
+        "gemini-flash-lite-latest",
+        "gemini-2.0-flash",
+    ]
+    data = None
+    last_err: Exception | None = None
+    for model_name in [m for m in models_to_try if m]:
+        url = (
+            "https://generativelanguage.googleapis.com/v1beta/models/"
+            f"{model_name}:generateContent?key={api_key}"
+        )
+        req = urllib.request.Request(
+            url,
+            data=json.dumps(payload).encode("utf-8"),
+            headers={"Content-Type": "application/json"},
+            method="POST",
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                data = json.loads(resp.read().decode("utf-8"))
+            break
+        except urllib.error.HTTPError as exc:
+            detail = ""
+            try:
+                detail = exc.read().decode("utf-8", errors="ignore")[:200]
+            except Exception:
+                pass
+            last_err = BusinessRuleError(
+                "AI_OCR_FAILED",
+                f"Could not read bill image (Gemini HTTP {exc.code}): {detail}".strip(),
+                status_code=502,
+            )
+            if exc.code in (404, 400):
+                continue
+            raise last_err from exc
+        except Exception as exc:
+            last_err = BusinessRuleError(
+                "AI_OCR_FAILED",
+                f"Could not read bill image: {exc}",
+                status_code=502,
+            )
+            raise last_err from exc
+
+    if data is None:
+        raise last_err or BusinessRuleError(
             "AI_OCR_FAILED",
-            f"Could not read bill image (Gemini HTTP {exc.code}).",
+            "Could not read bill image.",
             status_code=502,
-        ) from exc
-    except Exception as exc:
-        raise BusinessRuleError(
-            "AI_OCR_FAILED",
-            f"Could not read bill image: {exc}",
-            status_code=502,
-        ) from exc
+        )
 
     raw_text = ""
     for cand in data.get("candidates") or []:
