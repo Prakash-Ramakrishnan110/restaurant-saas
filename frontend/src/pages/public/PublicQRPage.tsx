@@ -311,20 +311,60 @@ export const PublicQRPage: React.FC = () => {
   const upsellItems = useMemo(() => {
     if (!menu || cart.items.length === 0) return [];
     const inCart = new Set(cart.items.map((c) => c.menu_item_id));
-    const addonKeywords = /(beverage|drink|coffee|tea|chai|juice|shake|lassi|dessert|sweet|ice|side|snack|starter|papad|addon|add-on)/i;
+    const beverageKeywords =
+      /\b(beverage|beverages|drink|drinks|juice|juices|lime|lemon|soda|mojito|shake|shakes|milkshake|lassi|buttermilk|coffee|tea|chai|falooda)\b/i;
+    const dessertKeywords =
+      /\b(ice\s*cream|icecream|kulfi|dessert|desserts|jamun|rasmalai|payasam|halwa|brownie|cake|pastry|pudding|sundae|scoop)\b/i;
+    const sideKeywords =
+      /\b(raita|papad|salad|starter|starters|fries|cutlet|samosa|soup|addon|add-on|side|sides)\b/i;
+    const excludeMainKeywords =
+      /\b(biryani|briyani|pulao|fried\s*rice|meals|thali|dosa|idli|pongal|uttapam|poori|parotta|paratha|chapati|roti|naan|kulcha|noodles|kothu|combo)\b/i;
+
+    const cartHasBeverage = cart.items.some((c) => {
+      const m = itemLookup.get(c.menu_item_id);
+      return m ? beverageKeywords.test(m.name) : false;
+    });
+    const cartHasDessert = cart.items.some((c) => {
+      const m = itemLookup.get(c.menu_item_id);
+      return m ? dessertKeywords.test(m.name) : false;
+    });
+
     const candidates: Array<{ item: PublicMenuItem; score: number }> = [];
     menu.categories.forEach((cat) => {
-      const catBoost = addonKeywords.test(cat.name) ? 2 : 0;
+      const catIsExcluded = excludeMainKeywords.test(cat.name);
+      const catIsBev = beverageKeywords.test(cat.name);
+      const catIsDes = dessertKeywords.test(cat.name);
+      const catIsSide = sideKeywords.test(cat.name);
+
       cat.items.forEach((it) => {
         if (!it.is_available || inCart.has(it.id)) return;
-        const itemBoost = addonKeywords.test(it.name) ? 2 : 0;
-        const priceBoost = it.price_paise <= 15000 ? 1 : 0;
-        candidates.push({ item: it, score: catBoost + itemBoost + priceBoost });
+        const itemIsBev = beverageKeywords.test(it.name);
+        const itemIsDes = dessertKeywords.test(it.name);
+        const itemIsSide = sideKeywords.test(it.name);
+        const isExplicitAddon = itemIsBev || itemIsDes || itemIsSide;
+
+        // Skip heavy main/breakfast dishes unless the item itself is clearly a drink/dessert/side
+        if (excludeMainKeywords.test(it.name) || (catIsExcluded && !isExplicitAddon)) {
+          return;
+        }
+
+        let score = 0;
+        if (catIsBev || itemIsBev) score += cartHasBeverage ? 2 : 5;
+        if (catIsDes || itemIsDes) score += cartHasDessert ? 2 : 4;
+        if (catIsSide || itemIsSide) score += 3;
+
+        // Only include genuine drinks, desserts, or sides — never random mains
+        if (score === 0) return;
+
+        if (it.price_paise <= 15000) score += 1;
+        if (it.image_thumb || it.image_card) score += 1;
+        candidates.push({ item: it, score });
       });
     });
+
     candidates.sort((a, b) => b.score - a.score || a.item.price_paise - b.item.price_paise);
-    return candidates.slice(0, 3).map((c) => c.item);
-  }, [menu, cart.items]);
+    return candidates.slice(0, 4).map((c) => c.item);
+  }, [menu, cart.items, itemLookup]);
 
   const computeCartLinePaise = useCallback(
     (line: StoredCartItem): number => {
@@ -1862,33 +1902,48 @@ export const PublicQRPage: React.FC = () => {
               )}
 
               {upsellItems.length > 0 && (
-                <div className="pt-2 space-y-2">
+                <div className="pt-2 space-y-1.5">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
                     {lang === "TA" ? "உணவுடன் சேர்த்து ஆர்டர் செய்யுங்கள்" : "Complete your meal"}
                   </p>
-                  <div className="flex gap-2.5 overflow-x-auto pb-1">
-                    {upsellItems.map((u) => (
-                      <div
-                        key={u.id}
-                        className="shrink-0 w-44 rounded-xl border border-border bg-muted/30 p-2.5 flex flex-col justify-between gap-2"
-                      >
-                        <div>
-                          <div className="text-xs font-bold text-foreground line-clamp-1">
-                            {u.name}
-                          </div>
-                          <div className="text-xs font-extrabold text-[#FF6A00] mt-0.5">
-                            {formatRupees(u.price_paise)}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleQuickAdd(u)}
-                          className="w-full min-h-[34px] rounded-lg bg-[#0B1F3B] text-white text-xs font-bold hover:opacity-90 transition-opacity"
+                  <div className="flex gap-2 overflow-x-auto pb-1">
+                    {upsellItems.map((u) => {
+                      const thumb = u.image_thumb || u.image_card;
+                      return (
+                        <div
+                          key={u.id}
+                          className="shrink-0 w-56 rounded-xl border border-border bg-muted/30 p-2 flex items-center gap-2.5"
                         >
-                          + {copy.addToCart}
-                        </button>
-                      </div>
-                    ))}
+                          {thumb ? (
+                            <img
+                              src={thumb}
+                              alt={u.name}
+                              loading="lazy"
+                              className="w-11 h-11 rounded-lg object-cover shrink-0 bg-muted"
+                            />
+                          ) : (
+                            <div className="w-11 h-11 rounded-lg bg-orange-500/10 text-[#FF6A00] flex items-center justify-center text-xs font-extrabold shrink-0">
+                              {u.name.slice(0, 2).toUpperCase()}
+                            </div>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <div className="text-xs font-bold text-foreground line-clamp-1">
+                              {u.name}
+                            </div>
+                            <div className="text-xs font-extrabold text-[#FF6A00] mt-0.5">
+                              {formatRupees(u.price_paise)}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => handleQuickAdd(u)}
+                            className="px-2.5 py-1.5 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold shrink-0 hover:opacity-90 transition-opacity"
+                          >
+                            + {lang === "TA" ? "சேர்" : "Add"}
+                          </button>
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
