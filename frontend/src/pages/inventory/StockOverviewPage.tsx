@@ -167,7 +167,7 @@ export const StockOverviewPage: React.FC = () => {
         valid_count: number;
         duplicate_invoice: boolean;
       }>("/inventory/items/parse-bill-file/", formData, {
-        headers: { "Content-Type": undefined },
+        headers: { "Content-Type": "multipart/form-data" },
       });
       setBillRows(res.data?.rows || []);
       setBillDuplicateWarning(Boolean(res.data?.duplicate_invoice));
@@ -177,6 +177,7 @@ export const StockOverviewPage: React.FC = () => {
     } catch (err: any) {
       setBillError(
         err?.response?.data?.error?.message ||
+          err?.response?.data?.message ||
           err?.response?.data?.detail ||
           "Could not read this bill file."
       );
