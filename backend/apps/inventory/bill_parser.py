@@ -1,10 +1,16 @@
 from __future__ import annotations
 
+import base64
 import csv
 import io
+import json
 import re
+import urllib.error
+import urllib.request
 from decimal import Decimal, InvalidOperation
 from typing import Any
+
+from django.conf import settings
 
 from apps.core.exceptions import BusinessRuleError
 from apps.inventory.services import sanitize_csv_cell
@@ -245,7 +251,110 @@ def _parse_pdf_bytes(raw_bytes: bytes) -> list[dict[str, Any]]:
                 "cost_rupees": round(float(cost), 2) if cost is not None else 0.0,
             }
         )
-    return fallback
+    if fallback:
+        return fallback
+
+    # Scanned image PDF fallback via Gemini Vision if configured
+    if (getattr(settings, "GEMINI_API_KEY", "") or "").strip():
+        return _parse_with_gemini_vision(raw_bytes, "application/pdf")
+    return []
+
+
+def _parse_with_gemini_vision(raw_bytes: bytes, mime_type: str) -> list[dict[str, Any]]:
+    """Extract line items from a bill photo or scanned PDF using Gemini Vision."""
+    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    if not api_key:
+        raise BusinessRuleError(
+            "AI_OCR_NOT_CONFIGURED",
+            "Add GEMINI_API_KEY in Railway Variables to extract items from bill photos.",
+            status_code=400,
+        )
+
+    b64_data = base64.b64encode(raw_bytes).decode("ascii")
+    prompt = (
+        "Extract every purchased food/supply line item from this supplier bill. "
+        "Ignore subtotal, tax/GST, grand total, and store header lines. "
+        "Return ONLY JSON array of objects with keys: "
+        "name (string), quantity (number), unit (one of kg, g, L, ml, pcs, box, pkt, bag, tin, bottle), cost_rupees (number, total line amount or rate in INR)."
+    )
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {"inline_data": {"mime_type": mime_type, "data": b64_data}},
+                ]
+            }
+        ],
+        "generationConfig": {
+            "responseMimeType": "application/json",
+            "temperature": 0.1,
+        },
+    }
+    url = (
+        "https://generativelanguage.googleapis.com/v1beta/models/"
+        f"gemini-2.5-flash:generateContent?key={api_key}"
+    )
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            data = json.loads(resp.read().decode("utf-8"))
+    except urllib.error.HTTPError as exc:
+        raise BusinessRuleError(
+            "AI_OCR_FAILED",
+            f"Could not read bill image (Gemini HTTP {exc.code}).",
+            status_code=502,
+        ) from exc
+    except Exception as exc:
+        raise BusinessRuleError(
+            "AI_OCR_FAILED",
+            f"Could not read bill image: {exc}",
+            status_code=502,
+        ) from exc
+
+    raw_text = ""
+    for cand in data.get("candidates") or []:
+        for part in (cand.get("content") or {}).get("parts") or []:
+            if part.get("text"):
+                raw_text = part["text"]
+                break
+        if raw_text:
+            break
+
+    if not raw_text:
+        return []
+    try:
+        items_json = json.loads(raw_text)
+    except json.JSONDecodeError:
+        return []
+    if isinstance(items_json, dict):
+        items_json = items_json.get("items") or []
+    if not isinstance(items_json, list):
+        return []
+
+    parsed: list[dict[str, Any]] = []
+    for row in items_json:
+        if not isinstance(row, dict):
+            continue
+        name = sanitize_csv_cell(row.get("name") or "").lstrip("'").strip()
+        qty = _parse_number(row.get("quantity"))
+        cost = _parse_number(row.get("cost_rupees"))
+        if not name or qty is None or qty <= 0:
+            continue
+        parsed.append(
+            {
+                "name": name[:120],
+                "quantity": float(qty),
+                "unit": _normalize_unit(row.get("unit"), default="pcs"),
+                "cost_rupees": round(float(cost), 2) if cost is not None and cost >= 0 else 0.0,
+            }
+        )
+    return parsed
 
 
 def parse_uploaded_bill(
@@ -270,10 +379,16 @@ def parse_uploaded_bill(
         rows = _parse_xlsx_bytes(raw_bytes)
     elif lower.endswith(".pdf"):
         rows = _parse_pdf_bytes(raw_bytes)
+    elif lower.endswith((".jpg", ".jpeg")):
+        rows = _parse_with_gemini_vision(raw_bytes, "image/jpeg")
+    elif lower.endswith(".png"):
+        rows = _parse_with_gemini_vision(raw_bytes, "image/png")
+    elif lower.endswith(".webp"):
+        rows = _parse_with_gemini_vision(raw_bytes, "image/webp")
     else:
         raise BusinessRuleError(
             "UNSUPPORTED_FILE_TYPE",
-            "Please upload a .csv, .xlsx (Excel), or .pdf file.",
+            "Please upload a .csv, .xlsx (Excel), .pdf, or photo (.jpg / .png) file.",
             status_code=400,
         )
 

@@ -348,6 +348,7 @@ WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME = env.str(
     "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", default="daily_closing_report"
 )
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
+GEMINI_API_KEY = env.str("GEMINI_API_KEY", default="")
 
 # drf-spectacular settings
 SPECTACULAR_SETTINGS = {

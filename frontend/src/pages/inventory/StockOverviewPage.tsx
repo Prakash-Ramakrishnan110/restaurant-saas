@@ -404,7 +404,7 @@ export const StockOverviewPage: React.FC = () => {
                 className="min-h-[44px]"
               >
                 <Upload className="w-4 h-4 mr-1.5 text-emerald-600" />
-                Upload Bill (CSV / Excel / PDF)
+                Upload Bill (CSV / Excel / PDF / Photo)
               </Button>
               <Button
                 variant="outline"
@@ -864,7 +864,7 @@ export const StockOverviewPage: React.FC = () => {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 className="text-lg font-bold text-foreground">
-                  Upload Supplier Bill (CSV / Excel / PDF)
+                  Upload Supplier Bill (CSV / Excel / PDF / Photo)
                 </h2>
                 <p className="text-xs text-muted-foreground mt-0.5">
                   Upload your supplier invoice or stock sheet, review matched items &amp; price changes, then import.
@@ -913,7 +913,7 @@ export const StockOverviewPage: React.FC = () => {
                 </label>
                 <input
                   type="file"
-                  accept=".csv,.xlsx,.pdf"
+                  accept=".csv,.xlsx,.pdf,.jpg,.jpeg,.png,.webp"
                   disabled={billLoading}
                   onChange={(e) => void handleBillFileSelected(e.target.files?.[0] || null)}
                   className="w-full text-xs file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:bg-[#FF6A00] file:text-[#0B1F3B] file:font-bold cursor-pointer"
