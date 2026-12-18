@@ -2304,7 +2304,7 @@ export const PublicQRPage: React.FC = () => {
               {upsellItems.length > 0 && (
                 <div className="pt-2 space-y-1.5">
                   <p className="text-xs font-extrabold uppercase tracking-wider text-muted-foreground">
-                    {lang === "TA" ? "உணவுடன் சேர்த்து ஆர்டர் செய்யுங்கள்" : "Complete your meal"}
+                    {lang === "ta" ? "உணவுடன் சேர்த்து ஆர்டர் செய்யுங்கள்" : "Complete your meal"}
                   </p>
                   <div className="flex gap-2 overflow-x-auto pb-1">
                     {upsellItems.map((u) => {
@@ -2339,7 +2339,7 @@ export const PublicQRPage: React.FC = () => {
                             onClick={() => handleQuickAdd(u)}
                             className="px-2.5 py-1.5 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold shrink-0 hover:opacity-90 transition-opacity"
                           >
-                            + {lang === "TA" ? "சேர்" : "Add"}
+                            + {lang === "ta" ? "சேர்" : "Add"}
                           </button>
                         </div>
                       );
