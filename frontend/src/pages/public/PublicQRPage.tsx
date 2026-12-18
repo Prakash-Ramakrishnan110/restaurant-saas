@@ -16,6 +16,7 @@ import {
   History,
   RotateCcw,
   BadgePercent,
+  ChevronDown,
 } from "lucide-react";
 import { publicQrApi, PublicQRMenuResponse, PublicMenuItem, FoodType } from "../../api/publicQr";
 import { ComboImageCollage } from "../../components/menu/ComboImageCollage";
@@ -142,7 +143,15 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-function FoodTypeBadge({ foodType, lang }: { foodType: FoodType; lang: CustomerLang }) {
+function FoodTypeBadge({
+  foodType,
+  lang,
+  showLabel = true,
+}: {
+  foodType: FoodType;
+  lang: CustomerLang;
+  showLabel?: boolean;
+}) {
   const copy = getPublicQrCopy(lang);
   const isNonVeg = foodType === "NON_VEG";
   const isEgg = foodType === "EGG";
@@ -155,14 +164,14 @@ function FoodTypeBadge({ foodType, lang }: { foodType: FoodType; lang: CustomerL
   const dotClass = isNonVeg ? "bg-red-600" : isEgg ? "bg-amber-600" : "bg-emerald-700";
 
   return (
-    <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+    <span className="inline-flex items-center gap-1.5 text-xs font-semibold" title={label}>
       <span
         aria-hidden="true"
         className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${borderClass}`}
       >
         <span className={`w-2 h-2 rounded-full ${dotClass}`} />
       </span>
-      <span className={borderClass.split(" ").slice(1).join(" ")}>{label}</span>
+      {showLabel && <span className={borderClass.split(" ").slice(1).join(" ")}>{label}</span>}
     </span>
   );
 }
@@ -225,6 +234,8 @@ export const PublicQRPage: React.FC = () => {
     readOrderHistory(token)
   );
   const [historyOpen, setHistoryOpen] = useState<boolean>(false);
+  const [serviceExpanded, setServiceExpanded] = useState<boolean>(false);
+  const [menuSheetOpen, setMenuSheetOpen] = useState<boolean>(false);
   const [reorderNotice, setReorderNotice] = useState<string | null>(null);
   const [serviceBanner, setServiceBanner] = useState<string | null>(null);
   const [serviceBusy, setServiceBusy] = useState<boolean>(false);
@@ -307,6 +318,35 @@ export const PublicQRPage: React.FC = () => {
     });
     return map;
   }, [menu]);
+
+  const hasMixedFoodTypes = useMemo(() => {
+    if (!menu) return false;
+    const types = new Set<FoodType>();
+    menu.categories.forEach((c) => c.items.forEach((it) => types.add(it.food_type)));
+    return types.size > 1;
+  }, [menu]);
+
+  const previouslyOrderedIds = useMemo(() => {
+    const ids = new Set<string>();
+    orderHistory.forEach((entry) => {
+      entry.items?.forEach((it) => {
+        if (it.menu_item_id) ids.add(it.menu_item_id);
+      });
+    });
+    return ids;
+  }, [orderHistory]);
+
+  const getSimpleLineIndex = useCallback(
+    (itemId: string): number =>
+      cart.items.findIndex(
+        (it) =>
+          it.menu_item_id === itemId &&
+          it.variant_id === null &&
+          it.option_ids.length === 0 &&
+          !it.notes
+      ),
+    [cart.items]
+  );
 
   const upsellItems = useMemo(() => {
     if (!menu || cart.items.length === 0) return [];
@@ -1020,19 +1060,30 @@ export const PublicQRPage: React.FC = () => {
           );
         })()}
 
-        {/* Quick Service Requests */}
+        {/* Quick Service Requests (collapsed by default to keep menu front and center) */}
         {!menu.qr_ordering_paused && menu.allows_service_requests !== false && (
-          <div className="rounded-xl border border-border bg-card p-3 space-y-2">
-            <div className="flex items-center justify-between gap-2 text-xs font-bold text-foreground">
+          <div className="rounded-xl border border-border bg-card px-3 py-2 space-y-2">
+            <button
+              type="button"
+              onClick={() => setServiceExpanded((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 text-xs font-bold text-foreground min-h-[32px]"
+            >
               <span className="flex items-center gap-1.5">
                 <Bell className="h-3.5 w-3.5 text-[#FF6A00]" />
-                <span>{lang === "ta" ? "சேவை தேவைகள்" : "Need anything at your seat?"}</span>
+                <span>
+                  {lang === "ta"
+                    ? "பணியாளரை அழை / தண்ணீர் / பில்"
+                    : "Need anything? Call waiter · Water · Bill"}
+                </span>
               </span>
-              <span className="text-[10px] font-normal text-muted-foreground">
-                {lang === "ta" ? "கட்டணம் இல்லை" : "Free table service"}
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <ChevronDown
+                className={`h-4 w-4 text-muted-foreground transition-transform ${
+                  serviceExpanded ? "rotate-180" : ""
+                }`}
+              />
+            </button>
+            {serviceExpanded && (
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               {(
                 [
                   ["CALL_WAITER", lang === "ta" ? "பணியாளரை அழை" : "Call waiter"],
@@ -1085,7 +1136,8 @@ export const PublicQRPage: React.FC = () => {
                   {label}
                 </button>
               ))}
-            </div>
+              </div>
+            )}
             {serviceBanner && (
               <div
                 role="status"
@@ -1295,45 +1347,51 @@ export const PublicQRPage: React.FC = () => {
           )}
 
           {visibleCategories.length > 0 && (
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-scrollbar">
-              <button
-                type="button"
-                onClick={() => setActiveCategoryId("ALL")}
-                className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap border ${
-                  activeCategoryId === "ALL"
-                    ? "border-transparent shadow-sm"
-                    : "bg-card text-foreground/80 border-border hover:text-foreground"
-                }`}
-                style={
-                  activeCategoryId === "ALL"
-                    ? { backgroundColor: brandTheme.bg, color: brandTheme.text }
-                    : undefined
-                }
-              >
-                {copy.allCategories}
-              </button>
-              {visibleCategories.map((cat) => {
-                const selected = activeCategoryId === cat.id;
-                return (
-                  <button
-                    key={cat.id}
-                    type="button"
-                    onClick={() => setActiveCategoryId(cat.id)}
-                    className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap border ${
-                      selected
-                        ? "border-transparent shadow-sm"
-                        : "bg-card text-foreground/80 border-border hover:text-foreground"
-                    }`}
-                    style={
-                      selected
-                        ? { backgroundColor: brandTheme.bg, color: brandTheme.text }
-                        : undefined
-                    }
-                  >
-                    {pickLocalized(cat.name, cat.name_ta, lang)}
-                  </button>
-                );
-              })}
+            <div className="relative">
+              <div className="flex items-center gap-2 overflow-x-auto pb-1 pr-6 no-scrollbar">
+                <button
+                  type="button"
+                  onClick={() => setActiveCategoryId("ALL")}
+                  className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap border ${
+                    activeCategoryId === "ALL"
+                      ? "border-transparent shadow-sm"
+                      : "bg-card text-foreground/80 border-border hover:text-foreground"
+                  }`}
+                  style={
+                    activeCategoryId === "ALL"
+                      ? { backgroundColor: brandTheme.bg, color: brandTheme.text }
+                      : undefined
+                  }
+                >
+                  {copy.allCategories}
+                </button>
+                {visibleCategories.map((cat) => {
+                  const selected = activeCategoryId === cat.id;
+                  return (
+                    <button
+                      key={cat.id}
+                      type="button"
+                      onClick={() => setActiveCategoryId(cat.id)}
+                      className={`h-9 px-4 rounded-full text-xs font-bold whitespace-nowrap border ${
+                        selected
+                          ? "border-transparent shadow-sm"
+                          : "bg-card text-foreground/80 border-border hover:text-foreground"
+                      }`}
+                      style={
+                        selected
+                          ? { backgroundColor: brandTheme.bg, color: brandTheme.text }
+                          : undefined
+                      }
+                    >
+                      {pickLocalized(cat.name, cat.name_ta, lang)}
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute right-0 top-0 bottom-1 w-8 bg-gradient-to-l from-background to-transparent"
+              />
             </div>
           )}
         </div>
@@ -1341,69 +1399,98 @@ export const PublicQRPage: React.FC = () => {
 
       {/* Menu Sections */}
       <main className="flex-1 max-w-lg w-full mx-auto px-4 py-4 space-y-6">
-        {!searchQuery.trim() && activeCategoryId === "ALL" && topRecommended.items.length > 0 && (
-          <section className="space-y-2.5">
-            <div className="flex items-center justify-between gap-2">
-              <h2 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
-                <Sparkles className="h-4 w-4 text-[#FF6A00]" />
-                <span>{lang === "TA" ? topRecommended.titleTa : topRecommended.title}</span>
-              </h2>
-              <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
-                Now Serving
-              </span>
-            </div>
-            <div className="flex gap-2.5 overflow-x-auto pb-1">
-              {topRecommended.items.map((item) => {
-                const thumb = item.image_thumb || item.image_card;
-                return (
-                  <div
-                    key={item.id}
-                    onClick={() => openItemSheet(item)}
-                    className="shrink-0 w-40 rounded-xl border border-border bg-card overflow-hidden shadow-sm flex flex-col cursor-pointer hover:border-[#FF6A00]/50 transition-colors"
-                  >
-                    {thumb ? (
-                      <div className="relative h-20 w-full bg-muted">
-                        <img
-                          src={thumb}
-                          alt={pickLocalized(item.name, item.name_ta, lang)}
-                          loading="lazy"
-                          className="h-full w-full object-cover"
-                        />
-                        {item.is_bestseller && (
-                          <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold uppercase">
-                            Top
+        {!searchQuery.trim() &&
+          activeCategoryId === "ALL" &&
+          dietFilter === "ALL" &&
+          topRecommended.items.length > 0 && (
+            <section className="space-y-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
+                  <Sparkles className="h-4 w-4 text-[#FF6A00]" />
+                  <span>{lang === "ta" ? topRecommended.titleTa : topRecommended.title}</span>
+                </h2>
+                <span className="inline-flex items-center px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200 text-[10px] font-extrabold uppercase tracking-wide">
+                  Now Serving
+                </span>
+              </div>
+              <div className="flex gap-2.5 overflow-x-auto pb-1">
+                {topRecommended.items.map((item) => {
+                  const thumb = item.image_thumb || item.image_card;
+                  const lineIdx = getSimpleLineIndex(item.id);
+                  const qtyInCart = lineIdx >= 0 ? cart.items[lineIdx]?.quantity || 0 : 0;
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => openItemSheet(item)}
+                      className="shrink-0 w-40 rounded-xl border border-border bg-card overflow-hidden shadow-sm flex flex-col cursor-pointer hover:border-[#FF6A00]/50 transition-colors"
+                    >
+                      {thumb ? (
+                        <div className="relative h-20 w-full bg-muted">
+                          <img
+                            src={thumb}
+                            alt={pickLocalized(item.name, item.name_ta, lang)}
+                            loading="lazy"
+                            className="h-full w-full object-cover"
+                          />
+                          {item.is_bestseller && (
+                            <span className="absolute top-1.5 left-1.5 px-1.5 py-0.5 rounded bg-amber-500 text-white text-[9px] font-extrabold uppercase">
+                              Top
+                            </span>
+                          )}
+                        </div>
+                      ) : null}
+                      <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
+                        <div className="text-xs font-bold text-foreground line-clamp-1">
+                          {pickLocalized(item.name, item.name_ta, lang)}
+                        </div>
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="text-xs font-extrabold text-[#FF6A00]">
+                            {formatRupees(item.price_paise)}
                           </span>
-                        )}
-                      </div>
-                    ) : null}
-                    <div className="p-2 flex-1 flex flex-col justify-between gap-1.5">
-                      <div className="text-xs font-bold text-foreground line-clamp-1">
-                        {pickLocalized(item.name, item.name_ta, lang)}
-                      </div>
-                      <div className="flex items-center justify-between gap-1.5">
-                        <span className="text-xs font-extrabold text-[#FF6A00]">
-                          {formatRupees(item.price_paise)}
-                        </span>
-                        {menu?.ordering_mode !== "BROWSE_ONLY" && (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuickAdd(item);
-                            }}
-                            className="px-2.5 py-1 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold hover:opacity-90 transition-opacity"
-                          >
-                            + {lang === "TA" ? "சேர்" : "Add"}
-                          </button>
-                        )}
+                          {menu?.ordering_mode !== "BROWSE_ONLY" &&
+                            (qtyInCart > 0 ? (
+                              <div
+                                onClick={(e) => e.stopPropagation()}
+                                className="inline-flex items-center rounded-lg bg-[#0B1F3B] text-white text-xs font-bold min-h-[34px]"
+                              >
+                                <button
+                                  type="button"
+                                  aria-label="Decrease quantity"
+                                  onClick={() => updateCartItemQty(lineIdx, -1)}
+                                  className="px-2 py-1 hover:opacity-80"
+                                >
+                                  <Minus className="h-3 w-3" />
+                                </button>
+                                <span className="px-1 text-[11px]">{qtyInCart}</span>
+                                <button
+                                  type="button"
+                                  aria-label="Increase quantity"
+                                  onClick={() => updateCartItemQty(lineIdx, 1)}
+                                  className="px-2 py-1 hover:opacity-80"
+                                >
+                                  <Plus className="h-3 w-3" />
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleQuickAdd(item);
+                                }}
+                                className="min-h-[34px] px-3 rounded-lg bg-[#0B1F3B] text-white text-[11px] font-bold hover:opacity-90 transition-opacity"
+                              >
+                                + {lang === "ta" ? "சேர்" : "Add"}
+                              </button>
+                            ))}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                );
-              })}
-            </div>
-          </section>
-        )}
+                  );
+                })}
+              </div>
+            </section>
+          )}
 
         {displayedCategories.length === 0 ? (
           <div className="py-12 text-center text-sm text-muted-foreground">
@@ -1411,7 +1498,7 @@ export const PublicQRPage: React.FC = () => {
           </div>
         ) : (
           displayedCategories.map((cat) => (
-            <section key={cat.id} className="space-y-3">
+            <section key={cat.id} id={`cat-section-${cat.id}`} className="space-y-3 scroll-mt-36">
               <div className="flex items-center justify-between gap-2 flex-wrap">
                 <h2 className="text-base font-extrabold text-foreground flex items-center gap-2">
                   <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
@@ -1450,7 +1537,16 @@ export const PublicQRPage: React.FC = () => {
                     >
                       <div className="flex-1 min-w-0 space-y-1">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <FoodTypeBadge foodType={item.food_type} lang={lang} />
+                          <FoodTypeBadge
+                            foodType={item.food_type}
+                            lang={lang}
+                            showLabel={hasMixedFoodTypes}
+                          />
+                          {previouslyOrderedIds.has(item.id) && (
+                            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200 text-[11px] font-bold">
+                              {lang === "ta" ? "முன்பு ஆர்டர் செய்தது" : "Ordered before"}
+                            </span>
+                          )}
                           {item.is_combo && (
                             <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#FF6A00]/15 text-[#FF6A00] text-xs font-extrabold">
                               COMBO
@@ -1499,7 +1595,7 @@ export const PublicQRPage: React.FC = () => {
                           {title}
                         </h3>
                         {desc && (
-                          <p className="text-xs text-muted-foreground line-clamp-2 leading-relaxed">
+                          <p className="text-[13px] text-foreground/70 line-clamp-2 leading-snug">
                             {desc}
                           </p>
                         )}
@@ -1571,20 +1667,68 @@ export const PublicQRPage: React.FC = () => {
                             {copy.soldOut}
                           </span>
                         ) : !isBrowseOnly && !isStaffBlocked ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleQuickAdd(item);
-                            }}
-                            className={`min-h-[44px] min-w-[80px] px-3 rounded-lg font-bold text-xs shadow-sm flex items-center justify-center gap-1 whitespace-nowrap active:scale-95 transition-transform ${
-                              imgUrl ? "-mt-3.5 relative z-10 ring-2 ring-card" : ""
-                            }`}
-                            style={{ backgroundColor: brandTheme.bg, color: brandTheme.text }}
-                          >
-                            <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
-                            <span>{copy.add}</span>
-                          </button>
+                          (() => {
+                            const lineIdx = getSimpleLineIndex(item.id);
+                            const qtyInCart =
+                              lineIdx >= 0 ? cart.items[lineIdx]?.quantity || 0 : 0;
+                            if (qtyInCart > 0) {
+                              return (
+                                <div
+                                  onClick={(e) => e.stopPropagation()}
+                                  className={`min-h-[40px] min-w-[88px] px-1 rounded-lg font-bold text-xs shadow-sm flex items-center justify-between whitespace-nowrap ${
+                                    imgUrl || item.is_combo
+                                      ? "-mt-3.5 relative z-10 ring-2 ring-card"
+                                      : ""
+                                  }`}
+                                  style={{
+                                    backgroundColor: brandTheme.bg,
+                                    color: brandTheme.text,
+                                  }}
+                                >
+                                  <button
+                                    type="button"
+                                    aria-label="Decrease quantity"
+                                    onClick={() => updateCartItemQty(lineIdx, -1)}
+                                    className="p-2 hover:opacity-80 active:scale-95"
+                                  >
+                                    <Minus className="h-3.5 w-3.5 stroke-[2.5]" />
+                                  </button>
+                                  <span className="text-xs font-extrabold px-1">
+                                    {qtyInCart}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    aria-label="Increase quantity"
+                                    onClick={() => updateCartItemQty(lineIdx, 1)}
+                                    className="p-2 hover:opacity-80 active:scale-95"
+                                  >
+                                    <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                                  </button>
+                                </div>
+                              );
+                            }
+                            return (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleQuickAdd(item);
+                                }}
+                                className={`min-h-[40px] min-w-[80px] px-3 rounded-lg font-bold text-xs shadow-sm flex items-center justify-center gap-1 whitespace-nowrap active:scale-95 transition-transform ${
+                                  imgUrl || item.is_combo
+                                    ? "-mt-3.5 relative z-10 ring-2 ring-card"
+                                    : ""
+                                }`}
+                                style={{
+                                  backgroundColor: brandTheme.bg,
+                                  color: brandTheme.text,
+                                }}
+                              >
+                                <Plus className="h-3.5 w-3.5 stroke-[2.5]" />
+                                <span>{copy.add}</span>
+                              </button>
+                            );
+                          })()
                         ) : null}
                       </div>
                     </article>
@@ -1608,7 +1752,7 @@ export const PublicQRPage: React.FC = () => {
         <div className="max-w-lg mx-auto grid grid-flow-col auto-cols-fr">
           <button
             type="button"
-            onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}
+            onClick={() => setMenuSheetOpen(true)}
             className="min-h-[56px] flex flex-col items-center justify-center gap-0.5 text-xs font-semibold text-foreground"
           >
             <UtensilsCrossed className="h-5 w-5" />
@@ -1625,7 +1769,7 @@ export const PublicQRPage: React.FC = () => {
             <Search className="h-5 w-5" />
             <span>{copy.navSearch}</span>
           </button>
-          {!isBrowseOnly && (
+          {!isBrowseOnly && totalCartCount === 0 && (
             <button
               type="button"
               onClick={() => {
@@ -1636,18 +1780,72 @@ export const PublicQRPage: React.FC = () => {
             >
               <ShoppingBag className="h-5 w-5" />
               <span>{copy.navCart}</span>
-              {totalCartCount > 0 && (
-                <span
-                  className="absolute top-1.5 left-1/2 ml-2 min-w-[18px] h-[18px] px-1 rounded-full text-[10px] font-bold flex items-center justify-center"
-                  style={{ backgroundColor: brandTheme.bg, color: brandTheme.text }}
-                >
-                  {totalCartCount}
-                </span>
-              )}
             </button>
           )}
         </div>
       </nav>
+
+      {/* Quick Category Jump Sheet */}
+      {menuSheetOpen && visibleCategories.length > 0 && (
+        <div
+          className="fixed inset-0 z-40 bg-black/50 flex items-end justify-center"
+          onClick={() => setMenuSheetOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg bg-card rounded-t-3xl p-5 space-y-3 shadow-2xl max-h-[70vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="text-base font-extrabold text-foreground">
+                {lang === "ta" ? "மெனு பிரிவுகள்" : "Jump to Category"}
+              </h3>
+              <button
+                type="button"
+                aria-label="Close category menu"
+                onClick={() => setMenuSheetOpen(false)}
+                className="p-2 rounded-full hover:bg-muted"
+              >
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <div className="divide-y divide-border">
+              <button
+                type="button"
+                onClick={() => {
+                  setActiveCategoryId("ALL");
+                  setMenuSheetOpen(false);
+                  window.scrollTo({ top: 0, behavior: "smooth" });
+                }}
+                className="w-full py-3 flex items-center justify-between text-sm font-bold text-foreground hover:text-[#FF6A00]"
+              >
+                <span>{copy.allCategories}</span>
+                <span className="text-xs text-muted-foreground">
+                  {visibleCategories.reduce((sum, c) => sum + c.items.length, 0)}
+                </span>
+              </button>
+              {visibleCategories.map((cat) => (
+                <button
+                  key={cat.id}
+                  type="button"
+                  onClick={() => {
+                    setActiveCategoryId("ALL");
+                    setMenuSheetOpen(false);
+                    setTimeout(() => {
+                      document
+                        .getElementById(`cat-section-${cat.id}`)
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }, 50);
+                  }}
+                  className="w-full py-3 flex items-center justify-between text-sm font-bold text-foreground hover:text-[#FF6A00]"
+                >
+                  <span>{pickLocalized(cat.name, cat.name_ta, lang)}</span>
+                  <span className="text-xs text-muted-foreground">{cat.items.length}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Sticky Cart Bar */}
       {!isBrowseOnly && totalCartCount > 0 && (
