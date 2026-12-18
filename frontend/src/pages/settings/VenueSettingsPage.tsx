@@ -494,6 +494,25 @@ export const VenueSettingsPage: React.FC = () => {
                   className="h-4 w-4 accent-[#FF6A00]"
                 />
               </div>
+
+              {canEdit && (
+                <div className="pt-3 border-t border-border flex items-center justify-end gap-3">
+                  {successMessage && (
+                    <span className="text-xs font-semibold text-emerald-600 flex items-center gap-1">
+                      <Check className="w-3.5 h-3.5" />
+                      {successMessage}
+                    </span>
+                  )}
+                  <Button
+                    type="submit"
+                    disabled={loading || saveLoading}
+                    className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[40px]"
+                  >
+                    <Save className="w-4 h-4 mr-1.5" />
+                    {saveLoading ? t("common.saving") : "Save Settings"}
+                  </Button>
+                </div>
+              )}
             </div>
           </CardContent>
         </Card>
