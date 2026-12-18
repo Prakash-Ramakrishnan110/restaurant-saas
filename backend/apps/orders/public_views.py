@@ -385,19 +385,37 @@ class PublicQRMenuView(APIView):
 
                 current_meal_time_val = get_current_meal_time()
 
+                import re
+
+                _slot_name_patterns = {
+                    "BREAKFAST": re.compile(r"\b(breakfast|tiffin|idli|dosa|pongal|morning)\b", re.I),
+                    "LUNCH": re.compile(r"\b(lunch|biryani|briyani|meals|thali|rice|curry|gravy)\b", re.I),
+                    "SNACKS": re.compile(r"\b(snack|snacks|tea|chai|coffee|chaat|juice|bakery)\b", re.I),
+                    "DINNER": re.compile(r"\b(dinner|biryani|briyani|parotta|roti|naan|noodles|fried\s*rice|tandoori|grill|curry|night)\b", re.I),
+                }
+                _bev_re = re.compile(r"\b(beverage|beverages|drink|drinks|juice|juices|shake|shakes|lassi|soda|mocktail|tea|coffee)\b", re.I)
+                _dessert_re = re.compile(r"\b(sweet|sweets|dessert|desserts|ice\s*cream|kulfi|pastry|cake)\b", re.I)
+                _other_meal_re = re.compile(r"\b(breakfast|lunch|dinner|snacks)\b", re.I)
+
                 def _cat_priority(c: MenuCategory) -> int:
                     c_items = items_by_cat.get(str(c.id), [])
-                    is_combo_cat = "combo" in (c.name or "").lower() or any(
+                    cname = (c.name or "").strip()
+                    is_combo_cat = "combo" in cname.lower() or any(
                         bool(it.get("is_combo")) for it in c_items
                     )
                     if is_combo_cat:
                         return 0
                     c_meal = getattr(c, "meal_time", "ALL_DAY") or "ALL_DAY"
-                    if c_meal == current_meal_time_val:
+                    slot_re = _slot_name_patterns.get(current_meal_time_val)
+                    if c_meal == current_meal_time_val or (slot_re and slot_re.search(cname)):
                         return 1
-                    if c_meal == "ALL_DAY":
+                    if _bev_re.search(cname):
+                        return 3
+                    if _dessert_re.search(cname):
+                        return 4
+                    if c_meal == "ALL_DAY" and not _other_meal_re.search(cname):
                         return 2
-                    return 3
+                    return 5
 
                 sorted_cats = sorted(categories, key=_cat_priority)
                 for cat in sorted_cats:
