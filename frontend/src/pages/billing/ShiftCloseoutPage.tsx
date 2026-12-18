@@ -344,7 +344,10 @@ export const ShiftCloseoutPage: React.FC = () => {
     } catch (err: any) {
       setWaNotice({
         type: "err",
-        text: err?.response?.data?.detail || "Failed to send Daily Closing Report.",
+        text:
+          err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          "Failed to send Daily Closing Report.",
       });
     } finally {
       setWaSending(false);

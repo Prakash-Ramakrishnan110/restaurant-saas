@@ -509,12 +509,12 @@ def resolve_branch_owner_report_phones(branch: Any) -> list[str]:
     raw = (getattr(branch, "owner_report_whatsapp_numbers", "") or "").strip()
     candidates = [p.strip() for p in re.split(r"[,;\n]+", raw) if p.strip()] if raw else []
     if not candidates:
-        from apps.tenants.models import Membership, Role
+        from apps.accounts.models import Membership
 
         owner_membership = (
             Membership.objects.filter(
                 tenant=branch.tenant,
-                role=Role.OWNER,
+                role="OWNER",
                 is_active=True,
             )
             .select_related("user")
