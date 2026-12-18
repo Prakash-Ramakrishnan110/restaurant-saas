@@ -476,6 +476,160 @@ def send_whatsapp_table_reservation(
     )
 
 
+def send_whatsapp_daily_closing_report(
+    *,
+    phone: str,
+    restaurant_name: str,
+    report_date_str: str,
+    sales_summary_str: str,
+    breakdown_str: str,
+) -> dict[str, Any]:
+    """Send the Daily Closing Report summary to an owner via Meta WhatsApp template."""
+    template_name = (
+        getattr(settings, "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", "")
+        or "servemyfood_daily_closing_report"
+    )
+    body_params = [
+        (restaurant_name or "ServeMyFood")[:60],
+        (report_date_str or "")[:30],
+        (sales_summary_str or "Rs.0.00 (0 bills)")[:60],
+        (breakdown_str or "No breakdown available")[:200],
+    ]
+    return _send_whatsapp_template(
+        phone=phone,
+        template_name=template_name,
+        body_parameters=body_params,
+    )
+
+
+def resolve_branch_owner_report_phones(branch: Any) -> list[str]:
+    """Resolve owner/manager WhatsApp numbers for a branch daily closing report."""
+    import re
+
+    raw = (getattr(branch, "owner_report_whatsapp_numbers", "") or "").strip()
+    candidates = [p.strip() for p in re.split(r"[,;\n]+", raw) if p.strip()] if raw else []
+    if not candidates:
+        from apps.tenants.models import Membership, Role
+
+        owner_membership = (
+            Membership.objects.filter(
+                tenant=branch.tenant,
+                role=Role.OWNER,
+                is_active=True,
+            )
+            .select_related("user")
+            .first()
+        )
+        owner_phone = ""
+        if owner_membership and getattr(owner_membership, "user", None):
+            owner_phone = (getattr(owner_membership.user, "phone", "") or "").strip()
+        fallback = owner_phone or (getattr(branch, "phone", "") or "").strip() or (
+            getattr(branch.tenant, "phone", "") or ""
+        ).strip()
+        if fallback:
+            candidates = [fallback]
+
+    deduped: list[str] = []
+    seen: set[str] = set()
+    for p in candidates:
+        norm = normalize_whatsapp_phone(p)
+        if norm and len(norm) >= 10 and norm not in seen:
+            seen.add(norm)
+            deduped.append(p)
+    return deduped
+
+
+def send_branch_daily_closing_report(
+    branch: Any,
+    *,
+    shift: Any | None = None,
+    force: bool = False,
+    override_phones: list[str] | None = None,
+) -> dict[str, Any]:
+    """Build today's branch closing summary and send it via WhatsApp to owner number(s)."""
+    import zoneinfo
+    from django.utils import timezone as dj_tz
+    from apps.orders.services import get_today_report
+
+    if not is_whatsapp_configured():
+        return {"sent": False, "reason": "WHATSAPP_NOT_CONFIGURED"}
+
+    phones = override_phones if override_phones else resolve_branch_owner_report_phones(branch)
+    if not phones:
+        return {"sent": False, "reason": "NO_OWNER_PHONE"}
+
+    report = get_today_report(branch.tenant, branch=branch)
+    total_paise = int(report.get("total_sales_paise") or 0)
+    bills_count = int(report.get("settled_invoices_count") or 0)
+
+    if not force and getattr(branch, "owner_report_skip_zero_sales", True):
+        if total_paise == 0 and bills_count == 0:
+            return {"sent": False, "reason": "ZERO_SALES_SKIPPED"}
+
+    tz_name = getattr(branch.tenant, "timezone", None) or "Asia/Kolkata"
+    try:
+        tz = zoneinfo.ZoneInfo(tz_name)
+    except Exception:
+        tz = zoneinfo.ZoneInfo("Asia/Kolkata")
+    local_today = dj_tz.now().astimezone(tz).date()
+
+    payments = report.get("sales_by_payment_method") or {}
+    cash_rs = f"{int(payments.get('CASH') or 0) / 100:,.0f}"
+    upi_rs = f"{int(payments.get('UPI') or 0) / 100:,.0f}"
+    card_rs = f"{int(payments.get('CARD') or 0) / 100:,.0f}"
+    parts = [f"Cash Rs.{cash_rs}", f"UPI Rs.{upi_rs}", f"Card Rs.{card_rs}"]
+
+    top_items = report.get("top_items") or []
+    top_names = [str(item.get("item_name") or "").strip() for item in top_items[:2] if item.get("item_name")]
+    if top_names:
+        parts.append(f"Top: {', '.join(top_names)}")
+
+    if shift is not None:
+        expected = getattr(shift, "expected_cash_paise", None)
+        actual = getattr(shift, "actual_cash_paise", None)
+        if expected is not None and actual is not None:
+            variance_paise = int(actual) - int(expected)
+            if variance_paise != 0:
+                sign = "+" if variance_paise > 0 else "-"
+                parts.append(f"Cash Var: {sign}Rs.{abs(variance_paise) / 100:,.0f}")
+
+    tenant_name = (getattr(branch.tenant, "name", "") or "").strip()
+    branch_name = (getattr(branch, "name", "") or "").strip()
+    display_name = (
+        tenant_name
+        if not branch_name or branch_name.lower() in tenant_name.lower()
+        else f"{tenant_name} ({branch_name})"
+    )
+
+    sales_summary = f"Rs.{total_paise / 100:,.2f} ({bills_count} bills)"
+    breakdown = " | ".join(parts)
+    date_str = local_today.strftime("%d %b %Y")
+
+    results = []
+    sent_count = 0
+    for target in phones:
+        res = send_whatsapp_daily_closing_report(
+            phone=target,
+            restaurant_name=display_name,
+            report_date_str=date_str,
+            sales_summary_str=sales_summary,
+            breakdown_str=breakdown,
+        )
+        results.append({"phone": target, **res})
+        if res.get("sent"):
+            sent_count += 1
+
+    if sent_count > 0:
+        branch.owner_report_last_sent_date = local_today
+        branch.save(update_fields=["owner_report_last_sent_date", "updated_at"])
+
+    return {
+        "sent": sent_count > 0,
+        "sent_count": sent_count,
+        "recipients": results,
+    }
+
+
 def send_whatsapp_text(*, phone: str, message: str) -> dict[str, Any]:
     """Send a plain-text WhatsApp message within an open 24h customer-service window."""
     if not is_whatsapp_configured():

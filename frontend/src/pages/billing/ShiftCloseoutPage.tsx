@@ -10,9 +10,11 @@ import {
   Banknote,
   Trash2,
   Receipt,
+  MessageCircle,
 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { ordersApi, BillInvoice, ShiftCloseoutState, CashMovementRecord } from "../../api/orders";
+import { apiClient } from "../../api/client";
 import { unwrapList } from "../../api/pagination";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../../components/ui/button";
@@ -83,6 +85,8 @@ export const ShiftCloseoutPage: React.FC = () => {
   const [closeoutResult, setCloseoutResult] = useState<ShiftCloseoutRecord | null>(null);
   const [submitting, setSubmitting] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [waSending, setWaSending] = useState<boolean>(false);
+  const [waNotice, setWaNotice] = useState<{ type: "ok" | "err"; text: string } | null>(null);
 
   // Daily Expenses (Kharcha) & Net Profit
   const [expenseDate, setExpenseDate] = useState<string>(() =>
@@ -318,6 +322,35 @@ export const ShiftCloseoutPage: React.FC = () => {
 
   const isShiftLocked = Boolean(closeoutResult?.is_locked || activeShift?.is_locked);
 
+  const handleSendWhatsAppReport = async () => {
+    setWaSending(true);
+    setWaNotice(null);
+    try {
+      const res = await apiClient.post<any>(
+        "/shifts/send-daily-report/",
+        activeBranchId ? { branch_id: activeBranchId } : {}
+      );
+      if (res.data?.sent) {
+        setWaNotice({
+          type: "ok",
+          text: `Daily Closing Report sent to ${res.data.sent_count || 1} WhatsApp number(s)!`,
+        });
+      } else {
+        setWaNotice({
+          type: "err",
+          text: `Could not send report (${res.data?.reason || "check owner phone & WhatsApp settings"}).`,
+        });
+      }
+    } catch (err: any) {
+      setWaNotice({
+        type: "err",
+        text: err?.response?.data?.detail || "Failed to send Daily Closing Report.",
+      });
+    } finally {
+      setWaSending(false);
+    }
+  };
+
   return (
     <div className="p-4 sm:p-6 w-full space-y-5 font-sans">
       {/* Header */}
@@ -356,8 +389,31 @@ export const ShiftCloseoutPage: React.FC = () => {
           >
             {invoiceList.length} {invoiceList.length === 1 ? "Invoice" : "Invoices"} Today
           </Badge>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={waSending}
+            onClick={handleSendWhatsAppReport}
+            className="min-h-[34px] text-xs font-bold gap-1.5 border-emerald-600/30 text-emerald-700 hover:bg-emerald-500/10"
+          >
+            <MessageCircle className="h-3.5 w-3.5" />
+            {waSending ? "Sending..." : "Send WhatsApp Report"}
+          </Button>
         </div>
       </div>
+
+      {waNotice && (
+        <div
+          className={`p-3 rounded-lg border text-xs font-semibold ${
+            waNotice.type === "ok"
+              ? "bg-emerald-500/10 border-emerald-500/30 text-emerald-700 dark:text-emerald-300"
+              : "bg-destructive/10 border-destructive/20 text-destructive"
+          }`}
+        >
+          {waNotice.text}
+        </div>
+      )}
 
       {errorMessage && (
         <div className="p-3 rounded-lg bg-destructive/10 border border-destructive/20 text-destructive text-xs font-semibold">

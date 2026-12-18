@@ -1497,7 +1497,31 @@ class ShiftCloseoutViewSet(viewsets.ReadOnlyModelViewSet):
             actor=membership,
             request=request,
         )
+        try:
+            branch = closed.branch
+            if getattr(branch, "owner_report_mode", "OFF") in (
+                Branch.DailyReportMode.SHIFT_CLOSE,
+                Branch.DailyReportMode.BOTH,
+            ):
+                from apps.orders.whatsapp_service import send_branch_daily_closing_report
+
+                send_branch_daily_closing_report(branch, shift=closed)
+        except Exception:
+            pass
         return Response(CashierShiftCloseoutSerializer(closed).data)
+
+    @action(detail=False, methods=["post"], url_path="send-daily-report")
+    def send_daily_report(self, request: Request) -> Response:
+        branch, _membership = self._resolve_branch_and_membership(request)
+        phone_override = (request.data.get("phone") or "").strip()
+        from apps.orders.whatsapp_service import send_branch_daily_closing_report
+
+        result = send_branch_daily_closing_report(
+            branch,
+            force=True,
+            override_phones=[phone_override] if phone_override else None,
+        )
+        return Response(result, status=status.HTTP_200_OK)
 
 
 class TodayReportView(APIView):

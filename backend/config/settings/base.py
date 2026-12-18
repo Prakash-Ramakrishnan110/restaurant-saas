@@ -206,6 +206,10 @@ CELERY_BEAT_SCHEDULE = {
         "task": "apps.core.tasks.expire_idle_sessions_task",
         "schedule": 1800.0,
     },
+    "send-scheduled-daily-closing-reports": {
+        "task": "apps.core.tasks.send_scheduled_daily_closing_reports_task",
+        "schedule": 300.0,
+    },
 }
 
 # CORS & CSRF
@@ -339,6 +343,9 @@ WHATSAPP_ORDER_READY_TEMPLATE_NAME = env.str(
 )
 WHATSAPP_OFFER_TEMPLATE_NAME = env.str(
     "WHATSAPP_OFFER_TEMPLATE_NAME", default="servemyfood_special_offer"
+)
+WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME = env.str(
+    "WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME", default="servemyfood_daily_closing_report"
 )
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
 

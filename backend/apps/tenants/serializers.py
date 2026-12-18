@@ -530,10 +530,15 @@ class BranchSerializer(serializers.ModelSerializer):
             "upi_enabled",
             "upi_id",
             "require_upi_reference",
+            "owner_report_whatsapp_numbers",
+            "owner_report_mode",
+            "owner_report_schedule_time",
+            "owner_report_skip_zero_sales",
+            "owner_report_last_sent_date",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "created_at", "updated_at")
+        read_only_fields = ("id", "owner_report_last_sent_date", "created_at", "updated_at")
 
 
 class BranchCreateUpdateSerializer(serializers.Serializer):
@@ -545,6 +550,10 @@ class BranchCreateUpdateSerializer(serializers.Serializer):
     operating_hours = serializers.DictField(required=False, default=dict)
     upi_id = serializers.CharField(max_length=60, required=False, allow_blank=True)
     require_upi_reference = serializers.BooleanField(required=False)
+    owner_report_whatsapp_numbers = serializers.CharField(max_length=120, required=False, allow_blank=True)
+    owner_report_mode = serializers.ChoiceField(choices=Branch.DailyReportMode.choices, required=False)
+    owner_report_schedule_time = serializers.TimeField(required=False, allow_null=True)
+    owner_report_skip_zero_sales = serializers.BooleanField(required=False)
 
     def validate_upi_id(self, value: str) -> str:
         from apps.orders.upi_utils import validate_upi_id as _validate_upi_id

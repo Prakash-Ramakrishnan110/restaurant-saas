@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from "react";
-import { RotateCcw, Lock, Check, Save } from "lucide-react";
+import { RotateCcw, Lock, Check, Save, MessageCircle } from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import { Card, CardHeader, CardTitle, CardContent } from "../../components/ui/card";
 import { Button } from "../../components/ui/button";
@@ -54,6 +54,10 @@ export const VenueSettingsPage: React.FC = () => {
   });
 
   const [entitlements, setEntitlements] = useState<Record<string, any>>({});
+  const [ownerReportNumbers, setOwnerReportNumbers] = useState<string>("");
+  const [ownerReportMode, setOwnerReportMode] = useState<string>("OFF");
+  const [ownerReportScheduleTime, setOwnerReportScheduleTime] = useState<string>("22:30");
+  const [ownerReportSkipZeroSales, setOwnerReportSkipZeroSales] = useState<boolean>(true);
   const [loading, setLoading] = useState<boolean>(true);
   const [saveLoading, setSaveLoading] = useState<boolean>(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -74,6 +78,14 @@ export const VenueSettingsPage: React.FC = () => {
       if (primaryBranch) {
         setBranchId(primaryBranch.id);
         setVenueProfile(primaryBranch.venue_profile || "CASUAL_DINING");
+        setOwnerReportNumbers(primaryBranch.owner_report_whatsapp_numbers || "");
+        setOwnerReportMode(primaryBranch.owner_report_mode || "OFF");
+        setOwnerReportScheduleTime(
+          primaryBranch.owner_report_schedule_time
+            ? String(primaryBranch.owner_report_schedule_time).slice(0, 5)
+            : "22:30"
+        );
+        setOwnerReportSkipZeroSales(primaryBranch.owner_report_skip_zero_sales ?? true);
 
         const capRes = await apiClient.get<any>(`/branches/${primaryBranch.id}/capabilities/`);
         setCapabilities(capRes.data);
@@ -105,7 +117,18 @@ export const VenueSettingsPage: React.FC = () => {
     setErrorMessage(null);
     setSuccessMessage(null);
     try {
-      await apiClient.patch(`/branches/${branchId}/capabilities/`, capabilities);
+      await Promise.all([
+        apiClient.patch(`/branches/${branchId}/capabilities/`, capabilities),
+        apiClient.patch(`/branches/${branchId}/`, {
+          owner_report_whatsapp_numbers: ownerReportNumbers.trim(),
+          owner_report_mode: ownerReportMode,
+          owner_report_schedule_time:
+            ownerReportMode === "SCHEDULED" || ownerReportMode === "BOTH"
+              ? ownerReportScheduleTime || "22:30"
+              : null,
+          owner_report_skip_zero_sales: ownerReportSkipZeroSales,
+        }),
+      ]);
       setSuccessMessage(t("settings.saveSuccess"));
       setTimeout(() => setSuccessMessage(null), 4000);
     } catch (err: any) {
@@ -374,6 +397,103 @@ export const VenueSettingsPage: React.FC = () => {
                 <option value="PAY_LATER">Pay Later (Dine-In Table Billing)</option>
                 <option value="EITHER">Either (Flexible Payment Timing)</option>
               </select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Group 5: Owner Daily Closing Report (WhatsApp) */}
+        <Card className="border border-border">
+          <CardHeader className="pb-3">
+            <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+              <MessageCircle className="w-4 h-4 text-emerald-600" />
+              Owner Daily Closing Report (WhatsApp)
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            <div className="p-4 rounded-xl border border-border bg-card space-y-3">
+              <div>
+                <label className="font-bold text-xs text-foreground block mb-1">
+                  Owner / Manager WhatsApp Number(s)
+                </label>
+                <input
+                  type="text"
+                  disabled={!canEdit}
+                  value={ownerReportNumbers}
+                  onChange={(e) => {
+                    setOwnerReportNumbers(e.target.value);
+                    setSuccessMessage(null);
+                  }}
+                  placeholder="e.g. 9876543210, 9123456789 (leave blank to use Owner login phone)"
+                  className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs min-h-[40px]"
+                />
+                <p className="text-[11px] text-muted-foreground mt-1">
+                  Separate multiple numbers with a comma. Used only for this branch&apos;s Daily Closing Report.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-xs text-foreground block mb-1">
+                    When to Send Report
+                  </label>
+                  <select
+                    aria-label="Daily closing report mode"
+                    disabled={!canEdit}
+                    value={ownerReportMode}
+                    onChange={(e) => {
+                      setOwnerReportMode(e.target.value);
+                      setSuccessMessage(null);
+                    }}
+                    className="w-full rounded-md border border-input bg-card p-2 text-xs min-h-[40px]"
+                  >
+                    <option value="OFF">Off</option>
+                    <option value="SHIFT_CLOSE">Automatic on Shift Close</option>
+                    <option value="SCHEDULED">Automatic at Scheduled Time</option>
+                    <option value="BOTH">Both (Shift Close + Scheduled Time)</option>
+                    <option value="MANUAL">Manual Only (Button in Shift Close)</option>
+                  </select>
+                </div>
+
+                {(ownerReportMode === "SCHEDULED" || ownerReportMode === "BOTH") && (
+                  <div>
+                    <label className="font-bold text-xs text-foreground block mb-1">
+                      Scheduled Daily Time
+                    </label>
+                    <input
+                      type="time"
+                      disabled={!canEdit}
+                      value={ownerReportScheduleTime}
+                      onChange={(e) => {
+                        setOwnerReportScheduleTime(e.target.value);
+                        setSuccessMessage(null);
+                      }}
+                      className="w-full rounded-md border border-input bg-card px-3 py-2 text-xs min-h-[40px]"
+                    />
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-1">
+                <div>
+                  <span className="font-bold text-xs text-foreground block">
+                    Skip Days With Zero Sales
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Do not send an automatic WhatsApp report if 0 bills were settled today.
+                  </span>
+                </div>
+                <input
+                  type="checkbox"
+                  aria-label="Skip days with zero sales"
+                  disabled={!canEdit}
+                  checked={ownerReportSkipZeroSales}
+                  onChange={(e) => {
+                    setOwnerReportSkipZeroSales(e.target.checked);
+                    setSuccessMessage(null);
+                  }}
+                  className="h-4 w-4 accent-[#FF6A00]"
+                />
+              </div>
             </div>
           </CardContent>
         </Card>

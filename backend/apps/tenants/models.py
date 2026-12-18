@@ -71,6 +71,13 @@ class Branch(TenantOwnedModel):
         FOOD_COURT = "FOOD_COURT", "Food Court"
         BAR_BREWERY = "BAR_BREWERY", "Bar / Brewery"
 
+    class DailyReportMode(models.TextChoices):
+        OFF = "OFF", "Off"
+        SHIFT_CLOSE = "SHIFT_CLOSE", "Auto on Shift Close"
+        SCHEDULED = "SCHEDULED", "Auto at Scheduled Time"
+        BOTH = "BOTH", "Both (Shift Close + Scheduled)"
+        MANUAL = "MANUAL", "Manual Only"
+
     name = models.CharField(max_length=255)
     venue_profile = models.CharField(
         max_length=32,
@@ -84,6 +91,15 @@ class Branch(TenantOwnedModel):
     upi_enabled = models.BooleanField(default=True)
     upi_id = models.CharField(max_length=60, blank=True, default="")
     require_upi_reference = models.BooleanField(default=True)
+    owner_report_whatsapp_numbers = models.CharField(max_length=120, blank=True, default="")
+    owner_report_mode = models.CharField(
+        max_length=20,
+        choices=DailyReportMode.choices,
+        default=DailyReportMode.OFF,
+    )
+    owner_report_schedule_time = models.TimeField(null=True, blank=True)
+    owner_report_skip_zero_sales = models.BooleanField(default=True)
+    owner_report_last_sent_date = models.DateField(null=True, blank=True)
 
     class Meta:
         ordering = ["name"]
