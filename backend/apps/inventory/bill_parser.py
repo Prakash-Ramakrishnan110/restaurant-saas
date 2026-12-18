@@ -4,6 +4,7 @@ import base64
 import csv
 import io
 import json
+import os
 import re
 import urllib.error
 import urllib.request
@@ -255,14 +256,21 @@ def _parse_pdf_bytes(raw_bytes: bytes) -> list[dict[str, Any]]:
         return fallback
 
     # Scanned image PDF fallback via Gemini Vision if configured
-    if (getattr(settings, "GEMINI_API_KEY", "") or "").strip():
+    if _get_gemini_api_key():
         return _parse_with_gemini_vision(raw_bytes, "application/pdf")
     return []
 
 
+def _get_gemini_api_key() -> str:
+    key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip() or os.environ.get("GEMINI_API_KEY", "").strip()
+    if not key and os.environ.get("TRANSLATION_PROVIDER", "").strip().lower() == "gemini":
+        key = os.environ.get("TRANSLATION_API_KEY", "").strip()
+    return key
+
+
 def _parse_with_gemini_vision(raw_bytes: bytes, mime_type: str) -> list[dict[str, Any]]:
     """Extract line items from a bill photo or scanned PDF using Gemini Vision."""
-    api_key = (getattr(settings, "GEMINI_API_KEY", "") or "").strip()
+    api_key = _get_gemini_api_key()
     if not api_key:
         raise BusinessRuleError(
             "AI_OCR_NOT_CONFIGURED",
