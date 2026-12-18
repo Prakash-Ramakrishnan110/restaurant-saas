@@ -97,6 +97,7 @@ export interface PublicQRMenuResponse {
   display_name: string;
   logo_url: string;
   brand_primary_color: string;
+  business_type?: string;
   current_meal_time?: string;
   happy_hour?: {
     active: boolean;

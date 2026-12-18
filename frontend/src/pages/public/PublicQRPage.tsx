@@ -240,7 +240,13 @@ export const PublicQRPage: React.FC = () => {
   const [serviceExpanded, setServiceExpanded] = useState<boolean>(false);
   const [menuSheetOpen, setMenuSheetOpen] = useState<boolean>(false);
   const [scrollSpyCatId, setScrollSpyCatId] = useState<string | null>(null);
+  const [nowTick, setNowTick] = useState<number>(() => Date.now());
   const [reorderNotice, setReorderNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    const id = setInterval(() => setNowTick(Date.now()), 60000);
+    return () => clearInterval(id);
+  }, []);
   const [serviceBanner, setServiceBanner] = useState<string | null>(null);
   const [serviceBusy, setServiceBusy] = useState<boolean>(false);
 
@@ -411,39 +417,126 @@ export const PublicQRPage: React.FC = () => {
   }, [menu, cart.items, itemLookup]);
 
   const topRecommended = useMemo(() => {
-    if (!menu) return { title: "", titleTa: "", items: [] as PublicMenuItem[] };
-    const hour = new Date().getHours();
+    if (!menu) {
+      return {
+        slot: "DINNER" as "BREAKFAST" | "LUNCH" | "SNACKS" | "DINNER",
+        icon: "MOON" as "SUNRISE" | "SUN" | "COFFEE" | "MOON" | "SPARKLES",
+        title: "",
+        titleTa: "",
+        items: [] as PublicMenuItem[],
+      };
+    }
+
+    const params = typeof window !== "undefined" ? new URLSearchParams(window.location.search) : null;
+    const mealOverride = (params?.get("meal") || "").toUpperCase();
+    const d = new Date(nowTick);
+    const mins = d.getHours() * 60 + d.getMinutes();
+
     let slot: "BREAKFAST" | "LUNCH" | "SNACKS" | "DINNER" = "DINNER";
+    if (
+      mealOverride === "BREAKFAST" ||
+      mealOverride === "LUNCH" ||
+      mealOverride === "SNACKS" ||
+      mealOverride === "DINNER"
+    ) {
+      slot = mealOverride;
+    } else if (mins >= 5 * 60 && mins < 11 * 60 + 30) {
+      slot = "BREAKFAST";
+    } else if (mins >= 11 * 60 + 30 && mins < 15 * 60 + 30) {
+      slot = "LUNCH";
+    } else if (mins >= 15 * 60 + 30 && mins < 18 * 60 + 30) {
+      slot = "SNACKS";
+    } else {
+      slot = "DINNER";
+    }
+
+    const btype = (menu.business_type || "RESTAURANT").toUpperCase();
+    let icon: "SUNRISE" | "SUN" | "COFFEE" | "MOON" | "SPARKLES" = "MOON";
     let title = "Top Dinner Picks";
     let titleTa = "இரவு சிறப்பு உணவுகள்";
     let slotKeywords =
       /\b(parotta|paratha|chapati|roti|naan|kulcha|dosa|fried\s*rice|noodles|kothu|biryani|briyani|dinner|tandoori|grill|gravy|curry)\b/i;
 
-    if (hour >= 5 && hour < 11) {
-      slot = "BREAKFAST";
-      title = "Top Breakfast Picks";
-      titleTa = "காலை சிறப்பு உணவுகள்";
-      slotKeywords =
-        /\b(idli|dosa|pongal|poori|vada|uttapam|upma|appam|idiappam|coffee|tea|chai|breakfast|tiffin)\b/i;
-    } else if (hour >= 11 && hour < 16) {
-      slot = "LUNCH";
-      title = "Top Lunch Picks";
-      titleTa = "மதிய சிறப்பு உணவுகள்";
-      slotKeywords =
-        /\b(biryani|briyani|meals|thali|fried\s*rice|pulao|parotta|lunch|combo|curry|sambar|rasam|curd\s*rice)\b/i;
-    } else if (hour >= 16 && hour < 19) {
-      slot = "SNACKS";
-      title = "Evening Snacks & Tea";
-      titleTa = "மாலை ஸ்நாக்ஸ் & டீ";
-      slotKeywords =
-        /\b(tea|chai|coffee|samosa|bajji|pakoda|vada|puff|sandwich|fries|juice|shake|milkshake|snack|snacks|biscuit|cake)\b/i;
+    if (btype.includes("TEA")) {
+      slotKeywords = /\b(tea|chai|coffee|boost|horlicks|badam|samosa|bajji|vada|puff|biscuit|bun|cake|snack)\b/i;
+      if (slot === "BREAKFAST") {
+        icon = "SUNRISE";
+        title = "Morning Chai & Snacks";
+        titleTa = "காலை டீ & ஸ்நாக்ஸ்";
+      } else if (slot === "LUNCH") {
+        icon = "COFFEE";
+        title = "Afternoon Drinks & Bites";
+        titleTa = "மதிய பானங்கள் & ஸ்நாக்ஸ்";
+      } else if (slot === "SNACKS") {
+        icon = "COFFEE";
+        title = "Evening Chai & Snacks";
+        titleTa = "மாலை டீ & ஸ்நாக்ஸ்";
+      } else {
+        icon = "SPARKLES";
+        title = "Popular Tea & Snacks";
+        titleTa = "சிறப்பு டீ & ஸ்நாக்ஸ்";
+      }
+    } else if (btype.includes("CAFE")) {
+      slotKeywords = /\b(coffee|espresso|latte|cappuccino|mocha|tea|sandwich|burger|pasta|fries|brownie|cake|shake|juice)\b/i;
+      if (slot === "BREAKFAST") {
+        icon = "SUNRISE";
+        title = "Morning Coffee & Bites";
+        titleTa = "காலை காபி & சிற்றுண்டி";
+      } else if (slot === "LUNCH") {
+        icon = "SUN";
+        title = "Cafe Lunch & Drinks";
+        titleTa = "மதிய உணவு & பானங்கள்";
+      } else if (slot === "SNACKS") {
+        icon = "COFFEE";
+        title = "Evening Coffee & Snacks";
+        titleTa = "மாலை காபி & ஸ்நாக்ஸ்";
+      } else {
+        icon = "SPARKLES";
+        title = "Chef's Cafe Picks";
+        titleTa = "சிறப்பு கஃபே உணவுகள்";
+      }
+    } else if (btype.includes("BAKERY") || btype.includes("SWEET")) {
+      slotKeywords = /\b(cake|pastry|puff|bun|bread|cookie|biscuit|brownie|donut|sweet|ladoo|halwa|jamun|ice\s*cream)\b/i;
+      if (slot === "BREAKFAST") {
+        icon = "SUNRISE";
+        title = "Morning Fresh Bakes";
+        titleTa = "காலை பிரஷ் பேக்கரி";
+      } else if (slot === "SNACKS") {
+        icon = "COFFEE";
+        title = "Evening Cakes & Snacks";
+        titleTa = "மாலை கேக் & ஸ்நாக்ஸ்";
+      } else {
+        icon = "SPARKLES";
+        title = "Fresh Bakery Picks";
+        titleTa = "சிறப்பு பேக்கரி உணவுகள்";
+      }
+    } else {
+      if (slot === "BREAKFAST") {
+        icon = "SUNRISE";
+        title = "Top Breakfast Picks";
+        titleTa = "காலை சிறப்பு உணவுகள்";
+        slotKeywords =
+          /\b(idli|dosa|pongal|poori|vada|uttapam|upma|appam|idiappam|coffee|tea|chai|breakfast|tiffin)\b/i;
+      } else if (slot === "LUNCH") {
+        icon = "SUN";
+        title = "Top Lunch Picks";
+        titleTa = "மதிய சிறப்பு உணவுகள்";
+        slotKeywords =
+          /\b(biryani|briyani|meals|thali|fried\s*rice|pulao|parotta|lunch|combo|curry|sambar|rasam|curd\s*rice)\b/i;
+      } else if (slot === "SNACKS") {
+        icon = "COFFEE";
+        title = "Evening Snacks & Tea";
+        titleTa = "மாலை ஸ்நாக்ஸ் & டீ";
+        slotKeywords =
+          /\b(tea|chai|coffee|samosa|bajji|pakoda|vada|puff|sandwich|fries|juice|shake|milkshake|snack|snacks|biscuit|cake)\b/i;
+      }
     }
 
-    const scored: Array<{ item: PublicMenuItem; score: number }> = [];
-    const fallback: Array<{ item: PublicMenuItem; score: number }> = [];
+    const scored: Array<{ item: PublicMenuItem; catId: string; score: number }> = [];
+    const fallback: Array<{ item: PublicMenuItem; catId: string; score: number }> = [];
     menu.categories.forEach((cat) => {
       const catMatchesSlot =
-        cat.is_featured_meal_time ||
+        (!mealOverride && cat.is_featured_meal_time) ||
         String(cat.meal_time || "").toUpperCase() === slot ||
         slotKeywords.test(cat.name);
 
@@ -457,9 +550,9 @@ export const PublicQRPage: React.FC = () => {
         if (it.image_thumb || it.image_card) score += 1;
 
         if (score >= 4) {
-          scored.push({ item: it, score });
+          scored.push({ item: it, catId: cat.id, score });
         } else {
-          fallback.push({ item: it, score });
+          fallback.push({ item: it, catId: cat.id, score });
         }
       });
     });
@@ -470,13 +563,39 @@ export const PublicQRPage: React.FC = () => {
         b.score - a.score ||
         Number(Boolean(b.item.is_bestseller)) - Number(Boolean(a.item.is_bestseller))
     );
+
+    // Pick with variety across categories (max 2 per category first, then fill up to 6)
+    const picked: PublicMenuItem[] = [];
+    const pickedIds = new Set<string>();
+    const catCounts = new Map<string, number>();
+
+    for (const entry of pool) {
+      if (picked.length >= 6) break;
+      const count = catCounts.get(entry.catId) || 0;
+      if (count < 2) {
+        picked.push(entry.item);
+        pickedIds.add(entry.item.id);
+        catCounts.set(entry.catId, count + 1);
+      }
+    }
+    if (picked.length < 6) {
+      for (const entry of pool) {
+        if (picked.length >= 6) break;
+        if (!pickedIds.has(entry.item.id)) {
+          picked.push(entry.item);
+          pickedIds.add(entry.item.id);
+        }
+      }
+    }
+
     return {
       slot,
+      icon,
       title,
       titleTa,
-      items: pool.slice(0, 6).map((p) => p.item),
+      items: picked,
     };
-  }, [menu]);
+  }, [menu, nowTick]);
 
   const computeCartLinePaise = useCallback(
     (line: StoredCartItem): number => {
@@ -1323,12 +1442,14 @@ export const PublicQRPage: React.FC = () => {
             <section className="space-y-2.5">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-sm font-extrabold text-foreground flex items-center gap-1.5">
-                  {topRecommended.slot === "BREAKFAST" ? (
+                  {topRecommended.icon === "SUNRISE" ? (
                     <Sunrise className="h-4 w-4 text-[#FF6A00]" />
-                  ) : topRecommended.slot === "LUNCH" ? (
+                  ) : topRecommended.icon === "SUN" ? (
                     <Sun className="h-4 w-4 text-[#FF6A00]" />
-                  ) : topRecommended.slot === "SNACKS" ? (
+                  ) : topRecommended.icon === "COFFEE" ? (
                     <Coffee className="h-4 w-4 text-[#FF6A00]" />
+                  ) : topRecommended.icon === "SPARKLES" ? (
+                    <Sparkles className="h-4 w-4 text-[#FF6A00]" />
                   ) : (
                     <Moon className="h-4 w-4 text-[#FF6A00]" />
                   )}

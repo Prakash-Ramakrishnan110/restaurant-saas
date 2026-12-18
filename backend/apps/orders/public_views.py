@@ -488,6 +488,7 @@ class PublicQRMenuView(APIView):
                 "display_name": display_name,
                 "logo_url": logo_url,
                 "brand_primary_color": brand_color,
+                "business_type": (getattr(qr.tenant, "business_type", "") or "RESTAURANT").upper(),
                 "current_meal_time": current_meal_time_val,
                 "happy_hour": hh_payload,
                 "branch_name": qr.branch.name,
