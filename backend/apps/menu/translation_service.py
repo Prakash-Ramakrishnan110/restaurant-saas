@@ -530,6 +530,33 @@ def publish_all_translations(
     return {"published_count": published_count}
 
 
+def review_all_translations(
+    *,
+    tenant: Any,
+    language: str,
+    reviewer: Any = None,
+) -> dict[str, Any]:
+    """Marks all non-empty DRAFT translations for a language as REVIEWED in one click."""
+    candidates = list(
+        MenuTranslation.objects.filter(
+            tenant=tenant,
+            language=language,
+            status=MenuTranslation.Status.DRAFT,
+        ).exclude(field__in=["ingredients_note", "allergen_note"])
+    )
+    now = timezone.now()
+    reviewed_count = 0
+    for tr in candidates:
+        if not (tr.text or "").strip():
+            continue
+        tr.status = MenuTranslation.Status.REVIEWED
+        tr.reviewed_by = reviewer
+        tr.reviewed_at = now
+        tr.save(update_fields=["status", "reviewed_by", "reviewed_at", "updated_at"])
+        reviewed_count += 1
+    return {"reviewed_count": reviewed_count}
+
+
 def get_published_translations_map(tenant: Any, language: str) -> dict[tuple[str, str, str], str]:
     """Returns ONLY PUBLISHED translations for public guest consumption."""
     return {

@@ -188,6 +188,12 @@ export const MenuTranslationsPage: React.FC = () => {
     }
   };
 
+  const missingCount = entries.filter(
+    (e) =>
+      (e.status === "MISSING" || e.status === "OUTDATED") &&
+      Boolean(e.original_text?.trim())
+  ).length;
+
   const publishableCount = entries.filter(
     (e) =>
       (e.status === "DRAFT" || e.status === "REVIEWED") &&
@@ -196,19 +202,71 @@ export const MenuTranslationsPage: React.FC = () => {
       e.field !== "allergen_note"
   ).length;
 
-  const handlePublishAll = async () => {
+  const draftCount = entries.filter(
+    (e) =>
+      e.status === "DRAFT" &&
+      Boolean((draftTexts[entryKey(e)] ?? e.text)?.trim()) &&
+      e.field !== "ingredients_note" &&
+      e.field !== "allergen_note"
+  ).length;
+
+  const handleReviewAll = async () => {
     setError(null);
     setNotice(null);
     setPublishingAll(true);
     try {
-      const res = await apiClient.post<{ published_count: number }>(
+      if (providerAvailable && missingCount > 0) {
+        for (let i = 0; i < 5; i += 1) {
+          const sugRes = await apiClient.post<{ suggested_count: number }>(
+            "/menu/translations/suggest/",
+            { language }
+          );
+          if (Number(sugRes.data?.suggested_count || 0) === 0) break;
+        }
+      }
+      const res = await apiClient.post<{ reviewed_count: number }>(
+        "/menu/translations/review-all/",
+        { language }
+      );
+      setNotice(`Marked ${Number(res.data?.reviewed_count || 0)} translations as Reviewed.`);
+      await fetchTranslations();
+    } catch (err: any) {
+      setError(
+        err?.response?.data?.error?.message ||
+          err?.response?.data?.detail ||
+          err?.message ||
+          "Could not mark translations as reviewed."
+      );
+    } finally {
+      setPublishingAll(false);
+    }
+  };
+
+  const handleAutoTranslateAndPublishAll = async () => {
+    setError(null);
+    setNotice(null);
+    setPublishingAll(true);
+    try {
+      let totalSuggested = 0;
+      if (providerAvailable && missingCount > 0) {
+        // Run suggest in up to 5 batches if there are many missing entries
+        for (let i = 0; i < 5; i += 1) {
+          const sugRes = await apiClient.post<{ suggested_count: number }>(
+            "/menu/translations/suggest/",
+            { language }
+          );
+          const count = Number(sugRes.data?.suggested_count || 0);
+          totalSuggested += count;
+          if (count === 0) break;
+        }
+      }
+      const pubRes = await apiClient.post<{ published_count: number }>(
         "/menu/translations/publish-all/",
         { language }
       );
+      const totalPublished = Number(pubRes.data?.published_count || 0);
       setNotice(
-        res.data.published_count > 0
-          ? `Published ${res.data.published_count} translations! They are now live on your QR menu, POS, and Token TV.`
-          : "No draft or reviewed translations ready to publish."
+        `Done! Translated ${totalSuggested} and published ${totalPublished} translations live to your QR menu, POS, and Token TV.`
       );
       await fetchTranslations();
     } catch (err: any) {
@@ -216,7 +274,7 @@ export const MenuTranslationsPage: React.FC = () => {
         err?.response?.data?.error?.message ||
           err?.response?.data?.detail ||
           err?.message ||
-          "Could not publish translations."
+          "Could not auto-translate and publish all."
       );
     } finally {
       setPublishingAll(false);
@@ -271,16 +329,32 @@ export const MenuTranslationsPage: React.FC = () => {
             </span>
           )}
 
-          {publishableCount > 0 && (
+          {(draftCount > 0 || (providerAvailable && missingCount > 0)) && (
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              disabled={publishingAll || suggesting}
+              onClick={() => void handleReviewAll()}
+              className="font-bold text-xs gap-1.5"
+            >
+              <CheckCircle2 className="w-3.5 h-3.5 text-sky-600" />
+              Mark All Reviewed
+            </Button>
+          )}
+
+          {(publishableCount > 0 || (providerAvailable && missingCount > 0)) && (
             <Button
               type="button"
               size="sm"
               disabled={publishingAll || suggesting}
-              onClick={() => void handlePublishAll()}
+              onClick={() => void handleAutoTranslateAndPublishAll()}
               className="bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs gap-1.5"
             >
               <Send className="w-3.5 h-3.5" />
-              {publishingAll ? "Publishing..." : `Publish All (${publishableCount})`}
+              {publishingAll
+                ? "Translating & Publishing..."
+                : `Translate & Publish All (${missingCount + publishableCount})`}
             </Button>
           )}
         </div>

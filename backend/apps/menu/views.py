@@ -59,6 +59,7 @@ from apps.menu.translation_service import (
     list_translatable_entries,
     mark_translations_outdated,
     publish_all_translations,
+    review_all_translations,
     suggest_translations_batch,
     sync_tamil_name_field,
 )
@@ -1019,6 +1020,25 @@ class MenuTranslationView(APIView):
                     "INVALID_LANGUAGE", "Unsupported language.", status_code=400
                 )
             result = suggest_translations_batch(tenant=tenant, language=language)
+            return Response(result)
+
+        if action_name == "review_all":
+            language = str(request.data.get("language") or "ta")
+            if language not in LANGUAGE_MAP:
+                raise BusinessRuleError(
+                    "INVALID_LANGUAGE", "Unsupported language.", status_code=400
+                )
+            result = review_all_translations(
+                tenant=tenant, language=language, reviewer=request.user
+            )
+            log_audit_event(
+                action="menu.translation.review_all",
+                entity_type="MenuTranslation",
+                entity_id=language,
+                actor=request.user,
+                tenant=tenant,
+                after_state={"language": language, "reviewed_count": result["reviewed_count"]},
+            )
             return Response(result)
 
         if action_name == "publish_all":
