@@ -327,7 +327,7 @@ export const ShiftCloseoutPage: React.FC = () => {
     setWaNotice(null);
     try {
       const res = await apiClient.post<any>(
-        "/shifts/send-daily-report/",
+        "/orders/shifts/send-daily-report/",
         activeBranchId ? { branch_id: activeBranchId } : {}
       );
       if (res.data?.sent) {
