@@ -559,7 +559,11 @@ def send_branch_daily_closing_report(
         return {"sent": False, "reason": "NO_OWNER_PHONE"}
 
     report = get_today_report(branch.tenant, branch=branch)
-    total_paise = int(report.get("total_sales_paise") or 0)
+    total_paise = int(
+        report.get("net_sales_paise")
+        if report.get("net_sales_paise") is not None
+        else (report.get("sales_paise") or report.get("gross_sales_paise") or 0)
+    )
     bills_count = int(report.get("settled_invoices_count") or 0)
 
     if not force and getattr(branch, "owner_report_skip_zero_sales", True):
