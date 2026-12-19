@@ -2797,13 +2797,20 @@ class WaiterActivityView(APIView):
 
         open_sessions = list(
             TableSession.objects.filter(tenant=tenant, status="OPEN")
-            .select_related("table", "opened_by")
+            .select_related("table", "table__assigned_waiter", "opened_by")
             .prefetch_related("orders")
         )
 
-        today = timezone.now().date()
+        import zoneinfo
+
+        tz_name = getattr(tenant, "timezone", None) or "Asia/Kolkata"
+        try:
+            tz = zoneinfo.ZoneInfo(tz_name)
+        except Exception:
+            tz = zoneinfo.ZoneInfo("Asia/Kolkata")
+        today = timezone.now().astimezone(tz).date()
         today_orders = list(
-            Order.objects.filter(tenant=tenant, created_at__date=today)
+            Order.objects.filter(tenant=tenant, placed_at__date=today)
             .exclude(status=OrderStatus.CANCELLED)
             .values("placed_by_id", "total_paise")
         )
@@ -2822,6 +2829,8 @@ class WaiterActivityView(APIView):
             waiter_ids: set[str] = set()
             if sess.opened_by_id:
                 waiter_ids.add(str(sess.opened_by_id))
+            if sess.table and getattr(sess.table, "assigned_waiter_id", None):
+                waiter_ids.add(str(sess.table.assigned_waiter_id))
             for ord_obj in sess.orders.all():
                 if ord_obj.placed_by_id and ord_obj.status != OrderStatus.CANCELLED:
                     waiter_ids.add(str(ord_obj.placed_by_id))
@@ -2841,7 +2850,7 @@ class WaiterActivityView(APIView):
             role_upper = str(m.role or "").upper()
             # Include all WAITER/CAPTAIN staff, plus any other staff actively handling tables/orders today
             if (
-                role_upper not in ("WAITER", "CAPTAIN", "STAFF", "MANAGER", "OWNER")
+                role_upper not in ("WAITER", "CAPTAIN", "STAFF", "MANAGER", "BRANCH_MANAGER", "OWNER")
                 and not active_tables
                 and today_counts.get(mid, 0) == 0
             ):

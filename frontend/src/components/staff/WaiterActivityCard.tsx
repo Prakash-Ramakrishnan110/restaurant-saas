@@ -42,6 +42,12 @@ export const WaiterActivityCard: React.FC = () => {
 
   useEffect(() => {
     void fetchActivity();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        void fetchActivity();
+      }
+    }, 10000);
+    return () => window.clearInterval(timer);
   }, []);
 
   return (
