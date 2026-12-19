@@ -149,6 +149,12 @@ def transition_order_status(
                 order.call_count = 1
     elif new_status == OrderStatus.SERVED:
         order.served_at = now
+        # If the order was already paid (e.g. Counter POS / Pre-Paid / Pay-First QR),
+        # marking it SERVED finishes the order and can auto-free the table!
+        if order.payment_status == OrderPaymentStatus.PAID:
+            order.status = OrderStatus.COMPLETED
+            order.completed_at = now
+            new_status = OrderStatus.COMPLETED
     elif new_status == OrderStatus.COMPLETED:
         order.completed_at = now
     elif new_status == OrderStatus.CANCELLED:
@@ -209,7 +215,65 @@ def transition_order_status(
             token_number=order.token_number,
         )
         _maybe_send_ready_whatsapp(order)
+    elif new_status in (OrderStatus.COMPLETED, OrderStatus.CANCELLED):
+        _maybe_auto_release_table(order, now)
     return order
+
+
+def _maybe_auto_release_table(order: Order, now: Any) -> None:
+    """Auto-close the table session and mark the table AVAILABLE when no active orders remain."""
+    if not order.table_session_id or order.table_session is None:
+        return
+    ts = order.table_session
+    if ts.status == "CLOSED":
+        # Safety check: if session was already closed earlier, ensure table isn't stuck OCCUPIED
+        if ts.table and ts.table.status == TableStatus.OCCUPIED:
+            other_open = TableSession.objects.filter(
+                table=ts.table, status="OPEN"
+            ).exclude(pk=ts.pk).exists()
+            if not other_open:
+                ts.table.status = TableStatus.AVAILABLE
+                ts.table.save(update_fields=["status"])
+                _broadcast_table_freed(order.tenant_id, order.branch_id, ts.table)
+        return
+
+    has_remaining = Order.objects.filter(
+        table_session=ts,
+        status__in=[
+            OrderStatus.PENDING_APPROVAL,
+            OrderStatus.AWAITING_PAYMENT,
+            OrderStatus.PLACED,
+            OrderStatus.PREPARING,
+            OrderStatus.READY,
+            OrderStatus.SERVED,
+        ],
+    ).exists()
+    if not has_remaining:
+        ts.status = "CLOSED"
+        ts.closed_at = now
+        ts.save(update_fields=["status", "closed_at"])
+        if ts.table:
+            other_open = TableSession.objects.filter(
+                table=ts.table, status="OPEN"
+            ).exclude(pk=ts.pk).exists()
+            if not other_open:
+                ts.table.status = TableStatus.AVAILABLE
+                ts.table.save(update_fields=["status"])
+                _broadcast_table_freed(order.tenant_id, order.branch_id, ts.table)
+
+
+def _broadcast_table_freed(tenant_id: Any, branch_id: Any, table: Any) -> None:
+    try:
+        from apps.orders.consumers import broadcast_branch_event
+
+        broadcast_branch_event(
+            tenant_id,
+            branch_id,
+            "table.status_changed",
+            {"table_id": str(table.id), "status": TableStatus.AVAILABLE},
+        )
+    except Exception:
+        pass
 
 
 def _maybe_send_ready_whatsapp(order: Order) -> None:
@@ -1638,6 +1702,7 @@ def settle_order_bill(
                     if ts.table:
                         ts.table.status = TableStatus.AVAILABLE
                         ts.table.save(update_fields=["status"])
+                        _broadcast_table_freed(order.tenant_id, order.branch_id, ts.table)
         if customer_obj is not None:
             customer_obj.visit_count += 1
             customer_obj.total_spend_paise += total_paise
