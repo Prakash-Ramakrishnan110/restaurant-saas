@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { Printer, Wifi, CheckCircle2, Eye, Save, Volume2 } from "lucide-react";
+import { Printer, Wifi, CheckCircle2, Eye, Save, Volume2, Download } from "lucide-react";
 import { Button } from "../../components/ui/button";
 import {
   Card,
@@ -73,6 +73,36 @@ export const DeviceSettingsPage: React.FC = () => {
 
     setSavedSuccess(true);
     setTimeout(() => setSavedSuccess(false), 2500);
+  };
+
+  const downloadOneClickLauncher = (target: "kds" | "billing") => {
+    const origin = window.location.origin;
+    const url = `${origin}/${target}`;
+    const filename =
+      target === "kds" ? "ServeMyFood-KOT-Print.bat" : "ServeMyFood-Billing-Print.bat";
+    const lines = [
+      "@echo off",
+      "setlocal",
+      'set "CHROME="',
+      'if exist "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe" set "CHROME=C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe"',
+      'if not defined CHROME if exist "C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe" set "CHROME=C:\\Program Files (x86)\\Google\\Chrome\\Application\\chrome.exe"',
+      'if not defined CHROME if exist "%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe" set "CHROME=%LOCALAPPDATA%\\Google\\Chrome\\Application\\chrome.exe"',
+      "if not defined CHROME (",
+      "  echo Google Chrome was not found on this PC.",
+      "  pause",
+      "  exit /b 1",
+      ")",
+      `start "" "%CHROME%" --kiosk-printing --app=${url}`,
+      "",
+    ];
+    const blob = new Blob([lines.join("\r\n")], { type: "application/x-bat" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   };
 
   const handleTestPrint = async () => {
@@ -523,6 +553,49 @@ export const DeviceSettingsPage: React.FC = () => {
               </li>
             </ul>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 1-Click Silent Print Setup (Windows) */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
+            <Printer className="w-4 h-4 text-[#FF6A00]" />
+            1-Click Silent Print Setup (Windows PC)
+          </CardTitle>
+          <CardDescription>
+            Skip the Chrome Print popup completely. Download a launcher for any restaurant PC,
+            close Chrome once, then open ServeMyFood from that file.
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-3">
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => downloadOneClickLauncher("kds")}
+              className="gap-1.5"
+            >
+              <Download className="w-4 h-4" />
+              Download Kitchen KOT Launcher
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => downloadOneClickLauncher("billing")}
+              className="gap-1.5"
+            >
+              <Download className="w-4 h-4" />
+              Download Cashier Billing Launcher
+            </Button>
+          </div>
+          <ol className="list-decimal pl-5 text-xs text-muted-foreground space-y-1">
+            <li>Set your receipt/KOT printer as the <strong>Default Printer</strong> in Windows Settings.</li>
+            <li>Close all open Chrome windows.</li>
+            <li>Double-click the downloaded file to open ServeMyFood in 1-click print mode.</li>
+          </ol>
         </CardContent>
       </Card>
     </div>
