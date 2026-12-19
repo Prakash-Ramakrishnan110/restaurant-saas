@@ -17,6 +17,55 @@ from apps.core.exceptions import BusinessRuleError
 from apps.inventory.services import sanitize_csv_cell
 
 MAX_BILL_FILE_BYTES = 5 * 1024 * 1024  # 5 MB
+MAX_BILL_ROWS = 500
+
+
+def _validate_bill_magic_bytes(raw_bytes: bytes, lower_name: str) -> None:
+    """Reject spoofed files whose content signature does not match the extension."""
+    head = raw_bytes[:16]
+    if lower_name.endswith(".pdf"):
+        if not head.startswith(b"%PDF"):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "This file does not look like a valid PDF.",
+                status_code=400,
+            )
+    elif lower_name.endswith(".xlsx"):
+        if not head.startswith(b"PK\x03\x04"):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "This file does not look like a valid Excel (.xlsx) file.",
+                status_code=400,
+            )
+    elif lower_name.endswith((".jpg", ".jpeg")):
+        if not head.startswith(b"\xff\xd8\xff"):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "This file does not look like a valid JPEG image.",
+                status_code=400,
+            )
+    elif lower_name.endswith(".png"):
+        if not head.startswith(b"\x89PNG\r\n\x1a\n"):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "This file does not look like a valid PNG image.",
+                status_code=400,
+            )
+    elif lower_name.endswith(".webp"):
+        if not (len(head) >= 12 and head[:4] == b"RIFF" and head[8:12] == b"WEBP"):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "This file does not look like a valid WebP image.",
+                status_code=400,
+            )
+    elif lower_name.endswith(".csv"):
+        sample = raw_bytes[:512].lstrip().lower()
+        if sample.startswith((b"<!doctype", b"<html", b"<script", b"<svg", b"<?xml")):
+            raise BusinessRuleError(
+                "INVALID_FILE_CONTENT",
+                "HTML/SVG/XML files cannot be uploaded as CSV.",
+                status_code=400,
+            )
 
 _NAME_HEADERS = {"name", "item", "item name", "product", "material", "ingredient", "particulars", "description"}
 _QTY_HEADERS = {"qty", "quantity", "count", "units", "opening", "stock"}
@@ -409,6 +458,7 @@ def parse_uploaded_bill(
         )
 
     lower = (filename or "").lower().strip()
+    _validate_bill_magic_bytes(raw_bytes, lower)
     if lower.endswith(".csv"):
         rows = _parse_csv_bytes(raw_bytes)
     elif lower.endswith(".xlsx"):
@@ -425,6 +475,13 @@ def parse_uploaded_bill(
         raise BusinessRuleError(
             "UNSUPPORTED_FILE_TYPE",
             "Please upload a .csv, .xlsx (Excel), .pdf, or photo (.jpg / .png) file.",
+            status_code=400,
+        )
+
+    if len(rows) > MAX_BILL_ROWS:
+        raise BusinessRuleError(
+            "TOO_MANY_ROWS",
+            f"Bill has too many items (maximum {MAX_BILL_ROWS} rows per upload).",
             status_code=400,
         )
 

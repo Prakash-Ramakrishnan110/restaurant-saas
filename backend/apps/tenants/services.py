@@ -646,10 +646,23 @@ def upload_business_logo(
 
     header = file_obj.read(512)
     file_obj.seek(0)
-    if b"<svg" in header.lower() or b"<?xml" in header.lower():
+    header_lower = header.lstrip().lower()
+    if any(
+        marker in header_lower
+        for marker in (b"<svg", b"<?xml", b"<!doctype", b"<html", b"<script")
+    ):
         raise BusinessRuleError(
             "INVALID_IMAGE_FORMAT",
-            "SVG content detected. SVG files are strictly disallowed. Use PNG, JPEG, or WebP.",
+            "SVG/HTML content detected and blocked. Use a valid PNG, JPEG, or WebP image.",
+            status_code=400,
+        )
+    is_png = header.startswith(b"\x89PNG\r\n\x1a\n")
+    is_jpeg = header.startswith(b"\xff\xd8\xff")
+    is_webp = len(header) >= 12 and header[:4] == b"RIFF" and header[8:12] == b"WEBP"
+    if not (is_png or is_jpeg or is_webp):
+        raise BusinessRuleError(
+            "INVALID_IMAGE_FORMAT",
+            "File content is not a valid PNG, JPEG, or WebP image.",
             status_code=400,
         )
 

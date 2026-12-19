@@ -8,6 +8,7 @@ from drf_spectacular.types import OpenApiTypes
 from drf_spectacular.utils import extend_schema
 from rest_framework import status
 from rest_framework.permissions import AllowAny
+from rest_framework.throttling import AnonRateThrottle
 from rest_framework.request import Request
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -99,6 +100,7 @@ class NeuralTTSView(APIView):
     """Synthesize cached MP3 voice announcements in Indian English, Tamil, Hindi, etc."""
 
     permission_classes = [AllowAny]
+    throttle_classes = [AnonRateThrottle]
 
     @extend_schema(responses={200: OpenApiTypes.BINARY})
     def get(self, request: Request) -> HttpResponse:
@@ -108,13 +110,23 @@ class NeuralTTSView(APIView):
                 {"error": {"code": "VALIDATION_ERROR", "message": "text parameter is required."}},
                 status=status.HTTP_400_BAD_REQUEST,
             )
+        if len(text) > 200:
+            return Response(
+                {
+                    "error": {
+                        "code": "VALIDATION_ERROR",
+                        "message": "text parameter must be 200 characters or fewer.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
         lang = str(request.query_params.get("lang", "EN")).upper()
         if lang not in VOICE_MAP:
             lang = "EN"
 
         try:
-            rate = float(request.query_params.get("rate", "1.0"))
+            rate = max(0.5, min(2.0, float(request.query_params.get("rate", "1.0"))))
         except (TypeError, ValueError):
             rate = 1.0
 

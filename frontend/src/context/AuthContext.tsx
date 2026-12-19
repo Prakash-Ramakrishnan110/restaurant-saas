@@ -56,7 +56,8 @@ export interface AuthContextType {
   isLoading: boolean;
   login: (
     email: string,
-    password: string
+    password: string,
+    turnstileToken?: string
   ) => Promise<{ mustChangePassword: boolean; isPlatformAdmin: boolean; role?: string | null }>;
   logout: () => Promise<void>;
   changePassword: (oldPassword: string, newPassword: string) => Promise<void>;
@@ -205,7 +206,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     };
   }, [fetchProfile]);
 
-  const login = async (email: string, password: string) => {
+  const login = async (email: string, password: string, turnstileToken?: string) => {
     setIsLoading(true);
     try {
       let loginUser: { must_change_password?: boolean } | undefined;
@@ -242,6 +243,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         }>("/auth/login/", {
           email,
           password,
+          ...(turnstileToken ? { turnstile_token: turnstileToken } : {}),
         });
         if (!res.data?.access) {
           throw new Error("Invalid login response from server.");

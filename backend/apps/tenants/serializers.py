@@ -615,6 +615,9 @@ class PublicDemoLeadCreateSerializer(serializers.ModelSerializer[DemoLead]):
     """Validates public demo booking submissions with honeypot & consent guards."""
 
     website = serializers.CharField(required=False, allow_blank=True, write_only=True)
+    turnstile_token = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, write_only=True
+    )
     consent = serializers.BooleanField(required=True)
 
     class Meta:
@@ -628,6 +631,7 @@ class PublicDemoLeadCreateSerializer(serializers.ModelSerializer[DemoLead]):
             "language",
             "consent",
             "website",
+            "turnstile_token",
         )
 
     def validate_website(self, value: str) -> str:
@@ -656,6 +660,7 @@ class PublicDemoLeadCreateSerializer(serializers.ModelSerializer[DemoLead]):
 
     def create(self, validated_data: dict[str, Any]) -> DemoLead:
         validated_data.pop("website", None)
+        validated_data.pop("turnstile_token", None)
         return super().create(validated_data)
 
 

@@ -1390,6 +1390,22 @@ class PublicDemoLeadView(APIView):
 
         serializer = PublicDemoLeadCreateSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
+
+        from apps.core.turnstile import verify_turnstile_token
+
+        if not verify_turnstile_token(
+            serializer.validated_data.get("turnstile_token"), remote_ip=client_ip or None
+        ):
+            return Response(
+                {
+                    "error": {
+                        "code": "CAPTCHA_FAILED",
+                        "message": "Security check failed. Please refresh and try again.",
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         normalized_phone = serializer.validated_data["phone"]
 
         if not self._check_rate_limit(

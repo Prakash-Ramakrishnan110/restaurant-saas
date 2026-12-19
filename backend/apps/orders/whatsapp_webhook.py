@@ -112,7 +112,10 @@ def _find_latest_order_for_phone(digits: str) -> Order | None:
 def _verify_meta_signature(request: Request) -> bool:
     app_secret = (getattr(settings, "WHATSAPP_APP_SECRET", "") or "").strip()
     if not app_secret:
-        return True
+        if getattr(settings, "DEBUG", False):
+            return True
+        logger.warning("WHATSAPP_APP_SECRET is not set; rejecting webhook POST in production.")
+        return False
     sig_header = request.headers.get("X-Hub-Signature-256", "")
     if not sig_header.startswith("sha256="):
         return False

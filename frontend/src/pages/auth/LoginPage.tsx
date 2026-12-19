@@ -17,6 +17,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { RateLimitCountdown } from "../../components/app/RateLimitCountdown";
 import { getRoleHome } from "../../app/navigation";
 import { getInstalledAppVersion, isNativeApp } from "../../native/bridge";
+import { TurnstileWidget, isTurnstileConfigured } from "../../components/auth/TurnstileWidget";
 
 export const LoginPage: React.FC = () => {
   const { t, i18n } = useTranslation();
@@ -32,6 +33,8 @@ export const LoginPage: React.FC = () => {
   const [rateLimitSeconds, setRateLimitSeconds] = useState<number | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showForgotNotice, setShowForgotNotice] = useState(false);
+  const [turnstileToken, setTurnstileToken] = useState("");
+  const [turnstileResetSignal, setTurnstileResetSignal] = useState(0);
   const nativeApp = isNativeApp();
   const [nativeVersion, setNativeVersion] = useState("1.10.0");
 
@@ -48,7 +51,12 @@ export const LoginPage: React.FC = () => {
     setIsSubmitting(true);
 
     try {
-      const res = await login(email, password);
+      if (!nativeApp && isTurnstileConfigured() && !turnstileToken) {
+        setErrorMsg("Please complete the security check before signing in.");
+        setIsSubmitting(false);
+        return;
+      }
+      const res = await login(email, password, turnstileToken || undefined);
       if (res?.mustChangePassword) {
         navigate("/change-password");
       } else {
@@ -90,6 +98,10 @@ export const LoginPage: React.FC = () => {
         authErr?.message ||
         "Invalid email or password. Please verify your credentials.";
       setErrorMsg(msg);
+      if (!nativeApp && isTurnstileConfigured()) {
+        setTurnstileToken("");
+        setTurnstileResetSignal((prev) => prev + 1);
+      }
     } finally {
       setIsSubmitting(false);
     }
@@ -421,6 +433,16 @@ export const LoginPage: React.FC = () => {
                     </button>
                   </div>
                 </div>
+
+                {/* Optional Cloudflare Turnstile CAPTCHA (renders only when VITE_TURNSTILE_SITE_KEY is set) */}
+                {!nativeApp && isTurnstileConfigured() && (
+                  <TurnstileWidget
+                    theme={theme === "dark" ? "dark" : "light"}
+                    resetSignal={turnstileResetSignal}
+                    onVerify={(tok) => setTurnstileToken(tok)}
+                    onExpire={() => setTurnstileToken("")}
+                  />
+                )}
 
                 {/* Primary Button: #FF6A00 bg with #0B1F3B text (5.7:1 AAA) */}
                 <Button

@@ -8,12 +8,13 @@ from rest_framework_simplejwt.authentication import JWTAuthentication
 
 from apps.core.context import reset_current_tenant, set_current_tenant
 
-CSP_REPORT_ONLY_POLICY = (
+CSP_POLICY = (
     "default-src 'self'; "
     "img-src 'self' data: blob: https:; "
     "style-src 'self' 'unsafe-inline'; "
-    "script-src 'self'; "
-    "connect-src 'self' wss: https:; "
+    "script-src 'self' https://challenges.cloudflare.com; "
+    "frame-src 'self' https://challenges.cloudflare.com; "
+    "connect-src 'self' wss: https: https://challenges.cloudflare.com https://*.ingest.sentry.io; "
     "frame-ancestors 'none'; "
     "base-uri 'self'; "
     "form-action 'self'"
@@ -32,7 +33,12 @@ class SecurityHeadersMiddleware:
         response.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
         response.setdefault("X-Frame-Options", "DENY")
         response.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
-        response.setdefault("Content-Security-Policy-Report-Only", CSP_REPORT_ONLY_POLICY)
+        csp_header = (
+            "Content-Security-Policy-Report-Only"
+            if getattr(settings, "CSP_REPORT_ONLY", False)
+            else "Content-Security-Policy"
+        )
+        response.setdefault(csp_header, CSP_POLICY)
         if not settings.DEBUG or request.is_secure():
             hsts = "max-age=31536000"
             if getattr(settings, "SECURE_HSTS_INCLUDE_SUBDOMAINS", False):

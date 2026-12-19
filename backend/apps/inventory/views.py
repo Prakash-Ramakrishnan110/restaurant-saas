@@ -474,6 +474,14 @@ class InventoryItemViewSet(CostAwareModelViewSet):
             raise BusinessRuleError(
                 "NO_ROWS", "No bill rows to import.", status_code=400
             )
+        from apps.inventory.bill_parser import MAX_BILL_ROWS
+
+        if len(rows) > MAX_BILL_ROWS:
+            raise BusinessRuleError(
+                "TOO_MANY_ROWS",
+                f"Too many rows to import (maximum {MAX_BILL_ROWS} rows per upload).",
+                status_code=400,
+            )
         from apps.inventory.services import apply_bill_file_rows
 
         result = apply_bill_file_rows(

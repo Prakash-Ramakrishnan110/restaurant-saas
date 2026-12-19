@@ -18,7 +18,7 @@ SECRET_KEY = env.str(
 DEBUG = env.bool("DEBUG", default=False)
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
-    default=["*", ".railway.app", ".up.railway.app", "localhost", "127.0.0.1", "0.0.0.0"],
+    default=[".railway.app", ".up.railway.app", "localhost", "127.0.0.1", "0.0.0.0"],
 )
 
 # Application definition
@@ -349,6 +349,58 @@ WHATSAPP_DAILY_CLOSING_TEMPLATE_NAME = env.str(
 )
 WHATSAPP_API_VERSION = env.str("WHATSAPP_API_VERSION", default="v22.0")
 GEMINI_API_KEY = env.str("GEMINI_API_KEY", default="")
+
+# Cloudflare Turnstile CAPTCHA (stays off when secret key is empty)
+TURNSTILE_SECRET_KEY = env.str("TURNSTILE_SECRET_KEY", default="")
+
+# Content Security Policy toggle (enforced by default; set CSP_REPORT_ONLY=true to roll back)
+CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
+
+# Optional Cloudflare R2 / S3 media storage (falls back to local MEDIA_ROOT when unset)
+R2_BUCKET_NAME = env.str("R2_BUCKET_NAME", default="") or env.str(
+    "AWS_STORAGE_BUCKET_NAME", default=""
+)
+if R2_BUCKET_NAME:
+    AWS_STORAGE_BUCKET_NAME = R2_BUCKET_NAME
+    AWS_ACCESS_KEY_ID = env.str("R2_ACCESS_KEY_ID", default="") or env.str(
+        "AWS_ACCESS_KEY_ID", default=""
+    )
+    AWS_SECRET_ACCESS_KEY = env.str("R2_SECRET_ACCESS_KEY", default="") or env.str(
+        "AWS_SECRET_ACCESS_KEY", default=""
+    )
+    AWS_S3_ENDPOINT_URL = env.str("R2_ENDPOINT_URL", default="") or env.str(
+        "AWS_S3_ENDPOINT_URL", default=""
+    )
+    AWS_S3_CUSTOM_DOMAIN = env.str("R2_CUSTOM_DOMAIN", default="") or env.str(
+        "AWS_S3_CUSTOM_DOMAIN", default=""
+    )
+    AWS_S3_REGION_NAME = env.str("AWS_S3_REGION_NAME", default="auto")
+    AWS_S3_FILE_OVERWRITE = False
+    AWS_DEFAULT_ACL = None
+    AWS_QUERYSTRING_AUTH = False
+    STORAGES = {
+        "default": {"BACKEND": "storages.backends.s3.S3Storage"},
+        "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+    }
+    if AWS_S3_CUSTOM_DOMAIN:
+        MEDIA_URL = f"https://{AWS_S3_CUSTOM_DOMAIN.rstrip('/')}/"
+
+# Optional Sentry Error Monitoring (stays off when SENTRY_DSN is empty)
+SENTRY_DSN = env.str("SENTRY_DSN", default="")
+if SENTRY_DSN:
+    try:
+        import sentry_sdk
+        from sentry_sdk.integrations.django import DjangoIntegration
+
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            integrations=[DjangoIntegration()],
+            environment=env.str("SENTRY_ENVIRONMENT", default="production"),
+            traces_sample_rate=env.float("SENTRY_TRACES_SAMPLE_RATE", default=0.1),
+            send_default_pii=False,
+        )
+    except ImportError:
+        pass
 
 # drf-spectacular settings
 SPECTACULAR_SETTINGS = {

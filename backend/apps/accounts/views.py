@@ -67,6 +67,26 @@ class LoginView(APIView):
         serializer = LoginRequestSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
+        from apps.core.turnstile import verify_turnstile_token
+
+        client_ip = (
+            request.META.get("HTTP_X_FORWARDED_FOR", "").split(",")[0].strip()
+            or request.META.get("REMOTE_ADDR", "")
+        )
+        if not verify_turnstile_token(
+            serializer.validated_data.get("turnstile_token"), remote_ip=client_ip or None
+        ):
+            return Response(
+                {
+                    "error": {
+                        "code": "CAPTCHA_FAILED",
+                        "message": "Security check failed. Please refresh and try again.",
+                        "details": {},
+                    }
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         user, refresh = authenticate_and_login_user(
             email=serializer.validated_data["email"],
             password=serializer.validated_data["password"],

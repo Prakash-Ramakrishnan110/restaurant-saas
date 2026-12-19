@@ -1,14 +1,20 @@
+from django.core.exceptions import ImproperlyConfigured
+
 from .base import *  # noqa: F403
-from .base import env
+from .base import SECRET_KEY, env
 
 DEBUG = False
+
+if not SECRET_KEY or SECRET_KEY.startswith("django-insecure-default-dev-key"):
+    raise ImproperlyConfigured(
+        "SECRET_KEY must be set to a strong, unique value in production."
+    )
 
 ALLOWED_HOSTS = env.list(
     "ALLOWED_HOSTS",
     default=[
         "servemyfood.fusionengine.in",
         "servemyfood.up.railway.app",
-        ".up.railway.app",
         "api.servemyfood.in",
         "localhost",
     ],

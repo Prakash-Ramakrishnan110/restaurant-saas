@@ -11,6 +11,9 @@ User = get_user_model()
 class LoginRequestSerializer(serializers.Serializer):
     email = serializers.EmailField()
     password = serializers.CharField(write_only=True, style={"input_type": "password"})
+    turnstile_token = serializers.CharField(
+        required=False, allow_blank=True, allow_null=True, write_only=True
+    )
 
 
 class UserSerializer(serializers.ModelSerializer):
