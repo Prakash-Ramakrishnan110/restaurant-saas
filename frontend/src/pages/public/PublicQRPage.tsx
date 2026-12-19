@@ -935,9 +935,17 @@ export const PublicQRPage: React.FC = () => {
   };
 
   const formatTargetBadge = (data: PublicQRMenuResponse) => {
-    if (data.target_type === "ROOM") return copy.roomLabel(data.target_label);
-    if (data.target_type === "COUNTER") return copy.counterLabel(data.target_label);
-    return copy.tableLabel(data.target_label);
+    const raw = (data.target_label || "").trim();
+    if (data.target_type === "ROOM") {
+      const cleaned = raw.replace(/^room\s*(?:no\.?|number|#|:)?\s*/i, "").trim();
+      return copy.roomLabel(cleaned || raw);
+    }
+    if (data.target_type === "COUNTER") {
+      const cleaned = raw.replace(/^counter\s*(?:no\.?|number|#|:)?\s*/i, "").trim();
+      return copy.counterLabel(cleaned || raw);
+    }
+    const cleaned = raw.replace(/^table\s*(?:no\.?|number|#|:)?\s*/i, "").trim();
+    return copy.tableLabel(cleaned || raw);
   };
 
   const formatGroupRule = (minSelect: number, maxSelect: number) => {
@@ -1055,11 +1063,13 @@ export const PublicQRPage: React.FC = () => {
         <div className="max-w-lg mx-auto flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
             {menu.logo_url ? (
-              <img
-                src={menu.logo_url}
-                alt={menu.display_name}
-                className="w-11 h-11 rounded-xl object-cover bg-white shrink-0"
-              />
+              <div className="h-11 min-w-[44px] max-w-[112px] rounded-xl bg-white px-1.5 py-1 flex items-center justify-center shrink-0 overflow-hidden shadow-xs">
+                <img
+                  src={menu.logo_url}
+                  alt={menu.display_name}
+                  className="max-h-full max-w-full w-auto h-auto object-contain"
+                />
+              </div>
             ) : (
               <div
                 className="w-11 h-11 rounded-xl flex items-center justify-center font-extrabold text-sm shrink-0"

@@ -762,7 +762,7 @@ export const PublicOrderTrackerPage: React.FC = () => {
                             <img
                               src={receipt.logo_url}
                               alt={receipt.display_name || "Restaurant logo"}
-                              className="w-10 h-10 rounded-md object-cover bg-white mx-auto"
+                              className="h-12 w-auto max-w-[160px] rounded-md object-contain bg-white p-0.5 mx-auto"
                               onError={(e) => {
                                 e.currentTarget.style.display = "none";
                               }}

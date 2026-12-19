@@ -180,7 +180,7 @@ export const PublicStampCardPage: React.FC = () => {
             <img
               src={program.logo_url}
               alt={program.tenant_name}
-              className="w-14 h-14 rounded-2xl object-cover mx-auto border-2 border-white/20 bg-white"
+              className="h-14 w-auto min-w-[56px] max-w-[180px] rounded-2xl object-contain p-1.5 mx-auto border-2 border-white/20 bg-white"
             />
           ) : (
             <div className="w-14 h-14 rounded-2xl bg-[#FF6A00] text-[#0B1F3B] flex items-center justify-center mx-auto font-black text-xl">
