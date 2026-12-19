@@ -295,9 +295,7 @@ export const LoginPage: React.FC = () => {
 
         {/* Footer Meta */}
         <div className="relative z-10 flex items-center justify-between text-xs text-gray-600 dark:text-gray-400 font-sans">
-          <span>
-            ServeMyFood {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "dev"}
-          </span>
+          <span>ServeMyFood</span>
           <span>© 2026 {t("brand.company")}</span>
         </div>
       </div>
@@ -458,21 +456,7 @@ export const LoginPage: React.FC = () => {
           </Card>
         </div>
 
-        {/* Footer links */}
-        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-          <a
-            href={import.meta.env.VITE_MARKETING_URL || "/"}
-            className="hover:text-foreground underline font-medium"
-          >
-            ← Back to website
-          </a>
-          <a href="/dev/brand" className="hover:text-foreground underline">
-            {t("nav.devBrand")}
-          </a>
-          <a href="/dev/design-system" className="hover:text-foreground underline">
-            {t("nav.devComponents")}
-          </a>
-        </div>
+        <div />
       </div>
     </div>
   );

@@ -1258,8 +1258,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({ children }) 
                       </span>
                     </div>
                     <div className="text-xs text-muted-foreground/80 mt-1 font-mono">
-                      ServeMyFood{" "}
-                      {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "v0.8.0"}
+                      ServeMyFood
                     </div>
                   </div>
                 )}
