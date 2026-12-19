@@ -249,7 +249,7 @@ def send_whatsapp_bill_receipt(
                         (restaurant_name or "ServeMyFood")[:60],
                         str(invoice_number)[:40],
                         str(amount_rupees)[:20],
-                        (review_url or "Thank you for visiting!")[:200],
+                        (ebill_url or review_url or "Thank you for visiting!")[:200],
                     ],
                 )
                 result["pdf_attached"] = True
