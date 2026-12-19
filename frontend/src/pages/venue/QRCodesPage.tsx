@@ -60,6 +60,12 @@ import {
   StandeeTemplateKey,
   StandeePrintSize,
 } from "../../lib/qrStandeeGenerator";
+import {
+  LogoShape,
+  loadLogoDisplayPrefs,
+  saveLogoDisplayPrefs,
+  logoShapeClass,
+} from "../../utils/logoPrefs";
 import { useTranslation } from "react-i18next";
 
 interface QRCodeItem {
@@ -107,9 +113,10 @@ const ClientQRCodeCanvas: React.FC<{
   value: string;
   size: number;
   logoUrl?: string | null;
+  logoShape?: LogoShape;
   className?: string;
   darkColor?: string;
-}> = ({ value, size, logoUrl, className, darkColor = "#0B1F3B" }) => {
+}> = ({ value, size, logoUrl, logoShape = "original", className, darkColor = "#0B1F3B" }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -133,19 +140,53 @@ const ClientQRCodeCanvas: React.FC<{
         img.crossOrigin = "anonymous";
         img.src = logoUrl;
         img.onload = () => {
-          // B1: Logo overlay 20% max width
-          const logoSize = Math.floor(size * 0.2);
+          // B1: Logo overlay 19% max width
+          const logoSize = Math.floor(size * 0.19);
           const center = Math.floor((size - logoSize) / 2);
           const pad = 3;
+          ctx.save();
           ctx.fillStyle = "#FFFFFF";
           ctx.beginPath();
-          ctx.arc(center + logoSize / 2, center + logoSize / 2, logoSize / 2 + pad, 0, Math.PI * 2);
+          if (logoShape === "circle") {
+            ctx.arc(center + logoSize / 2, center + logoSize / 2, logoSize / 2 + pad, 0, Math.PI * 2);
+          } else {
+            const r = logoShape === "rounded" ? 6 : 3;
+            const x = center - pad;
+            const y = center - pad;
+            const w = logoSize + pad * 2;
+            const h = logoSize + pad * 2;
+            ctx.moveTo(x + r, y);
+            ctx.lineTo(x + w - r, y);
+            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+            ctx.lineTo(x + w, y + h - r);
+            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+            ctx.lineTo(x + r, y + h);
+            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+            ctx.lineTo(x, y + r);
+            ctx.quadraticCurveTo(x, y, x + r, y);
+            ctx.closePath();
+          }
           ctx.fill();
-          ctx.drawImage(img, center, center, logoSize, logoSize);
+          ctx.clip();
+          const aspect = img.width / Math.max(1, img.height);
+          let drawW = logoSize;
+          let drawH = logoSize / aspect;
+          if (drawH > logoSize) {
+            drawH = logoSize;
+            drawW = drawH * aspect;
+          }
+          ctx.drawImage(
+            img,
+            center + (logoSize - drawW) / 2,
+            center + (logoSize - drawH) / 2,
+            drawW,
+            drawH
+          );
+          ctx.restore();
         };
       }
     });
-  }, [value, size, logoUrl, darkColor]);
+  }, [value, size, logoUrl, logoShape, darkColor]);
 
   return (
     <canvas
@@ -253,6 +294,22 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
   const [previewPrintSize, setPreviewPrintSize] = useState<StandeePrintSize>("4x6");
   const [previewInstruction, setPreviewInstruction] = useState("");
   const [logoLoadError, setLogoLoadError] = useState(false);
+  const initialLogoPrefs = loadLogoDisplayPrefs();
+  const [previewLogoShape, setPreviewLogoShape] = useState<LogoShape>(initialLogoPrefs.shape);
+  const [previewLogoSizePx, setPreviewLogoSizePx] = useState<number>(initialLogoPrefs.sizePx);
+  const [previewWifiName, setPreviewWifiName] = useState("");
+  const [previewWifiPassword, setPreviewWifiPassword] = useState("");
+
+  const handlePreviewLogoShapeChange = (next: LogoShape) => {
+    setPreviewLogoShape(next);
+    saveLogoDisplayPrefs({ shape: next, sizePx: previewLogoSizePx });
+  };
+
+  const handlePreviewLogoSizeChange = (next: number) => {
+    const clamped = Math.min(140, Math.max(40, Math.round(next)));
+    setPreviewLogoSizePx(clamped);
+    saveLogoDisplayPrefs({ shape: previewLogoShape, sizePx: clamped });
+  };
 
   // Print Sheet Modal State
   const [printModalOpen, setPrintModalOpen] = useState(false);
@@ -517,8 +574,13 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
       )
     );
     setPreviewInstruction("");
+    const latestPrefs = loadLogoDisplayPrefs();
+    setPreviewLogoShape(latestPrefs.shape);
+    setPreviewLogoSizePx(latestPrefs.sizePx);
     setPreviewTableName(identity.tableName);
-    const numOnly = details.label.replace(/^(T|Room\s*|Table\s*|Counter\s*)/i, "");
+    const numOnly = details.label
+      .replace(/^table\s*(?:no\.?|number|#|:)?\s*/i, "")
+      .replace(/^(T|Room\s*|Counter\s*)/i, "");
     setPreviewTableNumber(numOnly || details.label);
     setPreviewTarget(target);
   };
@@ -533,6 +595,10 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
       templateKey?: StandeeTemplateKey;
       printSize?: StandeePrintSize;
       customInstruction?: string;
+      logoShape?: LogoShape;
+      logoSizePx?: number;
+      wifiName?: string;
+      wifiPassword?: string;
     }
   ) => {
     setActionLoading(true);
@@ -554,6 +620,10 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
         templateKey: customOptions?.templateKey || previewTemplate,
         printSize: customOptions?.printSize || previewPrintSize,
         customInstruction: customOptions?.customInstruction ?? previewInstruction,
+        logoShape: customOptions?.logoShape || previewLogoShape,
+        logoSizePx: customOptions?.logoSizePx || previewLogoSizePx,
+        wifiName: customOptions?.wifiName ?? previewWifiName,
+        wifiPassword: customOptions?.wifiPassword ?? previewWifiPassword,
       };
 
       const identity = resolveTableIdentity(standeeOpts);
@@ -1081,14 +1151,31 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                     <div className="pt-4 px-4 pb-2.5 flex flex-col items-center">
                       {showImgLogo && logoUrl ? (
                         <div
-                          className="w-16 h-16 rounded-full bg-white p-1.5 flex items-center justify-center mb-2 shadow-sm overflow-hidden"
-                          style={{ border: `2px solid ${theme.accentHex}` }}
+                          className={`bg-white flex items-center justify-center mb-2 overflow-hidden ${logoShapeClass(
+                            previewLogoShape
+                          )} ${
+                            previewLogoShape === "original"
+                              ? ""
+                              : "p-1.5 shadow-sm"
+                          }`}
+                          style={
+                            previewLogoShape === "original"
+                              ? {
+                                  height: `${Math.round(previewLogoSizePx * 0.65)}px`,
+                                  maxWidth: "100%",
+                                }
+                              : {
+                                  width: `${Math.round(previewLogoSizePx * 0.65)}px`,
+                                  height: `${Math.round(previewLogoSizePx * 0.65)}px`,
+                                  border: `2px solid ${theme.accentHex}`,
+                                }
+                          }
                         >
                           <img
                             src={logoUrl}
                             alt={`${businessName} logo`}
                             onError={() => setLogoLoadError(true)}
-                            className="w-full h-full object-contain"
+                            className="max-w-full max-h-full object-contain"
                           />
                         </div>
                       ) : (
@@ -1151,13 +1238,14 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                       >
                         <ClientQRCodeCanvas
                           value={pUrl}
-                          size={160}
+                          size={172}
                           logoUrl={showImgLogo ? logoUrl : null}
+                          logoShape={previewLogoShape}
                           darkColor={theme.qrDarkHex}
                         />
                       </div>
                       <p
-                        className="text-xs font-extrabold tracking-tight"
+                        className="text-sm font-black tracking-tight"
                         style={{ color: theme.titleHex }}
                       >
                         {activeInstruction}
@@ -1172,6 +1260,31 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                       ) : (
                         <p className="text-[10px] mt-0.5" style={{ color: theme.subtitleHex }}>
                           Point your phone camera at the QR code
+                        </p>
+                      )}
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                        {["1. Scan QR", "2. Order", "3. Enjoy"].map((step) => (
+                          <span
+                            key={step}
+                            className="px-2 py-0.5 rounded-full text-[9px] font-bold"
+                            style={{
+                              backgroundColor: theme.pillBgHex,
+                              color: theme.pillTextHex,
+                            }}
+                          >
+                            {step}
+                          </span>
+                        ))}
+                      </div>
+                      {previewWifiName.trim() && (
+                        <p
+                          className="text-[9.5px] font-bold mt-1.5"
+                          style={{ color: theme.subtitleHex }}
+                        >
+                          Free Wi-Fi: {previewWifiName.trim()}
+                          {previewWifiPassword.trim()
+                            ? ` • ${previewWifiPassword.trim()}`
+                            : ""}
                         </p>
                       )}
                     </div>
@@ -1281,6 +1394,75 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
                       />
                     </div>
+
+                    <div className="col-span-2 pt-2 border-t border-border/60">
+                      <label className="font-bold text-foreground block mb-1">Logo Shape</label>
+                      <div className="flex flex-wrap gap-1.5">
+                        {(
+                          [
+                            { id: "original" as const, label: "Original / Fit" },
+                            { id: "rounded" as const, label: "Rounded Box" },
+                            { id: "circle" as const, label: "Circle" },
+                          ]
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handlePreviewLogoShapeChange(opt.id)}
+                            className={`px-2.5 py-1 rounded-md font-semibold border transition-colors ${
+                              previewLogoShape === opt.id
+                                ? "bg-[#FF6A00] text-navy border-[#FF6A00]"
+                                : "bg-card text-muted-foreground border-border hover:text-foreground"
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    <div className="col-span-2">
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="font-bold text-foreground">Logo Size</label>
+                        <span className="font-mono font-bold text-primary">
+                          {previewLogoSizePx} px
+                        </span>
+                      </div>
+                      <input
+                        type="range"
+                        min={40}
+                        max={140}
+                        step={2}
+                        value={previewLogoSizePx}
+                        onChange={(e) => handlePreviewLogoSizeChange(Number(e.target.value))}
+                        className="w-full accent-[#FF6A00] cursor-pointer"
+                      />
+                    </div>
+
+                    <div>
+                      <label className="font-bold text-foreground block mb-1">
+                        Wi-Fi Name (Optional)
+                      </label>
+                      <input
+                        type="text"
+                        value={previewWifiName}
+                        onChange={(e) => setPreviewWifiName(e.target.value)}
+                        placeholder="e.g. Guest_WiFi"
+                        className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
+                      />
+                    </div>
+                    <div>
+                      <label className="font-bold text-foreground block mb-1">
+                        Wi-Fi Password
+                      </label>
+                      <input
+                        type="text"
+                        value={previewWifiPassword}
+                        onChange={(e) => setPreviewWifiPassword(e.target.value)}
+                        placeholder="Optional"
+                        className="w-full px-2.5 py-1.5 rounded-md border border-input bg-card text-foreground font-medium"
+                      />
+                    </div>
                   </div>
 
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-2 w-full">
@@ -1292,6 +1474,10 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                           templateKey: previewTemplate,
                           printSize: previewPrintSize,
                           customInstruction: previewInstruction,
+                          logoShape: previewLogoShape,
+                          logoSizePx: previewLogoSizePx,
+                          wifiName: previewWifiName,
+                          wifiPassword: previewWifiPassword,
                         })
                       }
                       disabled={actionLoading}
@@ -1309,6 +1495,10 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                           templateKey: previewTemplate,
                           printSize: previewPrintSize,
                           customInstruction: previewInstruction,
+                          logoShape: previewLogoShape,
+                          logoSizePx: previewLogoSizePx,
+                          wifiName: previewWifiName,
+                          wifiPassword: previewWifiPassword,
                         })
                       }
                       disabled={actionLoading}

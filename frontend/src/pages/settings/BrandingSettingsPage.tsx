@@ -33,6 +33,12 @@ import { evaluateBrandColor, isValidGSTIN, ColorContrastCheck } from "../../lib/
 import { useTranslation } from "react-i18next";
 import { QRCodesPage } from "../venue/QRCodesPage";
 import { SocialLinksBar } from "../../components/public/SocialLinksBar";
+import {
+  LogoShape,
+  loadLogoDisplayPrefs,
+  saveLogoDisplayPrefs,
+  logoShapeClass,
+} from "../../utils/logoPrefs";
 
 interface BusinessSettingsData {
   legal_name?: string;
@@ -128,6 +134,20 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [logo128Url, setLogo128Url] = useState<string | null>(null);
   const [logoLoadError, setLogoLoadError] = useState(false);
   const [tenantName, setTenantName] = useState("ServeMyFood Venue");
+  const initialLogoPrefs = loadLogoDisplayPrefs();
+  const [logoShape, setLogoShape] = useState<LogoShape>(initialLogoPrefs.shape);
+  const [logoSizePx, setLogoSizePx] = useState<number>(initialLogoPrefs.sizePx);
+
+  const handleLogoShapeChange = (next: LogoShape) => {
+    setLogoShape(next);
+    saveLogoDisplayPrefs({ shape: next, sizePx: logoSizePx });
+  };
+
+  const handleLogoSizeChange = (next: number) => {
+    const clamped = Math.min(140, Math.max(40, Math.round(next)));
+    setLogoSizePx(clamped);
+    saveLogoDisplayPrefs({ shape: logoShape, sizePx: clamped });
+  };
 
   const resolveLogoUrl = (url: string | null | undefined): string | null => {
     if (!url) return null;
@@ -649,6 +669,62 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                     {logoError && (
                       <p className="text-xs text-destructive font-medium">{logoError}</p>
                     )}
+                  </div>
+                </div>
+
+                {/* Logo Shape & Live Size Controls */}
+                <div className="pt-4 border-t border-border/70 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div className="space-y-2">
+                    <label className="text-xs font-semibold text-foreground block">
+                      Logo Shape (QR &amp; Standee)
+                    </label>
+                    <div className="flex flex-wrap gap-2">
+                      {(
+                        [
+                          { id: "original" as const, label: "Original / Fit" },
+                          { id: "rounded" as const, label: "Rounded Box" },
+                          { id: "circle" as const, label: "Circle" },
+                        ]
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => handleLogoShapeChange(opt.id)}
+                          className={`px-3 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                            logoShape === opt.id
+                              ? "bg-[#FF6A00] text-navy border-[#FF6A00]"
+                              : "bg-background text-muted-foreground border-border hover:text-foreground"
+                          }`}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <label className="text-xs font-semibold text-foreground">
+                        Logo Size (Live Preview)
+                      </label>
+                      <span className="text-xs font-mono font-bold text-primary">
+                        {logoSizePx} px
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={40}
+                      max={140}
+                      step={2}
+                      value={logoSizePx}
+                      onChange={(e) => handleLogoSizeChange(Number(e.target.value))}
+                      className="w-full accent-[#FF6A00] cursor-pointer"
+                    />
+                    <div className="flex justify-between text-[10px] text-muted-foreground">
+                      <span>Small (40px)</span>
+                      <span>Default (88px)</span>
+                      <span>Large (140px)</span>
+                    </div>
                   </div>
                 </div>
               </CardContent>
@@ -1236,7 +1312,26 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                   >
                     <div className="p-4 border-b border-slate-100 flex flex-col items-center">
                       {logoUrl && !logoLoadError ? (
-                        <div className="w-12 h-12 rounded-lg bg-white p-1 border border-slate-100 shadow-sm flex items-center justify-center mb-2">
+                        <div
+                          className={`bg-white flex items-center justify-center overflow-hidden mb-2 ${logoShapeClass(
+                            logoShape
+                          )} ${
+                            logoShape === "original"
+                              ? ""
+                              : "p-1 border border-slate-200 shadow-sm"
+                          }`}
+                          style={
+                            logoShape === "original"
+                              ? {
+                                  height: `${Math.round(logoSizePx * 0.65)}px`,
+                                  maxWidth: "100%",
+                                }
+                              : {
+                                  width: `${Math.round(logoSizePx * 0.65)}px`,
+                                  height: `${Math.round(logoSizePx * 0.65)}px`,
+                                }
+                          }
+                        >
                           <img
                             src={resolveLogoUrl(logo128Url || logoUrl) || ""}
                             alt="Logo Preview"
