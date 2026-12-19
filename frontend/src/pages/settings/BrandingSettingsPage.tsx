@@ -46,6 +46,9 @@ interface BusinessSettingsData {
   happy_hour_days?: string[];
   review_qr_url?: string;
   review_qr_label?: string;
+  instagram_url?: string;
+  youtube_url?: string;
+  facebook_url?: string;
   next_visit_offer_enabled?: boolean;
   next_visit_offer_text?: string;
   next_visit_discount_percent?: number;
@@ -106,6 +109,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const [happyHourDays, setHappyHourDays] = useState<string[]>([]);
   const [reviewQrUrl, setReviewQrUrl] = useState("");
   const [reviewQrLabel, setReviewQrLabel] = useState("Scan to leave us a review");
+  const [instagramUrl, setInstagramUrl] = useState("");
+  const [youtubeUrl, setYoutubeUrl] = useState("");
+  const [facebookUrl, setFacebookUrl] = useState("");
   const [nextVisitOfferEnabled, setNextVisitOfferEnabled] = useState(true);
   const [nextVisitOfferText, setNextVisitOfferText] = useState("");
   const [nextVisitDiscountPercent, setNextVisitDiscountPercent] = useState("10");
@@ -168,6 +174,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         setHappyHourDays(Array.isArray(b.happy_hour_days) ? b.happy_hour_days : []);
         setReviewQrUrl(b.review_qr_url || "");
         setReviewQrLabel(b.review_qr_label || "Scan to leave us a review");
+        setInstagramUrl(b.instagram_url || "");
+        setYoutubeUrl(b.youtube_url || "");
+        setFacebookUrl(b.facebook_url || "");
         setNextVisitOfferEnabled(b.next_visit_offer_enabled !== false);
         setNextVisitOfferText(b.next_visit_offer_text || "");
         setNextVisitDiscountPercent(String(b.next_visit_discount_percent ?? 10));
@@ -308,6 +317,9 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         happy_hour_days: happyHourDays,
         review_qr_url: reviewQrUrl.trim(),
         review_qr_label: reviewQrLabel.trim() || "Scan to leave us a review",
+        instagram_url: instagramUrl.trim(),
+        youtube_url: youtubeUrl.trim(),
+        facebook_url: facebookUrl.trim(),
         next_visit_offer_enabled: nextVisitOfferEnabled,
         next_visit_offer_text: nextVisitOfferText.trim(),
         next_visit_discount_percent: Math.max(
@@ -962,6 +974,47 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                           className="min-h-[44px]"
                         />
                       </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Instagram Link (optional)
+                          </label>
+                          <Input
+                            type="url"
+                            value={instagramUrl}
+                            onChange={(e) => setInstagramUrl(e.target.value)}
+                            placeholder="https://instagram.com/..."
+                            className="min-h-[40px]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            YouTube Link (optional)
+                          </label>
+                          <Input
+                            type="url"
+                            value={youtubeUrl}
+                            onChange={(e) => setYoutubeUrl(e.target.value)}
+                            placeholder="https://youtube.com/@..."
+                            className="min-h-[40px]"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <label className="text-xs font-semibold text-foreground">
+                            Facebook Link (optional)
+                          </label>
+                          <Input
+                            type="url"
+                            value={facebookUrl}
+                            onChange={(e) => setFacebookUrl(e.target.value)}
+                            placeholder="https://facebook.com/..."
+                            className="min-h-[40px]"
+                          />
+                        </div>
+                      </div>
+                      <p className="text-[11px] text-muted-foreground">
+                        Only the links you fill in will appear on your WhatsApp digital eBill and customer order tracker.
+                      </p>
                     </div>
                     {reviewQrPreview && (
                       <div className="flex flex-col items-center p-2 rounded-lg border bg-white text-black shrink-0">

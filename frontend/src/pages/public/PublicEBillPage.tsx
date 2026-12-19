@@ -2,6 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CheckCircle2, Printer, Star, Receipt } from "lucide-react";
 import { formatRupees } from "../../utils/currency";
+import { SocialLinksBar } from "../../components/public/SocialLinksBar";
 
 interface EBillPayload {
   id: string;
@@ -15,6 +16,9 @@ interface EBillPayload {
   gstin: string;
   logo_url: string;
   google_review_url: string;
+  instagram_url?: string;
+  youtube_url?: string;
+  facebook_url?: string;
   table_label: string;
   payment_method: string;
   is_settled: boolean;
@@ -206,6 +210,13 @@ export const PublicEBillPage: React.FC = () => {
             </a>
           )}
         </div>
+
+        {/* Social Media Links (only shown if owner configured them) */}
+        <SocialLinksBar
+          instagramUrl={bill.instagram_url}
+          youtubeUrl={bill.youtube_url}
+          facebookUrl={bill.facebook_url}
+        />
 
         <p className="text-center text-[11px] text-slate-400 print:hidden">
           Powered by ServeMyFood

@@ -178,6 +178,9 @@ class BusinessSettings(TenantOwnedModel):
         blank=True,
         default="Scan to leave us a review",
     )
+    instagram_url = models.URLField(max_length=500, blank=True, default="")
+    youtube_url = models.URLField(max_length=500, blank=True, default="")
+    facebook_url = models.URLField(max_length=500, blank=True, default="")
     invoice_prefix = models.CharField(max_length=20, default="INV-")
     logo_url = models.CharField(max_length=500, blank=True, default="")
     logo_128_url = models.CharField(max_length=500, blank=True, default="")

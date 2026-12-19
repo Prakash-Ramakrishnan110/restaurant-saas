@@ -357,6 +357,9 @@ def update_business_profile(
         "ac_charge_value": str(settings.ac_charge_value),
         "review_qr_url": settings.review_qr_url,
         "review_qr_label": settings.review_qr_label,
+        "instagram_url": settings.instagram_url,
+        "youtube_url": settings.youtube_url,
+        "facebook_url": settings.facebook_url,
     }
 
     # Settings fields can be passed directly or under business_settings
@@ -382,6 +385,9 @@ def update_business_profile(
         "ac_charge_value",
         "review_qr_url",
         "review_qr_label",
+        "instagram_url",
+        "youtube_url",
+        "facebook_url",
         "happy_hour_enabled",
         "happy_hour_label",
         "happy_hour_discount_percent",
@@ -433,6 +439,9 @@ def update_business_profile(
         "ac_charge_value": str(settings.ac_charge_value),
         "review_qr_url": settings.review_qr_url,
         "review_qr_label": settings.review_qr_label,
+        "instagram_url": settings.instagram_url,
+        "youtube_url": settings.youtube_url,
+        "facebook_url": settings.facebook_url,
     }
 
     log_audit_event(

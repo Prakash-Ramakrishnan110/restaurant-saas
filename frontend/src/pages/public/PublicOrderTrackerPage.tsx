@@ -36,6 +36,7 @@ import { playReadyAlert } from "../../utils/soundAlerts";
 import { soundEngine } from "../../sound/engine";
 import { CustomerWaitHub } from "../../components/public/CustomerWaitHub";
 import { StampLottiePlayer } from "../../components/public/StampLottiePlayer";
+import { SocialLinksBar } from "../../components/public/SocialLinksBar";
 import { getPublicQrCopy, CustomerLang, getCustomerInitialLang } from "./publicQrStrings";
 
 const TERMINAL_STATUSES = new Set(["BILLED", "COMPLETED", "CANCELLED"]);
@@ -1436,6 +1437,13 @@ export const PublicOrderTrackerPage: React.FC = () => {
                 <ArrowLeft className="h-4 w-4" />
                 {copy.backToMenu}
               </Link>
+              <SocialLinksBar
+                instagramUrl={order.instagram_url}
+                youtubeUrl={order.youtube_url}
+                facebookUrl={order.facebook_url}
+                googleReviewUrl={order.google_review_url}
+                showGoogleReview
+              />
             </div>
           </>
         ) : null}

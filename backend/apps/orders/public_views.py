@@ -1012,11 +1012,16 @@ class PublicOrderTrackerView(APIView):
             ).count()
             estimated_wait_minutes = max(5, min(45, 5 + max(0, active_q - 1) * 4))
 
+        bs = getattr(order.branch.tenant, "business_settings", None)
         return Response(
             {
                 "display_name": display_name,
                 "logo_url": logo_url,
                 "branch_name": order.branch.name,
+                "google_review_url": (getattr(bs, "review_qr_url", "") or "").strip(),
+                "instagram_url": (getattr(bs, "instagram_url", "") or "").strip(),
+                "youtube_url": (getattr(bs, "youtube_url", "") or "").strip(),
+                "facebook_url": (getattr(bs, "facebook_url", "") or "").strip(),
                 "order_number": order.order_number,
                 "order_workflow": order.order_workflow,
                 "status": order.status,

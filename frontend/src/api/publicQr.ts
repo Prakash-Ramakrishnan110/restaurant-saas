@@ -199,6 +199,10 @@ export interface PublicOrderTrackerResponse {
   display_name?: string;
   logo_url?: string;
   branch_name?: string;
+  google_review_url?: string;
+  instagram_url?: string;
+  youtube_url?: string;
+  facebook_url?: string;
   order_number: string;
   order_workflow?: string;
   status: string;

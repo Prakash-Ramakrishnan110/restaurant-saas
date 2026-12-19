@@ -26,6 +26,9 @@ class BusinessSettingsSerializer(serializers.ModelSerializer):
             "ac_charge_value",
             "review_qr_url",
             "review_qr_label",
+            "instagram_url",
+            "youtube_url",
+            "facebook_url",
             "invoice_prefix",
             "logo_url",
             "logo_128_url",
@@ -154,6 +157,24 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
         required=False,
         allow_blank=True,
     )
+    instagram_url = serializers.URLField(
+        max_length=500,
+        source="business_settings.instagram_url",
+        required=False,
+        allow_blank=True,
+    )
+    youtube_url = serializers.URLField(
+        max_length=500,
+        source="business_settings.youtube_url",
+        required=False,
+        allow_blank=True,
+    )
+    facebook_url = serializers.URLField(
+        max_length=500,
+        source="business_settings.facebook_url",
+        required=False,
+        allow_blank=True,
+    )
     happy_hour_enabled = serializers.BooleanField(
         source="business_settings.happy_hour_enabled", required=False
     )
@@ -226,6 +247,9 @@ class BusinessProfileSerializer(serializers.ModelSerializer):
             "ac_charge_value",
             "review_qr_url",
             "review_qr_label",
+            "instagram_url",
+            "youtube_url",
+            "facebook_url",
             "next_visit_offer_enabled",
             "next_visit_offer_text",
             "next_visit_discount_percent",
