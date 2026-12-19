@@ -36,7 +36,7 @@ class PublicEBillView(APIView):
 
     def get(self, request: Request, invoice_id: str) -> Response:
         invoice = (
-            BillInvoice.objects.filter(id=invoice_id)
+            BillInvoice.unscoped.filter(id=invoice_id)
             .select_related("tenant", "branch", "table_session__table", "customer")
             .first()
         )
@@ -102,7 +102,7 @@ def _find_latest_order_for_phone(digits: str) -> Order | None:
         return None
     tail10 = digits[-10:] if len(digits) >= 10 else digits
     return (
-        Order.objects.filter(guest_phone__endswith=tail10)
+        Order.unscoped.filter(guest_phone__endswith=tail10)
         .select_related("tenant", "branch")
         .order_by("-placed_at")
         .first()
@@ -198,7 +198,7 @@ class WhatsAppWebhookView(APIView):
         send_whatsapp_text(phone=from_phone, message=reply)
         order = _find_latest_order_for_phone(from_phone)
         if order:
-            OrderFeedback.objects.update_or_create(
+            OrderFeedback.unscoped.update_or_create(
                 order=order,
                 defaults={
                     "tenant": order.tenant,
@@ -215,7 +215,7 @@ class WhatsAppWebhookView(APIView):
         if not order:
             return
         cutoff = timezone.now() - timedelta(minutes=45)
-        fb = OrderFeedback.objects.filter(order=order, created_at__gte=cutoff).first()
+        fb = OrderFeedback.unscoped.filter(order=order, created_at__gte=cutoff).first()
         if fb and fb.food_rating <= 3:
             existing = (fb.comment or "").strip()
             fb.comment = f"{existing} | Guest note: {body_text[:400]}".strip(" |")
