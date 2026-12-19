@@ -640,14 +640,14 @@ export async function renderStandeeCardCanvas(
 
   // 6. Section / Table Name Pill Badge
   const tableNameText = `${identity.tableName.toUpperCase()}`;
-  ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   const nameWidth = ctx.measureText(tableNameText).width;
-  const pillWidth = Math.min(W - 100, Math.max(180, nameWidth + 44));
-  const pillHeight = 34;
+  const pillWidth = Math.min(W - 100, Math.max(196, nameWidth + 52));
+  const pillHeight = 38;
   const pillX = (W - pillWidth) / 2;
   const pillY = nameY + 52;
 
-  roundRect(ctx, pillX, pillY, pillWidth, pillHeight, 17);
+  roundRect(ctx, pillX, pillY, pillWidth, pillHeight, 19);
   ctx.fillStyle = theme.pillBgHex;
   ctx.fill();
   ctx.fillStyle = theme.pillTextHex;
@@ -747,29 +747,29 @@ export async function renderStandeeCardCanvas(
 
   if (isBilingual) {
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "bold 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(theme.defaultInstructionTa, W / 2, ctaBaseY + 40);
+    ctx.font = "bold 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(theme.defaultInstructionTa, W / 2, ctaBaseY + 42);
   } else {
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText("Point your phone camera at the QR code", W / 2, ctaBaseY + 40);
+    ctx.font = "600 24px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("Point your phone camera at the QR code", W / 2, ctaBaseY + 42);
   }
 
   // 3-step visual strip
   const steps = ["1. Scan QR", "2. Browse & Order", "3. Enjoy Fresh Food"];
-  const stripY = ctaBaseY + 72;
-  const stripW = 216;
-  const stripGap = 14;
+  const stripY = ctaBaseY + 76;
+  const stripW = 228;
+  const stripGap = 12;
   const totalStripW = steps.length * stripW + (steps.length - 1) * stripGap;
   const startStripX = (W - totalStripW) / 2;
-  ctx.font = "700 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "700 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   steps.forEach((stepLabel, idx) => {
     const sx = startStripX + idx * (stripW + stripGap);
-    roundRect(ctx, sx, stripY, stripW, 40, 20);
+    roundRect(ctx, sx, stripY, stripW, 44, 22);
     ctx.fillStyle = theme.pillBgHex;
     ctx.fill();
     ctx.fillStyle = theme.pillTextHex;
-    ctx.fillText(stepLabel, sx + stripW / 2, stripY + 20);
+    ctx.fillText(stepLabel, sx + stripW / 2, stripY + 22);
   });
 
   if (hasWifi) {
@@ -777,8 +777,8 @@ export async function renderStandeeCardCanvas(
       ? `Free Wi-Fi: ${wifiName}  •  Password: ${wifiPassword}`
       : `Free Wi-Fi: ${wifiName}`;
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "700 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(wifiText, W / 2, stripY + 66);
+    ctx.font = "700 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(wifiText, W / 2, stripY + 70);
   }
   ctx.restore();
 
