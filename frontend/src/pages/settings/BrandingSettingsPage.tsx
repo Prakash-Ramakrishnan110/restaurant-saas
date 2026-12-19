@@ -10,11 +10,13 @@ import {
   Palette,
   FileText,
   Sparkles,
-  Instagram,
-  Youtube,
-  Facebook,
-  Star,
 } from "lucide-react";
+import {
+  FacebookBrandIcon,
+  GoogleBrandIcon,
+  InstagramBrandIcon,
+  YouTubeBrandIcon,
+} from "../../components/public/BrandSocialIcons";
 import { PageHeader } from "../../components/app/PageHeader";
 import {
   Card,
@@ -464,9 +466,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
                   <div className="sm:col-span-2 space-y-1.5">
                     <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] inline-flex items-center justify-center">
-                        <Star className="w-3.5 h-3.5" />
-                      </span>
+                      <GoogleBrandIcon className="w-5 h-5 shrink-0" />
                       Google Review Link
                     </label>
                     <Input
@@ -494,9 +494,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                 <div className="border-t border-border/60 pt-4 space-y-3.5">
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-pink-500/15 text-pink-600 inline-flex items-center justify-center">
-                        <Instagram className="w-3.5 h-3.5" />
-                      </span>
+                      <InstagramBrandIcon className="w-5 h-5 shrink-0" />
                       Instagram Link
                     </label>
                     <Input
@@ -510,9 +508,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-red-500/15 text-red-600 inline-flex items-center justify-center">
-                        <Youtube className="w-3.5 h-3.5" />
-                      </span>
+                      <YouTubeBrandIcon className="w-5 h-5 shrink-0" />
                       YouTube Link
                     </label>
                     <Input
@@ -526,9 +522,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
 
                   <div className="space-y-1.5">
                     <label className="text-xs font-semibold text-foreground flex items-center gap-2">
-                      <span className="w-6 h-6 rounded-lg bg-blue-500/15 text-blue-600 inline-flex items-center justify-center">
-                        <Facebook className="w-3.5 h-3.5" />
-                      </span>
+                      <FacebookBrandIcon className="w-5 h-5 shrink-0" />
                       Facebook Link
                     </label>
                     <Input

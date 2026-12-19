@@ -43,7 +43,7 @@ class PublicEBillView(APIView):
         if not invoice:
             raise NotFound("eBill not found.")
 
-        biz = BusinessSettings.objects.filter(tenant=invoice.tenant).first()
+        biz = BusinessSettings.unscoped.filter(tenant=invoice.tenant).first()
         display_name = (
             (getattr(biz, "brand_name", "") or "").strip()
             or getattr(invoice.tenant, "name", None)
