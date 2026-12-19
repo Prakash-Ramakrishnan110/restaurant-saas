@@ -140,34 +140,9 @@ const ClientQRCodeCanvas: React.FC<{
         img.crossOrigin = "anonymous";
         img.src = logoUrl;
         img.onload = () => {
-          // B1: Logo overlay 19% max width
-          const logoSize = Math.floor(size * 0.19);
-          const center = Math.floor((size - logoSize) / 2);
+          // B1: Clean borderless white cutout for center logo (<= 20% width; no circle clipping)
+          const logoSize = Math.floor(size * 0.2);
           const pad = 3;
-          ctx.save();
-          ctx.fillStyle = "#FFFFFF";
-          ctx.beginPath();
-          if (logoShape === "circle") {
-            ctx.arc(center + logoSize / 2, center + logoSize / 2, logoSize / 2 + pad, 0, Math.PI * 2);
-          } else {
-            const r = logoShape === "rounded" ? 6 : 3;
-            const x = center - pad;
-            const y = center - pad;
-            const w = logoSize + pad * 2;
-            const h = logoSize + pad * 2;
-            ctx.moveTo(x + r, y);
-            ctx.lineTo(x + w - r, y);
-            ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-            ctx.lineTo(x + w, y + h - r);
-            ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-            ctx.lineTo(x + r, y + h);
-            ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-            ctx.lineTo(x, y + r);
-            ctx.quadraticCurveTo(x, y, x + r, y);
-            ctx.closePath();
-          }
-          ctx.fill();
-          ctx.clip();
           const aspect = img.width / Math.max(1, img.height);
           let drawW = logoSize;
           let drawH = logoSize / aspect;
@@ -175,13 +150,12 @@ const ClientQRCodeCanvas: React.FC<{
             drawH = logoSize;
             drawW = drawH * aspect;
           }
-          ctx.drawImage(
-            img,
-            center + (logoSize - drawW) / 2,
-            center + (logoSize - drawH) / 2,
-            drawW,
-            drawH
-          );
+          const x = Math.floor((size - drawW) / 2);
+          const y = Math.floor((size - drawH) / 2);
+          ctx.save();
+          ctx.fillStyle = "#FFFFFF";
+          ctx.fillRect(x - pad, y - pad, drawW + pad * 2, drawH + pad * 2);
+          ctx.drawImage(img, x, y, drawW, drawH);
           ctx.restore();
         };
       }
@@ -1190,13 +1164,13 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         </div>
                       )}
                       <h4
-                        className="font-extrabold text-sm tracking-tight uppercase"
+                        className="font-extrabold text-base tracking-tight uppercase"
                         style={{ color: theme.titleHex }}
                       >
                         {businessName}
                       </h4>
                       <div
-                        className="text-[10px] font-extrabold tracking-widest uppercase mt-0.5"
+                        className="text-[11px] font-extrabold tracking-widest uppercase mt-0.5"
                         style={{ color: theme.accentHex }}
                       >
                         {theme.categoryBadge}
@@ -1204,7 +1178,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
 
                       {/* Section / Table Name Pill Badge */}
                       <div
-                        className="mt-1.5 inline-block px-3 py-0.5 rounded-full text-[10px] font-bold tracking-wide uppercase"
+                        className="mt-1.5 inline-block px-3.5 py-0.5 rounded-full text-[11px] font-bold tracking-wide uppercase"
                         style={{
                           backgroundColor: theme.pillBgHex,
                           color: theme.pillTextHex,
@@ -1215,7 +1189,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
 
                       {/* Prominent Table / Room / Counter Number Heading */}
                       <div
-                        className="mt-1 text-base font-black tracking-tight"
+                        className="mt-1 text-lg font-black tracking-tight"
                         style={{ color: theme.titleHex }}
                       >
                         {identity.numberHeading}
@@ -1223,7 +1197,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
 
                       {sheetLanguage === "EN_TA" && (
                         <p
-                          className="text-[10px] font-semibold mt-0.5"
+                          className="text-[11px] font-semibold mt-0.5"
                           style={{ color: theme.subtitleHex }}
                         >
                           {identity.tamilHeading}
@@ -1245,28 +1219,28 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         />
                       </div>
                       <p
-                        className="text-sm font-black tracking-tight"
+                        className="text-[15px] font-black tracking-tight"
                         style={{ color: theme.titleHex }}
                       >
                         {activeInstruction}
                       </p>
                       {sheetLanguage === "EN_TA" ? (
                         <p
-                          className="text-[10px] font-medium mt-0.5"
+                          className="text-[11px] font-medium mt-0.5"
                           style={{ color: theme.subtitleHex }}
                         >
                           {theme.defaultInstructionTa}
                         </p>
                       ) : (
-                        <p className="text-[10px] mt-0.5" style={{ color: theme.subtitleHex }}>
+                        <p className="text-[11px] font-medium mt-0.5" style={{ color: theme.subtitleHex }}>
                           Point your phone camera at the QR code
                         </p>
                       )}
-                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1">
+                      <div className="mt-2 flex flex-wrap items-center justify-center gap-1.5">
                         {["1. Scan QR", "2. Order", "3. Enjoy"].map((step) => (
                           <span
                             key={step}
-                            className="px-2 py-0.5 rounded-full text-[9px] font-bold"
+                            className="px-2.5 py-0.5 rounded-full text-[10px] font-bold"
                             style={{
                               backgroundColor: theme.pillBgHex,
                               color: theme.pillTextHex,
@@ -1278,7 +1252,7 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                       </div>
                       {previewWifiName.trim() && (
                         <p
-                          className="text-[9.5px] font-bold mt-1.5"
+                          className="text-[10.5px] font-bold mt-1.5"
                           style={{ color: theme.subtitleHex }}
                         >
                           Free Wi-Fi: {previewWifiName.trim()}
@@ -1296,8 +1270,8 @@ export const QRCodesPage: React.FC<QRCodesPageProps> = ({ embedded = false }) =>
                         color: theme.footerTextHex,
                       }}
                     >
-                      <div className="text-[10px] font-extrabold">Powered by ServeMyFood</div>
-                      <div className="text-[8.5px] opacity-80">
+                      <div className="text-[11px] font-extrabold">Powered by ServeMyFood</div>
+                      <div className="text-[9.5px] opacity-85">
                         A Product of Fusion Engine Technology
                       </div>
                     </div>

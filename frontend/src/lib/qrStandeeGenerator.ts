@@ -626,55 +626,55 @@ export async function renderStandeeCardCanvas(
   }
 
   // 5. Business Name + Category Subtitle
-  const nameY = headerBottomY + 28;
+  const nameY = headerBottomY + 32;
   ctx.save();
   ctx.fillStyle = theme.titleHex;
-  ctx.font = "900 30px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "900 36px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(businessName.toUpperCase(), W / 2, nameY);
 
   ctx.fillStyle = theme.accentHex;
-  ctx.font = "800 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText(theme.categoryBadge, W / 2, nameY + 26);
+  ctx.font = "800 17px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText(theme.categoryBadge, W / 2, nameY + 32);
 
   // 6. Section / Table Name Pill Badge
   const tableNameText = `${identity.tableName.toUpperCase()}`;
-  ctx.font = "bold 13px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "bold 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   const nameWidth = ctx.measureText(tableNameText).width;
-  const pillWidth = Math.min(W - 100, Math.max(160, nameWidth + 36));
-  const pillHeight = 28;
+  const pillWidth = Math.min(W - 100, Math.max(180, nameWidth + 44));
+  const pillHeight = 34;
   const pillX = (W - pillWidth) / 2;
-  const pillY = nameY + 46;
+  const pillY = nameY + 52;
 
-  roundRect(ctx, pillX, pillY, pillWidth, pillHeight, 14);
+  roundRect(ctx, pillX, pillY, pillWidth, pillHeight, 17);
   ctx.fillStyle = theme.pillBgHex;
   ctx.fill();
   ctx.fillStyle = theme.pillTextHex;
   ctx.fillText(tableNameText, W / 2, pillY + pillHeight / 2);
 
   // 7. Prominent Table / Room / Counter Number Heading
-  const headingY = pillY + pillHeight + 28;
+  const headingY = pillY + pillHeight + 34;
   ctx.fillStyle = theme.titleHex;
-  ctx.font = "900 34px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "900 40px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.fillText(identity.numberHeading, W / 2, headingY);
 
   if (isBilingual) {
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "bold 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(identity.tamilHeading, W / 2, headingY + 28);
+    ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(identity.tamilHeading, W / 2, headingY + 32);
   }
   ctx.restore();
 
-  // 8. Pure White QR Code Frame Container (larger & balanced to eliminate empty footer gap)
+  // 8. Pure White QR Code Frame Container (balanced around larger text)
   const wifiName = (options.wifiName || "").trim();
   const wifiPassword = (options.wifiPassword || "").trim();
   const hasWifi = Boolean(wifiName);
-  const footerTopY = H - 104;
-  const qrFrameY = headingY + (isBilingual ? 48 : 30);
-  const bottomContentNeeded = hasWifi ? 210 : 176;
+  const footerTopY = H - 108;
+  const qrFrameY = headingY + (isBilingual ? 54 : 36);
+  const bottomContentNeeded = hasWifi ? 240 : 200;
   const availableForQr = footerTopY - qrFrameY - bottomContentNeeded;
-  const qrFrameSize = Math.min(520, Math.max(380, availableForQr));
+  const qrFrameSize = Math.min(500, Math.max(360, availableForQr));
   const qrFrameX = (W - qrFrameSize) / 2;
 
   ctx.save();
@@ -689,8 +689,8 @@ export async function renderStandeeCardCanvas(
   ctx.stroke();
   ctx.restore();
 
-  // 9. Dynamic QR Code (quiet-zone margin = 2, no obstructions)
-  const qrSize = qrFrameSize - 48;
+  // 9. Dynamic QR Code (quiet-zone margin = 2, error correction H for center logo)
+  const qrSize = qrFrameSize - 44;
   const qrOffscreen = document.createElement("canvas");
   await QRCode.toCanvas(qrOffscreen, options.publicUrl, {
     width: qrSize,
@@ -706,34 +706,30 @@ export async function renderStandeeCardCanvas(
   const qrDrawY = qrFrameY + (qrFrameSize - qrSize) / 2;
   ctx.drawImage(qrOffscreen, qrDrawX, qrDrawY, qrSize, qrSize);
 
-  // Center restaurant logo inside QR (<= 19% width; respects logoShape)
+  // Center restaurant logo inside QR — clean borderless white cutout (no circle/orange ring)
   if (logoImg) {
-    const centerSize = Math.floor(qrSize * 0.19);
+    const centerSize = Math.floor(qrSize * 0.2);
     const cx = W / 2;
     const cy = qrDrawY + qrSize / 2;
-    ctx.save();
-    if (logoShape === "circle") {
-      ctx.beginPath();
-      ctx.arc(cx, cy, centerSize / 2, 0, Math.PI * 2);
-    } else if (logoShape === "rounded") {
-      roundRect(ctx, cx - centerSize / 2, cy - centerSize / 2, centerSize, centerSize, 14);
-    } else {
-      roundRect(ctx, cx - centerSize / 2, cy - centerSize / 2, centerSize, centerSize, 8);
-    }
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fill();
-    ctx.strokeStyle = theme.accentHex;
-    ctx.lineWidth = 2.5;
-    ctx.stroke();
-    ctx.clip();
-    const inner = Math.floor(centerSize * 0.8);
+    const pad = 6;
     const aspect = logoImg.width / Math.max(1, logoImg.height);
-    let dW = inner;
-    let dH = inner / aspect;
-    if (dH > inner) {
-      dH = inner;
+    let dW = centerSize;
+    let dH = centerSize / aspect;
+    if (dH > centerSize) {
+      dH = centerSize;
       dW = dH * aspect;
     }
+    ctx.save();
+    ctx.fillStyle = "#FFFFFF";
+    roundRect(
+      ctx,
+      cx - dW / 2 - pad,
+      cy - dH / 2 - pad,
+      dW + pad * 2,
+      dH + pad * 2,
+      10
+    );
+    ctx.fill();
     ctx.drawImage(logoImg, cx - dW / 2, cy - dH / 2, dW, dH);
     ctx.restore();
   }
@@ -741,39 +737,39 @@ export async function renderStandeeCardCanvas(
   // 10. Category-Specific Scanning Instruction + 3-Step Pill Strip + Optional Wi-Fi
   const remainingTop = qrFrameY + qrFrameSize;
   const remainingMid = remainingTop + (footerTopY - remainingTop) / 2;
-  const ctaBaseY = hasWifi ? remainingMid - 42 : remainingMid - 28;
+  const ctaBaseY = hasWifi ? remainingMid - 54 : remainingMid - 36;
   ctx.save();
   ctx.fillStyle = theme.titleHex;
-  ctx.font = "900 32px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "900 38px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   ctx.fillText(instruction, W / 2, ctaBaseY);
 
   if (isBilingual) {
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "bold 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(theme.defaultInstructionTa, W / 2, ctaBaseY + 34);
+    ctx.font = "bold 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(theme.defaultInstructionTa, W / 2, ctaBaseY + 40);
   } else {
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "600 18px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText("Point your phone camera at the QR code", W / 2, ctaBaseY + 34);
+    ctx.font = "600 22px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText("Point your phone camera at the QR code", W / 2, ctaBaseY + 40);
   }
 
   // 3-step visual strip
   const steps = ["1. Scan QR", "2. Browse & Order", "3. Enjoy Fresh Food"];
-  const stripY = ctaBaseY + 62;
-  const stripW = 196;
+  const stripY = ctaBaseY + 72;
+  const stripW = 216;
   const stripGap = 14;
   const totalStripW = steps.length * stripW + (steps.length - 1) * stripGap;
   const startStripX = (W - totalStripW) / 2;
-  ctx.font = "700 14px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "700 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   steps.forEach((stepLabel, idx) => {
     const sx = startStripX + idx * (stripW + stripGap);
-    roundRect(ctx, sx, stripY, stripW, 34, 17);
+    roundRect(ctx, sx, stripY, stripW, 40, 20);
     ctx.fillStyle = theme.pillBgHex;
     ctx.fill();
     ctx.fillStyle = theme.pillTextHex;
-    ctx.fillText(stepLabel, sx + stripW / 2, stripY + 17);
+    ctx.fillText(stepLabel, sx + stripW / 2, stripY + 20);
   });
 
   if (hasWifi) {
@@ -781,26 +777,26 @@ export async function renderStandeeCardCanvas(
       ? `Free Wi-Fi: ${wifiName}  •  Password: ${wifiPassword}`
       : `Free Wi-Fi: ${wifiName}`;
     ctx.fillStyle = theme.subtitleHex;
-    ctx.font = "700 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-    ctx.fillText(wifiText, W / 2, stripY + 56);
+    ctx.font = "700 19px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+    ctx.fillText(wifiText, W / 2, stripY + 66);
   }
   ctx.restore();
 
   // 11. Official Branded Footer ("Powered by ServeMyFood" + "A Product of Fusion Engine Technology")
   ctx.save();
-  roundRect(ctx, 16, H - 104, W - 32, 88, { tl: 0, tr: 0, br: 30, bl: 30 });
+  roundRect(ctx, 16, H - 108, W - 32, 92, { tl: 0, tr: 0, br: 30, bl: 30 });
   ctx.fillStyle = theme.footerBgHex;
   ctx.fill();
 
   ctx.fillStyle = theme.footerTextHex;
-  ctx.font = "800 16px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.font = "800 20px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  ctx.fillText("Powered by ServeMyFood", W / 2, H - 70);
+  ctx.fillText("Powered by ServeMyFood", W / 2, H - 72);
 
-  ctx.globalAlpha = 0.82;
-  ctx.font = "600 12px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
-  ctx.fillText("A Product of Fusion Engine Technology", W / 2, H - 44);
+  ctx.globalAlpha = 0.85;
+  ctx.font = "600 15px -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+  ctx.fillText("A Product of Fusion Engine Technology", W / 2, H - 42);
   ctx.restore();
 
   return canvas;
@@ -866,10 +862,16 @@ export async function downloadStandeeCardSVG(
   const qrFrameY = isBilingual ? 344 : 330;
   const ctaBaseY = qrFrameY + 488 + 44;
 
+  const logoShape: LogoShape = options.logoShape || "original";
   const logoSvgBlock = logoDataUrl
-    ? `<circle cx="400" cy="109" r="45" fill="#FFFFFF" stroke="${theme.accentHex}" stroke-width="3" />
-       <image x="364" y="73" width="72" height="72" href="${logoDataUrl}" preserveAspectRatio="xMidYMid meet" />`
-    : `<rect x="360" y="64" width="80" height="80" rx="20" fill="${theme.accentHex}" />
+    ? logoShape === "circle"
+      ? `<circle cx="400" cy="109" r="45" fill="#FFFFFF" stroke="${theme.accentHex}" stroke-width="3" />
+         <image x="364" y="73" width="72" height="72" href="${logoDataUrl}" preserveAspectRatio="xMidYMid meet" />`
+      : logoShape === "rounded"
+        ? `<rect x="355" y="64" width="90" height="90" rx="18" fill="#FFFFFF" stroke="${theme.accentHex}" stroke-width="3" />
+           <image x="364" y="73" width="72" height="72" href="${logoDataUrl}" preserveAspectRatio="xMidYMid meet" />`
+        : `<image x="310" y="60" width="180" height="96" href="${logoDataUrl}" preserveAspectRatio="xMidYMid meet" />`
+    : `<rect x="360" y="64" width="80" height="80" rx="${logoShape === "circle" ? 40 : 20}" fill="${theme.accentHex}" />
        <text x="400" y="114" font-family="sans-serif" font-weight="900" font-size="32" fill="#FFFFFF" text-anchor="middle">${escapeXml(businessName.slice(0, 2).toUpperCase())}</text>`;
 
   const svgContent = `<?xml version="1.0" encoding="UTF-8"?>
