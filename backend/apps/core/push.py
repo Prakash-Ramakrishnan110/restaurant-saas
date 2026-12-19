@@ -65,12 +65,12 @@ def _send_fcm_tokens(tokens: list[str], title: str, body: str, route: str) -> in
             batch = tokens[i : i + 500]
             msg = messaging.MulticastMessage(
                 notification=messaging.Notification(title=title, body=body),
-                data={"route": route},
+                data={"route": route, "title": title, "body": body},
                 android=messaging.AndroidConfig(
                     priority="high",
                     notification=messaging.AndroidNotification(
-                        sound="default",
-                        channel_id="servemyfood_staff_alerts",
+                        sound="waiter_bell",
+                        channel_id="servemyfood_staff_alerts_v2",
                     ),
                 ),
                 tokens=batch,

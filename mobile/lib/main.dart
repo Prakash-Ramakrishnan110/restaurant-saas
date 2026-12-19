@@ -13,6 +13,10 @@ import 'widgets/waiter_widgets.dart';
 Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   try {
     await Firebase.initializeApp();
+    final body = (message.notification?.body ?? message.data['body'] ?? '').toString().trim();
+    if (body.isNotEmpty) {
+      await NotificationService.speakAlert(body);
+    }
   } catch (_) {}
 }
 
