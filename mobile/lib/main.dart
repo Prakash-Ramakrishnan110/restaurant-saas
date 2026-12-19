@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -7,8 +9,21 @@ import 'services/notification_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/waiter_widgets.dart';
 
-void main() {
+@pragma('vm:entry-point')
+Future<void> _firebaseMessagingBackgroundHandler(RemoteMessage message) async {
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
+}
+
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  try {
+    await Firebase.initializeApp();
+    FirebaseMessaging.onBackgroundMessage(_firebaseMessagingBackgroundHandler);
+  } catch (_) {
+    // Allow app startup even on devices missing Play Services
+  }
   SystemChrome.setSystemUIOverlayStyle(
     const SystemUiOverlayStyle(
       statusBarColor: Colors.transparent,
@@ -279,6 +294,7 @@ class _WaiterHomeShellState extends State<WaiterHomeShell> {
   void initState() {
     super.initState();
     NotificationService.init();
+    NotificationService.setupPush(widget.api);
     _refresh();
     _poller = Timer.periodic(const Duration(seconds: 5), (_) => _refresh());
   }

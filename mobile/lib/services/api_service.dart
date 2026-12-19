@@ -129,6 +129,31 @@ class ApiService {
     if (branchId != null) await prefs.setString('branch_id', branchId!);
   }
 
+  Future<void> registerPushToken(String token) async {
+    if (!isLoggedIn || token.trim().isEmpty) return;
+    final prefs = await SharedPreferences.getInstance();
+    var deviceId = prefs.getString('device_id');
+    if (deviceId == null || deviceId.isEmpty) {
+      deviceId = 'android-${DateTime.now().millisecondsSinceEpoch}';
+      await prefs.setString('device_id', deviceId);
+    }
+    try {
+      await http.put(
+        Uri.parse('$baseUrl/devices/me/'),
+        headers: _headers,
+        body: jsonEncode({
+          'device_id': deviceId,
+          'device_name': 'Android Waiter',
+          'app_version': '2.0.0',
+          'push_token': token.trim(),
+          'push_enabled': true,
+        }),
+      );
+    } catch (_) {
+      // Non-fatal: will retry on next launch / token refresh
+    }
+  }
+
   Future<void> logout() async {
     _accessToken = null;
     _refreshToken = null;
