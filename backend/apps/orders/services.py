@@ -354,7 +354,7 @@ def record_branch_notification_event(
             "is_recall": bool(is_recall),
             "elapsed_minutes": elapsed_minutes,
         }
-        return BranchNotificationEvent.objects.create(
+        event = BranchNotificationEvent.objects.create(
             tenant=branch.tenant,
             branch=branch,
             seq=last_seq + 1,
@@ -366,9 +366,56 @@ def record_branch_notification_event(
             target_roles=EVENT_ROLE_CATALOG.get(event_type, ["BRANCH_MANAGER", "OWNER"]),
             payload=payload,
         )
+        _schedule_background_push_for_event(branch=branch, event=event, request_type=request_type)
+        return event
     finally:
         if tok is not None:
             reset_current_tenant(tok)
+
+
+def _schedule_background_push_for_event(
+    *, branch: Branch, event: BranchNotificationEvent, request_type: str = ""
+) -> None:
+    """Schedule closed-app FCM / WebPush alert after DB commit for high-priority staff events."""
+    ev_type = event.event_type
+    safe_target = (event.target_label or "").strip() or (
+        f"Token #{event.token_number}" if event.token_number is not None else "Table"
+    )
+    if ev_type in ("new_order", "qr_needs_approval"):
+        title = f"New order · {safe_target}"
+        body = (
+            "QR order needs approval — tap to open"
+            if ev_type == "qr_needs_approval"
+            else "Tap to open Live Orders"
+        )
+        route = "/orders/live"
+    elif ev_type in ("table_ready", "token_ready"):
+        title = f"{safe_target} ready"
+        body = "Tap to open Ready to serve"
+        route = "/orders/ready"
+    elif ev_type in ("service_request", "call_waiter", "guest_request"):
+        req_word = (request_type or "help").lower().replace("_", " ")
+        title = f"{safe_target} needs {req_word}"
+        body = "Tap to open Requests"
+        route = "/orders/ready?tab=requests"
+    else:
+        return
+
+    roles = tuple(event.target_roles or ("WAITER", "CASHIER", "KITCHEN", "BRANCH_MANAGER", "OWNER"))
+
+    def _fire() -> None:
+        from apps.core.push import dispatch_branch_staff_push
+
+        dispatch_branch_staff_push(
+            branch=branch,
+            title=title,
+            body=body,
+            route=route,
+            roles=roles,
+            tag=f"smf-{ev_type}",
+        )
+
+    transaction.on_commit(_fire)
 
 
 @transaction.atomic

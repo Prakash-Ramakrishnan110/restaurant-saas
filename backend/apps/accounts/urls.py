@@ -15,6 +15,7 @@ from apps.accounts.native_views import (
     NativeLogoutView,
     NativeRefreshView,
     RevokeStaffDeviceView,
+    WebPushSubscribeView,
 )
 from apps.accounts.views import (
     AuthMeView,
@@ -36,6 +37,7 @@ urlpatterns = [
     path("auth/native/logout/", NativeLogoutView.as_view(), name="auth-native-logout"),
     path("devices/me/", MyDevicesView.as_view(), name="devices-me"),
     path("devices/me/test-push/", MyDeviceTestPushView.as_view(), name="devices-me-test-push"),
+    path("push/subscribe/", WebPushSubscribeView.as_view(), name="push-subscribe"),
     path("devices/", BranchStaffDevicesView.as_view(), name="devices-list"),
     path(
         "devices/<uuid:device_id>/revoke/", RevokeStaffDeviceView.as_view(), name="devices-revoke"

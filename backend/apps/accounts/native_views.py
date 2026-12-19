@@ -208,21 +208,72 @@ class MyDevicesView(APIView):
 
 
 class MyDeviceTestPushView(APIView):
-    """Trigger test push to current user's active device (Stage 2 delivers via FCM)."""
+    """Trigger test push to current user's active device / browser subscription."""
 
     permission_classes = [IsAuthenticated]
     throttle_classes = [TestPushRateThrottle]
 
     @extend_schema(responses={200: OpenApiResponse(description="Test push status")})
     def post(self, request: Request) -> Response:
+        from apps.core.push import send_test_push_to_user
+
+        result = send_test_push_to_user(request.user)
+        return Response(result, status=status.HTTP_200_OK)
+
+
+class WebPushSubscribeView(APIView):
+    """Manage browser Web Push (PWA/Chrome) subscriptions for closed-app staff alerts."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request: Request) -> Response:
+        from django.conf import settings
+
+        from apps.core.push import is_webpush_configured
+
         return Response(
             {
-                "delivered": False,
-                "configured": False,
-                "message": "Push alerts are not configured yet (Stage 2).",
+                "configured": is_webpush_configured(),
+                "vapid_public_key": (getattr(settings, "VAPID_PUBLIC_KEY", "") or "").strip(),
             },
             status=status.HTTP_200_OK,
         )
+
+    def post(self, request: Request) -> Response:
+        from apps.accounts.models import WebPushSubscription
+
+        endpoint = str(request.data.get("endpoint") or "").strip()
+        keys = request.data.get("keys") or {}
+        p256dh = str(keys.get("p256dh") or "").strip()
+        auth = str(keys.get("auth") or "").strip()
+        if not endpoint or not p256dh or not auth:
+            raise BusinessRuleError(
+                "INVALID_SUBSCRIPTION",
+                "Missing Web Push endpoint or encryption keys.",
+                status_code=400,
+            )
+
+        WebPushSubscription.objects.update_or_create(
+            endpoint=endpoint,
+            defaults={
+                "user": request.user,
+                "p256dh": p256dh,
+                "auth": auth,
+                "user_agent": str(request.META.get("HTTP_USER_AGENT") or "")[:255],
+                "is_active": True,
+            },
+        )
+        return Response({"subscribed": True}, status=status.HTTP_200_OK)
+
+    def delete(self, request: Request) -> Response:
+        from apps.accounts.models import WebPushSubscription
+
+        endpoint = str(request.data.get("endpoint") or "").strip()
+        qs = WebPushSubscription.objects.filter(user=request.user)
+        if endpoint:
+            qs = qs.filter(endpoint=endpoint)
+        qs.update(is_active=False)
+        return Response({"subscribed": False}, status=status.HTTP_200_OK)
 
 
 def _scoped_branch_devices_queryset(request: Request):

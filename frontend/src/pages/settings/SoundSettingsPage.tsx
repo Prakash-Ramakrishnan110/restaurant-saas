@@ -15,6 +15,10 @@ import { Badge } from "../../components/ui/badge";
 import { AuthContext } from "../../context/AuthContext";
 import { ordersApi } from "../../api/orders";
 import { NativePhoneSection } from "../../components/native/NativePhoneSection";
+import {
+  registerStaffPushNotifications,
+  sendStaffTestPush,
+} from "../../native/notifications";
 import { soundEngine } from "../../sound/engine";
 import {
   composeAnnouncementText,
@@ -185,6 +189,8 @@ export const SoundSettingsPage: React.FC = () => {
   const [voicesInfo, setVoicesInfo] = useState<DetectedVoiceInfo>(() => detectAvailableVoices());
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [branchSaveNotice, setBranchSaveNotice] = useState<string | null>(null);
+  const [pushStatus, setPushStatus] = useState<string | null>(null);
+  const [pushBusy, setPushBusy] = useState(false);
   const [savingBranch, setSavingBranch] = useState(false);
 
   const canManageBranchDefaults = ["OWNER", "BRANCH_MANAGER"].includes(
@@ -793,6 +799,66 @@ export const SoundSettingsPage: React.FC = () => {
           </Button>
         </div>
       </div>
+
+      {/* Closed-App & Background Push Alerts (Android App + Chrome PWA) */}
+      <section className="rounded-xl border border-border bg-card p-5 shadow-sm space-y-3">
+        <div>
+          <h2 className="text-base font-bold text-foreground flex items-center gap-2">
+            <Bell className="h-4 w-4 text-[#FF6A00]" />
+            {isTa
+              ? "பின்புல அறிவிப்புகள் (பயன்பாடு மூடியிருந்தாலும்)"
+              : "Closed-App & Background Alerts (Waiters & Staff)"}
+          </h2>
+          <p className="text-xs text-muted-foreground mt-0.5">
+            Receive order &amp; table-ready alerts even when you switch to another app or lock your phone.
+          </p>
+        </div>
+        {pushStatus && (
+          <div className="text-xs font-semibold text-foreground bg-muted/50 border border-border rounded-lg px-3 py-2">
+            {pushStatus}
+          </div>
+        )}
+        <div className="flex flex-wrap gap-2.5">
+          <Button
+            type="button"
+            variant="primary"
+            disabled={pushBusy}
+            onClick={async () => {
+              setPushBusy(true);
+              try {
+                const res = await registerStaffPushNotifications(true);
+                setPushStatus(res.message);
+              } finally {
+                setPushBusy(false);
+              }
+            }}
+            className="min-h-[44px] font-bold gap-1.5"
+          >
+            <Bell className="h-4 w-4" />
+            Enable Background Alerts
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pushBusy}
+            onClick={async () => {
+              setPushBusy(true);
+              try {
+                const res = await sendStaffTestPush();
+                setPushStatus(res.message);
+              } catch {
+                setPushStatus("Could not send test notification.");
+              } finally {
+                setPushBusy(false);
+              }
+            }}
+            className="min-h-[44px] font-semibold gap-1.5"
+          >
+            <Play className="h-4 w-4" />
+            Send Test Alert
+          </Button>
+        </div>
+      </section>
     </div>
   );
 };

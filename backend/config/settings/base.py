@@ -353,6 +353,12 @@ GEMINI_API_KEY = env.str("GEMINI_API_KEY", default="")
 # Cloudflare Turnstile CAPTCHA (stays off when secret key is empty)
 TURNSTILE_SECRET_KEY = env.str("TURNSTILE_SECRET_KEY", default="")
 
+# Background Push Notifications (Android FCM + Browser Web Push; stay off when unset)
+FIREBASE_SERVICE_ACCOUNT_JSON = env.str("FIREBASE_SERVICE_ACCOUNT_JSON", default="")
+VAPID_PUBLIC_KEY = env.str("VAPID_PUBLIC_KEY", default="")
+VAPID_PRIVATE_KEY = env.str("VAPID_PRIVATE_KEY", default="")
+VAPID_SUBJECT = env.str("VAPID_SUBJECT", default="mailto:support@fusionengine.in")
+
 # Content Security Policy toggle (enforced by default; set CSP_REPORT_ONLY=true to roll back)
 CSP_REPORT_ONLY = env.bool("CSP_REPORT_ONLY", default=False)
 

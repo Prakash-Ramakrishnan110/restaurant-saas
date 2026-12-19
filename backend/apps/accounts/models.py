@@ -149,6 +149,28 @@ class StaffDevice(UUIDModel, TimeStampedModel):
         return f"{self.user.email} [{self.platform}:{self.device_id[:8]}]"
 
 
+class WebPushSubscription(UUIDModel, TimeStampedModel):
+    """Browser Web Push subscription for staff PWA/Chrome background notifications."""
+
+    user = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name="web_push_subscriptions",
+        db_index=True,
+    )
+    endpoint = models.URLField(max_length=1000, unique=True)
+    p256dh = models.CharField(max_length=255)
+    auth = models.CharField(max_length=255)
+    user_agent = models.CharField(max_length=255, blank=True, default="")
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def __str__(self) -> str:
+        return f"WebPush({self.user.email})"
+
+
 class StaffAttendance(UUIDModel, TimeStampedModel):
     """Daily attendance entry for a restaurant staff member."""
 
