@@ -2,6 +2,9 @@
 set -eu
 
 export PORT="${PORT:-8080}"
+export MEDIA_ROOT="${MEDIA_ROOT:-/app/media}"
+MEDIA_ROOT="${MEDIA_ROOT%/}"
+export MEDIA_ROOT
 
 echo "[start.sh] Available environment variables: $(env | cut -d= -f1 | sort | tr '\n' ' ')"
 echo "[start.sh] DATABASE_URL is set: $(if [ -n "${DATABASE_URL:-}" ]; then echo "YES (len ${#DATABASE_URL})"; else echo "NO"; fi)"
@@ -36,9 +39,9 @@ echo "[start.sh] Ensuring base and demo seed data exists..."
 python manage.py seed || true
 
 echo "[start.sh] Ensuring Master Food Catalogue is seeded..."
-mkdir -p /app/media/catalog
-if [ -d /app/catalog_media ] && [ ! -f /app/media/catalog/FE00001_card.webp ]; then
-  cp -n /app/catalog_media/*.webp /app/media/catalog/ 2>/dev/null || true
+mkdir -p "${MEDIA_ROOT}/catalog"
+if [ -d /app/catalog_media ] && [ ! -f "${MEDIA_ROOT}/catalog/FE00001_card.webp" ]; then
+  cp -n /app/catalog_media/*.webp "${MEDIA_ROOT}/catalog/" 2>/dev/null || true
 fi
 python manage.py seed_food_catalog || true
 
@@ -54,8 +57,8 @@ cleanup() {
 }
 trap cleanup INT TERM
 
-echo "[start.sh] Rendering Nginx config for port ${PORT}..."
-envsubst '${PORT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
+echo "[start.sh] Rendering Nginx config for port ${PORT} (MEDIA_ROOT=${MEDIA_ROOT})..."
+envsubst '${PORT} ${MEDIA_ROOT}' < /etc/nginx/templates/default.conf.template > /etc/nginx/conf.d/default.conf
 
 echo "[start.sh] Starting Nginx..."
 exec nginx -g "daemon off;"

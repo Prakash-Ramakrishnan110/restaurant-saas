@@ -43,7 +43,7 @@ server {
     }
 
     location /media/ {
-        alias /app/media/;
+        alias ${MEDIA_ROOT}/;
         expires 7d;
     }
 
