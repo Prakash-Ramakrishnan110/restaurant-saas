@@ -11,6 +11,8 @@ RUN npm run build
 
 # --- Stage 2: Build React Staff & Customer QR App ---
 FROM node:20-alpine AS frontend-builder
+ARG VITE_TURNSTILE_SITE_KEY=""
+ENV VITE_TURNSTILE_SITE_KEY=$VITE_TURNSTILE_SITE_KEY
 WORKDIR /build/frontend
 COPY frontend/package*.json ./
 RUN npm ci --legacy-peer-deps
