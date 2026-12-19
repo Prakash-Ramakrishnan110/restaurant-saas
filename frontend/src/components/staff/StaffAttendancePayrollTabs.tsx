@@ -140,9 +140,8 @@ export const StaffAttendanceSection: React.FC<{ canManage: boolean }> = ({ canMa
 
   useEffect(() => {
     void loadAttendance(date);
-    const m = date.slice(0, 7);
-    if (m !== historyMonth) setHistoryMonth(m);
-  }, [date, historyMonth]);
+    setHistoryMonth(date.slice(0, 7));
+  }, [date]);
 
   useEffect(() => {
     void loadHistory(historyMonth);
