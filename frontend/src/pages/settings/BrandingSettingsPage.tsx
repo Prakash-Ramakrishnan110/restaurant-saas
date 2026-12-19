@@ -10,6 +10,10 @@ import {
   Palette,
   FileText,
   Sparkles,
+  Instagram,
+  Youtube,
+  Facebook,
+  Star,
 } from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import {
@@ -74,7 +78,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<"branding" | "links" | "qr">(initialTab);
+  const [activeTab, setActiveTab] = useState<"branding" | "bills" | "links" | "qr">(initialTab);
   const [qrRefreshKey, setQrRefreshKey] = useState(0);
   const [qrNotice, setQrNotice] = useState<string | null>(null);
 
@@ -379,51 +383,43 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                 disabled={saveStatus === "saving" || !contrastCheck.passesThreshold || !gstinValid}
                 className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px] px-6"
               >
-                {activeTab === "links" ? "Save Links" : "Save & Generate QR Codes"}
+                {activeTab === "links"
+                  ? "Save Links"
+                  : activeTab === "bills"
+                    ? "Save Settings"
+                    : "Save & Generate QR Codes"}
               </Button>
             </div>
           ) : undefined
         }
       />
 
-      {/* Combined Branding & QR Codes Tabs */}
-      <div className="inline-flex p-1 rounded-xl bg-slate-100 border border-slate-200 gap-1">
-        <button
-          type="button"
-          onClick={() => setActiveTab("branding")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-            activeTab === "branding"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <Palette className="w-4 h-4" />
-          <span>Branding</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("links")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-            activeTab === "links"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <Sparkles className="w-4 h-4" />
-          <span>Social &amp; Review Links</span>
-        </button>
-        <button
-          type="button"
-          onClick={() => setActiveTab("qr")}
-          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-            activeTab === "qr"
-              ? "bg-white text-slate-900 shadow-sm"
-              : "text-slate-600 hover:text-slate-900"
-          }`}
-        >
-          <QrCode className="w-4 h-4" />
-          <span>QR Codes</span>
-        </button>
+      {/* Clean 4-Tab Navigation */}
+      <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-muted/60 border border-border w-fit">
+        {[
+          { id: "branding" as const, label: "Logo & Color", icon: Palette },
+          { id: "links" as const, label: "Social & Review", icon: Sparkles },
+          { id: "bills" as const, label: "Bills & Offers", icon: FileText },
+          { id: "qr" as const, label: "QR Codes", icon: QrCode },
+        ].map((tab) => {
+          const Icon = tab.icon;
+          const active = activeTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setActiveTab(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-semibold transition-all ${
+                active
+                  ? "bg-background text-foreground shadow-sm border border-border/80"
+                  : "text-muted-foreground hover:text-foreground border border-transparent"
+              }`}
+            >
+              <Icon className={`w-4 h-4 ${active ? "text-[#FF6A00]" : ""}`} />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
       </div>
 
       {qrNotice && (
@@ -452,80 +448,149 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
       {activeTab === "qr" ? (
         <QRCodesPage key={qrRefreshKey} embedded />
       ) : activeTab === "links" ? (
-        <div className="max-w-2xl space-y-5">
-          <Card>
-            <CardHeader>
-              <CardTitle className="text-base font-bold">Social Media &amp; Google Review Links</CardTitle>
-              <CardDescription className="text-xs">
-                Add only the links you use. Blank links stay hidden automatically on your WhatsApp eBill and customer order tracker.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">
-                  Google Review Link (optional)
-                </label>
-                <Input
-                  type="url"
-                  value={reviewQrUrl}
-                  onChange={(e) => setReviewQrUrl(e.target.value)}
-                  placeholder="https://g.page/r/your-restaurant/review"
-                  className="min-h-[44px]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">
-                  Instagram Link (optional)
-                </label>
-                <Input
-                  type="url"
-                  value={instagramUrl}
-                  onChange={(e) => setInstagramUrl(e.target.value)}
-                  placeholder="https://instagram.com/your-restaurant"
-                  className="min-h-[44px]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">
-                  YouTube Link (optional)
-                </label>
-                <Input
-                  type="url"
-                  value={youtubeUrl}
-                  onChange={(e) => setYoutubeUrl(e.target.value)}
-                  placeholder="https://youtube.com/@your-restaurant"
-                  className="min-h-[44px]"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-foreground">
-                  Facebook Link (optional)
-                </label>
-                <Input
-                  type="url"
-                  value={facebookUrl}
-                  onChange={(e) => setFacebookUrl(e.target.value)}
-                  placeholder="https://facebook.com/your-restaurant"
-                  className="min-h-[44px]"
-                />
-              </div>
-            </CardContent>
-          </Card>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 space-y-4">
+            <Card>
+              <CardHeader className="pb-4">
+                <CardTitle className="text-base font-bold">
+                  Social Media &amp; Google Review Links
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Only fill in the links you have. Anything left blank stays hidden on your
+                  WhatsApp eBill and customer order tracker.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 items-start">
+                  <div className="sm:col-span-2 space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-[#FF6A00]/15 text-[#FF6A00] inline-flex items-center justify-center">
+                        <Star className="w-3.5 h-3.5" />
+                      </span>
+                      Google Review Link
+                    </label>
+                    <Input
+                      type="url"
+                      value={reviewQrUrl}
+                      onChange={(e) => setReviewQrUrl(e.target.value)}
+                      placeholder="https://g.page/r/your-restaurant/review"
+                      className="min-h-[42px]"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground">
+                      Receipt QR Caption
+                    </label>
+                    <Input
+                      type="text"
+                      value={reviewQrLabel}
+                      onChange={(e) => setReviewQrLabel(e.target.value.slice(0, 80))}
+                      placeholder="Scan to review"
+                      className="min-h-[42px]"
+                    />
+                  </div>
+                </div>
 
-          <SocialLinksBar
-            instagramUrl={instagramUrl}
-            youtubeUrl={youtubeUrl}
-            facebookUrl={facebookUrl}
-            googleReviewUrl={reviewQrUrl}
-            showGoogleReview
-            title="Live preview (what customers see on their phone):"
-          />
+                <div className="border-t border-border/60 pt-4 space-y-3.5">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-pink-500/15 text-pink-600 inline-flex items-center justify-center">
+                        <Instagram className="w-3.5 h-3.5" />
+                      </span>
+                      Instagram Link
+                    </label>
+                    <Input
+                      type="url"
+                      value={instagramUrl}
+                      onChange={(e) => setInstagramUrl(e.target.value)}
+                      placeholder="https://instagram.com/your-restaurant"
+                      className="min-h-[42px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-red-500/15 text-red-600 inline-flex items-center justify-center">
+                        <Youtube className="w-3.5 h-3.5" />
+                      </span>
+                      YouTube Link
+                    </label>
+                    <Input
+                      type="url"
+                      value={youtubeUrl}
+                      onChange={(e) => setYoutubeUrl(e.target.value)}
+                      placeholder="https://youtube.com/@your-restaurant"
+                      className="min-h-[42px]"
+                    />
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-semibold text-foreground flex items-center gap-2">
+                      <span className="w-6 h-6 rounded-lg bg-blue-500/15 text-blue-600 inline-flex items-center justify-center">
+                        <Facebook className="w-3.5 h-3.5" />
+                      </span>
+                      Facebook Link
+                    </label>
+                    <Input
+                      type="url"
+                      value={facebookUrl}
+                      onChange={(e) => setFacebookUrl(e.target.value)}
+                      placeholder="https://facebook.com/your-restaurant"
+                      className="min-h-[42px]"
+                    />
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          </div>
+
+          <div className="lg:col-span-5 space-y-4">
+            <Card className="sticky top-20">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-base font-bold">Live Customer Preview</CardTitle>
+                <CardDescription className="text-xs">
+                  Exactly what guests see on their WhatsApp eBill &amp; order tracker.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <SocialLinksBar
+                  instagramUrl={instagramUrl}
+                  youtubeUrl={youtubeUrl}
+                  facebookUrl={facebookUrl}
+                  googleReviewUrl={reviewQrUrl}
+                  showGoogleReview
+                  title="Follow us for updates & specials"
+                />
+                {!instagramUrl.trim() &&
+                  !youtubeUrl.trim() &&
+                  !facebookUrl.trim() &&
+                  !reviewQrUrl.trim() && (
+                    <div className="p-4 rounded-xl border border-dashed border-border text-center text-xs text-muted-foreground">
+                      Add any link on the left to preview customer buttons here.
+                    </div>
+                  )}
+                {reviewQrPreview && (
+                  <div className="flex flex-col items-center p-3 rounded-xl border bg-white text-black mx-auto w-fit">
+                    <img
+                      src={reviewQrPreview}
+                      alt="Review QR preview"
+                      className="w-24 h-24 object-contain"
+                    />
+                    <span className="text-[11px] font-semibold mt-1 text-center max-w-[140px] truncate">
+                      {reviewQrLabel || "Scan to leave us a review"}
+                    </span>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </div>
         </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Form Column */}
           <div className="lg:col-span-7 space-y-6">
-            {/* Logo Section */}
+            {/* Logo Section (Logo & Color tab only) */}
+            <div className={activeTab === "branding" ? "space-y-6" : "hidden"}>
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
@@ -706,7 +771,10 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
               </CardContent>
             </Card>
 
-            {/* Business Legal Details */}
+            </div>
+
+            {/* Business Legal Details (Bills & Offers tab only) */}
+            <div className={activeTab === "bills" ? "space-y-6" : "hidden"}>
             <Card>
               <CardHeader>
                 <div className="flex items-center gap-2">
@@ -1030,91 +1098,6 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                   )}
                 </div>
 
-                {/* Review QR Settings */}
-                <div className="pt-2 border-t border-border/60 space-y-3">
-                  <div className="flex items-start justify-between gap-4">
-                    <div className="flex-1 space-y-2.5">
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-foreground">
-                          Receipt Review QR URL (Google Review / Feedback Link)
-                        </label>
-                        <Input
-                          type="url"
-                          value={reviewQrUrl}
-                          onChange={(e) => setReviewQrUrl(e.target.value)}
-                          placeholder="https://g.page/r/your-restaurant/review"
-                          className="min-h-[44px]"
-                        />
-                      </div>
-                      <div className="space-y-1.5">
-                        <label className="text-xs font-semibold text-foreground">
-                          Review QR Caption
-                        </label>
-                        <Input
-                          type="text"
-                          value={reviewQrLabel}
-                          onChange={(e) => setReviewQrLabel(e.target.value.slice(0, 80))}
-                          placeholder="Scan to leave us a review"
-                          className="min-h-[44px]"
-                        />
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
-                        <div className="space-y-1">
-                          <label className="text-xs font-semibold text-foreground">
-                            Instagram Link (optional)
-                          </label>
-                          <Input
-                            type="url"
-                            value={instagramUrl}
-                            onChange={(e) => setInstagramUrl(e.target.value)}
-                            placeholder="https://instagram.com/..."
-                            className="min-h-[40px]"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-xs font-semibold text-foreground">
-                            YouTube Link (optional)
-                          </label>
-                          <Input
-                            type="url"
-                            value={youtubeUrl}
-                            onChange={(e) => setYoutubeUrl(e.target.value)}
-                            placeholder="https://youtube.com/@..."
-                            className="min-h-[40px]"
-                          />
-                        </div>
-                        <div className="space-y-1">
-                          <label className="text-xs font-semibold text-foreground">
-                            Facebook Link (optional)
-                          </label>
-                          <Input
-                            type="url"
-                            value={facebookUrl}
-                            onChange={(e) => setFacebookUrl(e.target.value)}
-                            placeholder="https://facebook.com/..."
-                            className="min-h-[40px]"
-                          />
-                        </div>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground">
-                        Only the links you fill in will appear on your WhatsApp digital eBill and customer order tracker.
-                      </p>
-                    </div>
-                    {reviewQrPreview && (
-                      <div className="flex flex-col items-center p-2 rounded-lg border bg-white text-black shrink-0">
-                        <img
-                          src={reviewQrPreview}
-                          alt="Review QR preview"
-                          className="w-20 h-20 object-contain"
-                        />
-                        <span className="text-[10px] font-medium mt-1 max-w-[90px] text-center truncate">
-                          {reviewQrLabel || "Review QR"}
-                        </span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
                 {/* Next-Visit Customer Offer Settings */}
                 <div className="pt-3 border-t border-border/60 space-y-3">
                   <div className="flex items-center justify-between gap-4">
@@ -1231,6 +1214,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                 </div>
               </CardContent>
             </Card>
+            </div>
           </div>
 
           {/* Right Live Preview Column */}
