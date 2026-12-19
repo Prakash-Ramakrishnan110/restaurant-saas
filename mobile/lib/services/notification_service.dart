@@ -4,7 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 import 'api_service.dart';
 
 class NotificationService {
-  static const String staffAlertsChannelId = 'servemyfood_staff_alerts_v2';
+  static const String staffAlertsChannelId = 'servemyfood_staff_alerts_v3';
   static const String _bellSoundName = 'waiter_bell';
   static final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   static final FlutterTts _tts = FlutterTts();

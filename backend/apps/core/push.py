@@ -70,7 +70,7 @@ def _send_fcm_tokens(tokens: list[str], title: str, body: str, route: str) -> in
                     priority="high",
                     notification=messaging.AndroidNotification(
                         sound="waiter_bell",
-                        channel_id="servemyfood_staff_alerts_v2",
+                        channel_id="servemyfood_staff_alerts_v3",
                     ),
                 ),
                 tokens=batch,
