@@ -7,7 +7,10 @@ import {
   Sparkles,
   CheckCircle2,
   AlertCircle,
+  Printer,
+  Download,
 } from "lucide-react";
+import { downloadOneClickPrintLauncher } from "../../utils/printLauncher";
 import { useAuth } from "../../context/AuthContext";
 import { apiClient } from "../../api/client";
 import { Button } from "../../components/ui/button";
@@ -328,6 +331,52 @@ export const HelpCenterPage: React.FC = () => {
           </CardContent>
         </Card>
       )}
+
+      {/* Always visible in Help Center: 1-Click Silent Print Setup (Windows PC) */}
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-base font-bold flex items-center gap-2">
+            <Printer className="w-4 h-4 text-[#FF6A00]" />
+            1-Click Silent Print Setup (Windows PC)
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 text-xs">
+          <p className="text-muted-foreground">
+            Skip the Chrome Print popup completely. Download a launcher for any restaurant PC,
+            close Chrome once, then open ServeMyFood from that file.
+          </p>
+          <div className="flex flex-wrap gap-2.5">
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => downloadOneClickPrintLauncher("kds")}
+              className="gap-1.5"
+            >
+              <Download className="w-4 h-4" />
+              Download Kitchen KOT Launcher
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => downloadOneClickPrintLauncher("billing")}
+              className="gap-1.5"
+            >
+              <Download className="w-4 h-4" />
+              Download Cashier Billing Launcher
+            </Button>
+          </div>
+          <ol className="list-decimal pl-5 text-muted-foreground space-y-1">
+            <li>
+              Set your receipt/KOT printer as the <strong>Default Printer</strong> in Windows
+              Settings.
+            </li>
+            <li>Close all open Chrome windows.</li>
+            <li>Double-click the downloaded file to open ServeMyFood in 1-click print mode.</li>
+          </ol>
+        </CardContent>
+      </Card>
     </div>
   );
 };
