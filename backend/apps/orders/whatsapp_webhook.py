@@ -37,7 +37,7 @@ class PublicEBillView(APIView):
     def get(self, request: Request, invoice_id: str) -> Response:
         invoice = (
             BillInvoice.unscoped.filter(id=invoice_id)
-            .select_related("tenant", "branch", "table_session__table", "customer")
+            .select_related("tenant", "branch", "table_session__table")
             .first()
         )
         if not invoice:
@@ -62,8 +62,11 @@ class PublicEBillView(APIView):
 
         items = invoice.snapshot_lines or []
         loyalty_balance = None
-        if invoice.customer_id and invoice.customer:
-            loyalty_balance = int(getattr(invoice.customer, "loyalty_points", 0) or 0)
+        customer_obj = getattr(invoice, "customer", None) or (
+            getattr(invoice.table_session, "customer", None) if invoice.table_session else None
+        )
+        if customer_obj:
+            loyalty_balance = int(getattr(customer_obj, "loyalty_points", 0) or 0)
 
         return Response(
             {
@@ -143,6 +146,7 @@ class WhatsAppWebhookView(APIView):
         return HttpResponse("Forbidden", status=403)
 
     def post(self, request: Request) -> Response:
+        logger.info("whatsapp_webhook_post_received")
         if not _verify_meta_signature(request):
             return Response({"detail": "Invalid signature"}, status=status.HTTP_403_FORBIDDEN)
 
