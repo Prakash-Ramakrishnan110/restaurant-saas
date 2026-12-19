@@ -42,7 +42,15 @@ class _ServeMyFoodWaiterAppState extends State<ServeMyFoodWaiterApp> {
   @override
   Widget build(BuildContext context) {
     if (!_ready) {
-      return const MaterialApp(home: Scaffold(body: Center(child: CircularProgressIndicator())));
+      return const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: Scaffold(
+          backgroundColor: AppColors.primaryNavy,
+          body: Center(
+            child: CircularProgressIndicator(color: AppColors.brandOrange),
+          ),
+        ),
+      );
     }
     return MaterialApp(
       title: 'ServeMyFood Waiter',

@@ -9,6 +9,7 @@ import {
   Building2,
   Palette,
   FileText,
+  Sparkles,
 } from "lucide-react";
 import { PageHeader } from "../../components/app/PageHeader";
 import {
@@ -25,6 +26,7 @@ import { apiClient } from "../../api/client";
 import { evaluateBrandColor, isValidGSTIN, ColorContrastCheck } from "../../lib/colorUtils";
 import { useTranslation } from "react-i18next";
 import { QRCodesPage } from "../venue/QRCodesPage";
+import { SocialLinksBar } from "../../components/public/SocialLinksBar";
 
 interface BusinessSettingsData {
   legal_name?: string;
@@ -72,7 +74,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
   const { t } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [activeTab, setActiveTab] = useState<"branding" | "qr">(initialTab);
+  const [activeTab, setActiveTab] = useState<"branding" | "links" | "qr">(initialTab);
   const [qrRefreshKey, setQrRefreshKey] = useState(0);
   const [qrNotice, setQrNotice] = useState<string | null>(null);
 
@@ -368,7 +370,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
           { label: "Branding & QR Codes" },
         ]}
         actions={
-          activeTab === "branding" ? (
+          activeTab !== "qr" ? (
             <div className="flex items-center gap-3">
               <SaveStatusIndicator status={saveStatus} />
               <Button
@@ -377,7 +379,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
                 disabled={saveStatus === "saving" || !contrastCheck.passesThreshold || !gstinValid}
                 className="bg-[#FF6A00] hover:bg-[#E55F00] text-navy font-bold min-h-[44px] px-6"
               >
-                Save &amp; Generate QR Codes
+                {activeTab === "links" ? "Save Links" : "Save & Generate QR Codes"}
               </Button>
             </div>
           ) : undefined
@@ -397,6 +399,18 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
         >
           <Palette className="w-4 h-4" />
           <span>Branding</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setActiveTab("links")}
+          className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+            activeTab === "links"
+              ? "bg-white text-slate-900 shadow-sm"
+              : "text-slate-600 hover:text-slate-900"
+          }`}
+        >
+          <Sparkles className="w-4 h-4" />
+          <span>Social &amp; Review Links</span>
         </button>
         <button
           type="button"
@@ -437,6 +451,76 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
 
       {activeTab === "qr" ? (
         <QRCodesPage key={qrRefreshKey} embedded />
+      ) : activeTab === "links" ? (
+        <div className="max-w-2xl space-y-5">
+          <Card>
+            <CardHeader>
+              <CardTitle className="text-base font-bold">Social Media &amp; Google Review Links</CardTitle>
+              <CardDescription className="text-xs">
+                Add only the links you use. Blank links stay hidden automatically on your WhatsApp eBill and customer order tracker.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">
+                  Google Review Link (optional)
+                </label>
+                <Input
+                  type="url"
+                  value={reviewQrUrl}
+                  onChange={(e) => setReviewQrUrl(e.target.value)}
+                  placeholder="https://g.page/r/your-restaurant/review"
+                  className="min-h-[44px]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">
+                  Instagram Link (optional)
+                </label>
+                <Input
+                  type="url"
+                  value={instagramUrl}
+                  onChange={(e) => setInstagramUrl(e.target.value)}
+                  placeholder="https://instagram.com/your-restaurant"
+                  className="min-h-[44px]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">
+                  YouTube Link (optional)
+                </label>
+                <Input
+                  type="url"
+                  value={youtubeUrl}
+                  onChange={(e) => setYoutubeUrl(e.target.value)}
+                  placeholder="https://youtube.com/@your-restaurant"
+                  className="min-h-[44px]"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground">
+                  Facebook Link (optional)
+                </label>
+                <Input
+                  type="url"
+                  value={facebookUrl}
+                  onChange={(e) => setFacebookUrl(e.target.value)}
+                  placeholder="https://facebook.com/your-restaurant"
+                  className="min-h-[44px]"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <SocialLinksBar
+            instagramUrl={instagramUrl}
+            youtubeUrl={youtubeUrl}
+            facebookUrl={facebookUrl}
+            googleReviewUrl={reviewQrUrl}
+            showGoogleReview
+            title="Live preview (what customers see on their phone):"
+          />
+        </div>
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           {/* Left Form Column */}

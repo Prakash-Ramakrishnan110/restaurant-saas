@@ -10,7 +10,11 @@ import {
   Utensils,
   Zap,
   RotateCcw,
+  ExternalLink,
+  Copy,
+  Send,
 } from "lucide-react";
+import { apiClient } from "../../api/client";
 import { ordersApi, BillInvoice, InvoiceRefundRecord } from "../../api/orders";
 import { unwrapList } from "../../api/pagination";
 import { formatRupees, parseRupees } from "../../utils/currency";
@@ -51,6 +55,40 @@ export const InvoicesHistoryPage: React.FC = () => {
   const [methodFilter, setMethodFilter] = useState<string>("ALL");
   const [selectedDate, setSelectedDate] = useState<string>(() => getLocalDateString(0));
   const [reprintInvoice, setReprintInvoice] = useState<BillInvoice | null>(null);
+  const [waPhone, setWaPhone] = useState<string>("");
+  const [waSending, setWaSending] = useState<boolean>(false);
+  const [waNotice, setWaNotice] = useState<{ ok: boolean; msg: string } | null>(null);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const getEbillUrl = (invoiceId: string) => `${window.location.origin}/ebill/${invoiceId}`;
+
+  const handleCopyEbill = async (invoiceId: string) => {
+    try {
+      await navigator.clipboard.writeText(getEbillUrl(invoiceId));
+      setCopiedId(invoiceId);
+      setTimeout(() => setCopiedId(null), 2000);
+    } catch {
+      // ignore clipboard errors
+    }
+  };
+
+  const handleSendWhatsApp = async (invoiceId: string) => {
+    const clean = waPhone.replace(/\D/g, "");
+    if (clean.length < 10) {
+      setWaNotice({ ok: false, msg: "Enter a valid 10-digit WhatsApp number." });
+      return;
+    }
+    setWaSending(true);
+    setWaNotice(null);
+    try {
+      await apiClient.post(`/orders/invoices/${invoiceId}/send-whatsapp/`, { phone: clean });
+      setWaNotice({ ok: true, msg: "Bill sent via WhatsApp!" });
+    } catch {
+      setWaNotice({ ok: false, msg: "Failed to send WhatsApp bill." });
+    } finally {
+      setWaSending(false);
+    }
+  };
 
   // Stage B: Partial Refund & Bill Adjustment state
   const [refundTarget, setRefundTarget] = useState<BillInvoice | null>(null);
@@ -357,7 +395,21 @@ export const InvoicesHistoryPage: React.FC = () => {
                           <Button
                             variant="outline"
                             size="sm"
-                            onClick={() => setReprintInvoice(inv)}
+                            onClick={() => window.open(getEbillUrl(inv.id), "_blank", "noopener")}
+                            className="text-xs min-h-[36px] font-semibold"
+                            title="Open digital eBill with Google Review & social links"
+                          >
+                            <ExternalLink className="h-3.5 w-3.5 mr-1 text-emerald-600" />
+                            eBill
+                          </Button>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => {
+                              setReprintInvoice(inv);
+                              setWaNotice(null);
+                              setWaPhone("");
+                            }}
                             className="text-xs min-h-[36px] font-semibold"
                           >
                             <Printer className="h-3.5 w-3.5 mr-1 text-[#FF6A00]" />
@@ -689,6 +741,62 @@ export const InvoicesHistoryPage: React.FC = () => {
                 receiptFooterText={reprintInvoice?.receipt_footer_text}
               />
             </div>
+
+            {/* eBill Link & WhatsApp Share for Old Bills */}
+            {reprintInvoice && (
+              <div className="mt-4 pt-3 border-t border-gray-200 space-y-2 no-print font-sans">
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => window.open(getEbillUrl(reprintInvoice.id), "_blank", "noopener")}
+                    className="flex-1 text-xs font-semibold"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5 mr-1.5 text-emerald-600" />
+                    Open eBill
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void handleCopyEbill(reprintInvoice.id)}
+                    className="flex-1 text-xs font-semibold"
+                  >
+                    <Copy className="h-3.5 w-3.5 mr-1.5" />
+                    {copiedId === reprintInvoice.id ? "Copied!" : "Copy Link"}
+                  </Button>
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    type="tel"
+                    placeholder="WhatsApp mobile (10 digits)"
+                    value={waPhone}
+                    onChange={(e) => setWaPhone(e.target.value)}
+                    className="h-9 text-xs flex-1"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={waSending}
+                    onClick={() => void handleSendWhatsApp(reprintInvoice.id)}
+                    className="h-9 px-3 text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white"
+                  >
+                    <Send className="h-3.5 w-3.5 mr-1" />
+                    {waSending ? "Sending..." : "WhatsApp"}
+                  </Button>
+                </div>
+                {waNotice && (
+                  <p
+                    className={`text-[11px] font-semibold ${
+                      waNotice.ok ? "text-emerald-700" : "text-red-600"
+                    }`}
+                  >
+                    {waNotice.msg}
+                  </p>
+                )}
+              </div>
+            )}
 
             {/* Print & Close Buttons */}
             <div className="flex gap-2 mt-6 pt-4 border-t border-gray-200 no-print font-sans">
