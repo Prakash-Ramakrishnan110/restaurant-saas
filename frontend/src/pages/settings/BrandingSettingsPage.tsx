@@ -9,7 +9,7 @@ import {
   Building2,
   Palette,
   FileText,
-  Sparkles,
+  Share2,
 } from "lucide-react";
 import {
   FacebookBrandIcon,
@@ -400,7 +400,7 @@ export const BrandingSettingsPage: React.FC<BrandingSettingsPageProps> = ({
       <div className="flex flex-wrap items-center gap-1.5 p-1.5 rounded-2xl bg-muted/60 border border-border w-fit">
         {[
           { id: "branding" as const, label: "Logo & Color", icon: Palette },
-          { id: "links" as const, label: "Social & Review", icon: Sparkles },
+          { id: "links" as const, label: "Social & Review", icon: Share2 },
           { id: "bills" as const, label: "Bills & Offers", icon: FileText },
           { id: "qr" as const, label: "QR Codes", icon: QrCode },
         ].map((tab) => {
